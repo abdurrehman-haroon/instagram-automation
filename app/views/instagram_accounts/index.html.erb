@@ -1,0 +1,32 @@
+<h1>Instagram Accounts</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %>
+</p>
+
+<% if @instagram_accounts.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>IG User ID</th>
+        <th>Connected</th>
+        <th>Token expires</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @instagram_accounts.each do |account| %>
+        <tr>
+          <td><%= account.id %></td>
+          <td><%= account.ig_user_id || "-" %></td>
+          <td><%= account.connected? ? "yes" : "no" %></td>
+          <td><%= account.token_expires_at&.in_time_zone&.to_fs(:long) || "unknown" %></td>
+          <td><%= link_to "View", instagram_account_path(account) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No Instagram accounts saved yet.</p>
+<% end %>

@@ -1,0 +1,68 @@
+<h1>Instagram Contact <%= @instagram_contact.id %></h1>
+
+<p>
+  <%= link_to "Back to contacts", instagram_contacts_path %> |
+  <%= link_to "Dashboard", root_path %>
+</p>
+
+<dl>
+  <dt>Account ID</dt>
+  <dd><%= @instagram_contact.instagram_account_id %></dd>
+
+  <dt>IGSID</dt>
+  <dd><%= @instagram_contact.ig_scoped_user_id %></dd>
+
+  <dt>Username</dt>
+  <dd><%= @instagram_contact.username || "-" %></dd>
+
+  <dt>Name</dt>
+  <dd><%= @instagram_contact.name || "-" %></dd>
+
+  <dt>Last seen</dt>
+  <dd><%= @instagram_contact.last_seen_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
+</dl>
+
+<h2>Conversations</h2>
+<% if @conversations.any? %>
+  <ul>
+    <% @conversations.each do |conversation| %>
+      <li>
+        <%= link_to "Conversation ##{conversation.id}", instagram_conversation_path(conversation) %>
+        (<%= conversation.last_message_at&.in_time_zone&.to_fs(:long) || "no activity" %>)
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p>No conversations yet.</p>
+<% end %>
+
+<h2>Recent Messages</h2>
+<% if @messages.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Direction</th>
+        <th>Sent at</th>
+        <th>Platform ID</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @messages.each do |message| %>
+        <tr>
+          <td><%= link_to message.id, instagram_message_path(message) %></td>
+          <td><%= message.direction %></td>
+          <td><%= message.sent_at&.in_time_zone&.to_fs(:long) || "-" %></td>
+          <td><%= message.platform_message_id || "-" %></td>
+          <td><%= truncate(message.summary, length: 100) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No messages yet.</p>
+<% end %>
+
+<h2>Payload</h2>
+<pre><%= JSON.pretty_generate(@instagram_contact.payload || {}) %></pre>

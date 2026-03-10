@@ -1,0 +1,39 @@
+<h1>Instagram Contacts</h1>
+
+<p>
+  <%= link_to "Dashboard", root_path %> |
+  <%= link_to "Accounts", instagram_accounts_path %>
+</p>
+
+<% if @instagram_contacts.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Account ID</th>
+        <th>IGSID</th>
+        <th>Name</th>
+        <th>Last seen</th>
+        <th>Conversations</th>
+        <th>Messages</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @instagram_contacts.each do |contact| %>
+        <tr>
+          <td><%= contact.id %></td>
+          <td><%= contact.instagram_account_id %></td>
+          <td><%= contact.ig_scoped_user_id %></td>
+          <td><%= contact.display_name %></td>
+          <td><%= contact.last_seen_at&.in_time_zone&.to_fs(:long) || "-" %></td>
+          <td><%= contact.instagram_conversations.size %></td>
+          <td><%= contact.instagram_messages.count %></td>
+          <td><%= link_to "View", instagram_contact_path(contact) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No Instagram contacts yet.</p>
+<% end %>

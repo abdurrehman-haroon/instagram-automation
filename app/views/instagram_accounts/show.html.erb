@@ -1,0 +1,94 @@
+<h1>Instagram Account <%= @instagram_account.id %></h1>
+
+<p>
+  <%= link_to "Back to accounts", instagram_accounts_path %> |
+  <%= link_to "Dashboard", root_path %>
+</p>
+
+<dl>
+  <dt>IG User ID</dt>
+  <dd><%= @instagram_account.ig_user_id || "-" %></dd>
+
+  <dt>Connected</dt>
+  <dd><%= @instagram_account.connected? ? "yes" : "no" %></dd>
+
+  <dt>Token expires</dt>
+  <dd><%= @instagram_account.token_expires_at&.in_time_zone&.to_fs(:long) || "unknown" %></dd>
+
+  <dt>Contacts</dt>
+  <dd><%= @instagram_account.instagram_contacts.count %></dd>
+
+  <dt>Conversations</dt>
+  <dd><%= @instagram_account.instagram_conversations.count %></dd>
+
+  <dt>Messages</dt>
+  <dd><%= @instagram_account.instagram_messages.count %></dd>
+
+  <dt>Business contexts</dt>
+  <dd><%= @business_contexts.count %></dd>
+</dl>
+
+<h2>Business Contexts</h2>
+<% if @business_contexts.any? %>
+  <ul>
+    <% @business_contexts.each do |context| %>
+      <li><%= link_to "#{context.page_account_id} (##{context.id})", business_context_path(context) %></li>
+    <% end %>
+  </ul>
+<% else %>
+  <p>No business context linked yet.</p>
+<% end %>
+
+<h2>Recent Conversations</h2>
+<% if @recent_conversations.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Contact</th>
+        <th>Last message</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @recent_conversations.each do |conversation| %>
+        <tr>
+          <td><%= conversation.id %></td>
+          <td><%= conversation.instagram_contact&.display_name %></td>
+          <td><%= conversation.last_message_at&.in_time_zone&.to_fs(:long) || "-" %></td>
+          <td><%= link_to "View", instagram_conversation_path(conversation) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No conversations yet.</p>
+<% end %>
+
+<h2>Recent Messages</h2>
+<% if @recent_messages.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Direction</th>
+        <th>Contact</th>
+        <th>Platform message ID</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @recent_messages.each do |message| %>
+        <tr>
+          <td><%= link_to message.id, instagram_message_path(message) %></td>
+          <td><%= message.direction %></td>
+          <td><%= message.instagram_contact&.display_name %></td>
+          <td><%= message.platform_message_id || "-" %></td>
+          <td><%= truncate(message.summary, length: 80) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No messages yet.</p>
+<% end %>

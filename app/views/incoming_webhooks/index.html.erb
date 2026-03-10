@@ -1,0 +1,38 @@
+<h1>Incoming Webhooks</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %>
+</p>
+
+<% if @incoming_webhooks.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>Received at</th>
+        <th>Source</th>
+        <th>Type</th>
+        <th>Sender</th>
+        <th>Recipient</th>
+        <th>Message ID</th>
+        <th>Summary</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @incoming_webhooks.each do |webhook| %>
+        <tr>
+          <td><%= webhook.received_at&.in_time_zone&.to_fs(:long) %></td>
+          <td><%= webhook.source %></td>
+          <td><%= webhook.event_type %></td>
+          <td><%= webhook.sender_id || "-" %></td>
+          <td><%= webhook.recipient_id || "-" %></td>
+          <td><%= webhook.message_id || "-" %></td>
+          <td><%= truncate(webhook.summary, length: 80) %></td>
+          <td><%= link_to "View", incoming_webhook_path(webhook) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No webhooks received yet.</p>
+<% end %>

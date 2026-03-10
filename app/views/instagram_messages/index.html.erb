@@ -1,0 +1,50 @@
+<h1>Instagram Messages</h1>
+
+<p>
+  <%= link_to "Dashboard", root_path %> |
+  <%= link_to "Conversations", instagram_conversations_path %> |
+  <%= link_to "Contacts", instagram_contacts_path %>
+</p>
+
+<% if @instagram_messages.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Account ID</th>
+        <th>Contact</th>
+        <th>Direction</th>
+        <th>Role</th>
+        <th>Source</th>
+        <th>Event</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Platform message ID</th>
+        <th>External ID</th>
+        <th>Sent at</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @instagram_messages.each do |message| %>
+        <tr>
+          <td><%= link_to message.id, instagram_message_path(message) %></td>
+          <td><%= message.instagram_account_id %></td>
+          <td><%= message.instagram_contact&.display_name %></td>
+          <td><%= message.direction %></td>
+          <td><%= message.role %></td>
+          <td><%= message.source %></td>
+          <td><%= message.event_type %></td>
+          <td><%= message.message_type %></td>
+          <td><%= message.status %></td>
+          <td><%= message.platform_message_id || "-" %></td>
+          <td><%= message.external_message_id || "-" %></td>
+          <td><%= message.sent_at&.in_time_zone&.to_fs(:long) || "-" %></td>
+          <td><%= truncate(message.summary, length: 80) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No messages captured yet.</p>
+<% end %>
