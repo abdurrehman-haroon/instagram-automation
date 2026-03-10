@@ -5,8 +5,7 @@ class InstagramAccountsController < ApplicationController
 
   def show
     @instagram_account = InstagramAccount.find(params[:id])
-    @business_contexts = @instagram_account.business_contexts.order(updated_at: :desc)
-    @recent_conversations = @instagram_account.instagram_conversations.includes(:instagram_contact).recent_first.limit(20)
-    @recent_messages = @instagram_account.instagram_messages.includes(:instagram_contact).recent_first.limit(50)
+    @recent_conversations = InstagramConversation.includes(:instagram_contact, :status, :disposition).recent_first.limit(20)
+    @recent_messages = InstagramMessage.includes(:instagram_contact).recent_first.limit(50)
   end
 end

@@ -2,11 +2,8 @@ module Llm
   class PromptBuilder
     MAX_CONTEXT_MESSAGES = 10
 
-    def initialize(conversation:, memory:, business_context:, routing_result:, inbound_message:)
+    def initialize(conversation:, inbound_message:)
       @conversation = conversation
-      @memory = memory
-      @business_context = business_context
-      @routing_result = routing_result
       @inbound_message = inbound_message
     end
 
@@ -17,16 +14,16 @@ module Llm
         - Keep replies brief (1-3 short sentences).
         - Answer directly, then ask at most one useful follow-up question.
         - Never invent pricing, stock, financing, delivery, policy, or legal claims.
-        - Use business context as source of truth.
-        - If information is missing, say a human sales rep can help.
+        - Use provided business profile as source of truth.
+        - If information is unavailable, clearly say a human sales rep can help.
         - Return ONLY valid JSON using the requested schema.
       PROMPT
     end
 
     def user_prompt
       <<~PROMPT
-        BUSINESS_CONTEXT:
-        #{business_context_json}
+        BUSINESS_PROFILE:
+        #{business_profile_json}
 
         CONVERSATION_STATE:
         #{conversation_state_json}
@@ -35,39 +32,23 @@ module Llm
         #{recent_messages_json}
 
         INCOMING_MESSAGE:
-        #{inbound_message_json}
-
-        ROUTER_RESULT:
-        #{routing_result_json}
+        #{incoming_message_json}
 
         Return JSON with keys:
         {
           "reply_text": "string",
           "intent": "string",
-          "lead_temperature": "unknown|warm|hot|qualified",
           "customer_signals": {
-            "budget_mentioned": true/false,
-            "timeline_mentioned": true/false,
             "human_requested": true/false
           },
-          "should_escalate": true/false,
-          "escalation_reason": "string or null",
-          "next_best_action": "string",
-          "unanswered_questions": ["string"],
-          "state_updates": {
-            "product_of_interest": "string or null",
-            "budget": "string or null",
-            "timeline_to_buy": "string or null",
-            "location": "string or null",
-            "financing_interest": true/false/null
-          }
+          "next_best_action": "string"
         }
       PROMPT
     end
 
     private
 
-    attr_reader :conversation, :memory, :business_context, :routing_result, :inbound_message
+    attr_reader :conversation, :inbound_message
 
     def recent_messages_json
       messages = conversation.instagram_messages.recent_first.limit(MAX_CONTEXT_MESSAGES).map do |message|
@@ -83,46 +64,41 @@ module Llm
     def conversation_state_json
       JSON.pretty_generate(
         conversation_id: conversation.id,
-        status: conversation.status,
-        lead_stage: conversation.lead_stage,
-        rolling_summary: conversation.rolling_summary,
-        memory: {
-          product_of_interest: memory.product_of_interest,
-          budget: memory.budget,
-          location: memory.location,
-          timeline_to_buy: memory.timeline_to_buy,
-          financing_interest: memory.financing_interest,
-          wants_human: memory.wants_human,
-          intent_score: memory.intent_score,
-          extracted_facts: memory.extracted_facts
-        }
+        current_status: conversation.status&.slug,
+        current_disposition: conversation.disposition&.slug,
+        message_count: conversation.instagram_messages.count,
+        recent_window_size: MAX_CONTEXT_MESSAGES
       )
     end
 
-    def business_context_json
+    def business_profile_json
       JSON.pretty_generate(
-        page_account_id: business_context.page_account_id,
-        tone_of_voice: business_context.tone_of_voice,
-        company_description: business_context.company_description,
-        faq: business_context.faq,
-        product_policy_context: business_context.product_policy_context,
-        allowed_claims: business_context.allowed_claims,
-        disallowed_claims: business_context.disallowed_claims,
-        escalation_rules: business_context.escalation_rules
-      )
+        tone_of_voice: ENV.fetch("ASSISTANT_TONE", "concise,friendly,sales"),
+        company_name: ENV["ASSISTANT_COMPANY_NAME"],
+        company_description: ENV["ASSISTANT_COMPANY_DESCRIPTION"],
+        faq: parsed_json_env("ASSISTANT_FAQ_JSON", {}),
+        product_policy_context: ENV["ASSISTANT_POLICY_CONTEXT"],
+        allowed_claims: ENV["ASSISTANT_ALLOWED_CLAIMS"],
+        disallowed_claims: ENV["ASSISTANT_DISALLOWED_CLAIMS"]
+      ).presence || "{}"
     end
 
-    def inbound_message_json
+    def incoming_message_json
       JSON.pretty_generate(
         role: inbound_message.role,
         content: inbound_message.content,
-        external_message_id: inbound_message.external_message_id,
+        platform_message_id: inbound_message.platform_message_id,
         timestamp: inbound_message.timestamp
       )
     end
 
-    def routing_result_json
-      JSON.pretty_generate(routing_result)
+    def parsed_json_env(key, fallback)
+      raw = ENV[key]
+      return fallback if raw.blank?
+
+      JSON.parse(raw)
+    rescue JSON::ParserError
+      fallback
     end
   end
 end

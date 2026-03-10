@@ -7,32 +7,20 @@
 </p>
 
 <dl>
-  <dt>Account ID</dt>
-  <dd><%= @instagram_conversation.instagram_account_id %></dd>
-
   <dt>Contact ID</dt>
   <dd><%= @instagram_conversation.instagram_contact_id %></dd>
 
   <dt>Platform conversation ID</dt>
   <dd><%= @instagram_conversation.platform_conversation_id || "-" %></dd>
 
-  <dt>Instagram thread ID</dt>
-  <dd><%= @instagram_conversation.instagram_thread_id || "-" %></dd>
-
-  <dt>Instagram user ID</dt>
-  <dd><%= @instagram_conversation.instagram_user_id || "-" %></dd>
-
-  <dt>Page account ID</dt>
-  <dd><%= @instagram_conversation.page_account_id || "-" %></dd>
+  <dt>Instagram contact scoped user ID</dt>
+  <dd><%= @instagram_conversation.instagram_contact&.ig_scoped_user_id || "-" %></dd>
 
   <dt>Status</dt>
-  <dd><%= @instagram_conversation.status %></dd>
+  <dd><%= @instagram_conversation.status&.name || "-" %> (<%= @instagram_conversation.status&.slug || "-" %>)</dd>
 
-  <dt>Lead stage</dt>
-  <dd><%= @instagram_conversation.lead_stage %></dd>
-
-  <dt>Last classification</dt>
-  <dd><%= @instagram_conversation.last_classification || "-" %></dd>
+  <dt>Disposition</dt>
+  <dd><%= @instagram_conversation.disposition&.name || "-" %> (<%= @instagram_conversation.disposition&.slug || "-" %>)</dd>
 
   <dt>Started at</dt>
   <dd><%= @instagram_conversation.started_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
@@ -41,68 +29,37 @@
   <dd><%= @instagram_conversation.last_message_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
 </dl>
 
-<h2>Conversation Memory</h2>
-<% if @memory.present? %>
-  <dl>
-    <dt>Customer name</dt>
-    <dd><%= @memory.customer_name || "-" %></dd>
-
-    <dt>Product of interest</dt>
-    <dd><%= @memory.product_of_interest || "-" %></dd>
-
-    <dt>Budget</dt>
-    <dd><%= @memory.budget || "-" %></dd>
-
-    <dt>Location</dt>
-    <dd><%= @memory.location || "-" %></dd>
-
-    <dt>Financing interest</dt>
-    <dd><%= @memory.financing_interest.nil? ? "-" : @memory.financing_interest %></dd>
-
-    <dt>Timeline to buy</dt>
-    <dd><%= @memory.timeline_to_buy || "-" %></dd>
-
-    <dt>Wants human</dt>
-    <dd><%= @memory.wants_human %></dd>
-
-    <dt>Intent score</dt>
-    <dd><%= @memory.intent_score %></dd>
-
-    <dt>Last classification</dt>
-    <dd><%= @memory.last_classification || "-" %></dd>
-  </dl>
-  <pre><%= JSON.pretty_generate(@memory.extracted_facts || {}) %></pre>
+<h2>Status Transitions</h2>
+<% if @status_transitions.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>From status</th>
+        <th>To status</th>
+        <th>From disposition</th>
+        <th>To disposition</th>
+        <th>Notes</th>
+        <th>Changed at</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @status_transitions.each do |transition| %>
+        <tr>
+          <td><%= transition.id %></td>
+          <td><%= transition.from_status&.slug || "-" %></td>
+          <td><%= transition.to_status&.slug || "-" %></td>
+          <td><%= transition.from_disposition&.slug || "-" %></td>
+          <td><%= transition.to_disposition&.slug || "-" %></td>
+          <td><%= transition.notes || "-" %></td>
+          <td><%= transition.created_at&.in_time_zone&.to_fs(:long) || "-" %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
 <% else %>
-  <p>No memory row yet.</p>
+  <p>No status transitions yet.</p>
 <% end %>
-
-<h2>CRM Lead</h2>
-<% if @lead.present? %>
-  <dl>
-    <dt>Temperature</dt>
-    <dd><%= @lead.lead_temperature %></dd>
-
-    <dt>Status</dt>
-    <dd><%= @lead.status %></dd>
-
-    <dt>Intent score</dt>
-    <dd><%= @lead.intent_score %></dd>
-
-    <dt>Requested handoff</dt>
-    <dd><%= @lead.requested_handoff %></dd>
-
-    <dt>Summary</dt>
-    <dd><%= @lead.summary || "-" %></dd>
-  </dl>
-<% else %>
-  <p>No CRM lead row yet.</p>
-<% end %>
-
-<h2>Rolling Summary</h2>
-<pre><%= @instagram_conversation.rolling_summary || "-" %></pre>
-
-<h2>Handoff Payload</h2>
-<pre><%= JSON.pretty_generate(@instagram_conversation.handoff_payload || {}) %></pre>
 
 <h2>Messages</h2>
 <% if @messages.any? %>
@@ -111,7 +68,6 @@
       <tr>
         <th>ID</th>
         <th>Direction</th>
-        <th>Type</th>
         <th>Status</th>
         <th>Sent at</th>
         <th>Platform message ID</th>
@@ -123,8 +79,7 @@
         <tr>
           <td><%= link_to message.id, instagram_message_path(message) %></td>
           <td><%= message.direction %></td>
-          <td><%= message.message_type %></td>
-          <td><%= message.status %></td>
+          <td><%= message.status&.slug || "-" %></td>
           <td><%= message.sent_at&.in_time_zone&.to_fs(:long) || "-" %></td>
           <td><%= message.platform_message_id || "-" %></td>
           <td><%= truncate(message.summary, length: 100) %></td>

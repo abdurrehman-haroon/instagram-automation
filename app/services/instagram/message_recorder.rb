@@ -17,29 +17,22 @@ module Instagram
         contact: contact,
         entry: entry,
         payload: payload,
-        timestamp: timestamp,
-        page_account_id: event.dig("recipient", "id")
+        timestamp: timestamp
       )
 
       message = find_or_build_message(
-        external_message_id: event.dig("message", "mid")
+        platform_message_id: event.dig("message", "mid")
       )
 
       message.assign_attributes(
-        instagram_account: account,
         instagram_contact: contact,
         instagram_conversation: conversation,
         incoming_webhook: incoming_webhook,
         direction: "inbound",
-        role: "customer",
-        source: "instagram",
-        event_type: "message",
-        message_type: infer_message_type(event["message"] || {}),
-        external_message_id: event.dig("message", "mid"),
+        role: :customer,
         platform_message_id: event.dig("message", "mid"),
         content: event.dig("message", "text"),
-        text: event.dig("message", "text"),
-        status: "received",
+        status: status_for_slug!("message_received"),
         received_at: timestamp,
         sent_at: timestamp,
         raw_payload: {
@@ -53,7 +46,7 @@ module Instagram
           message: event["message"]
         }.compact
       )
-      message.save!
+      Workflow::DirectStatusUpdateGuard.allow { message.save! }
 
       conversation.update!(last_message_at: timestamp || Time.current)
       contact.update!(last_seen_at: timestamp || Time.current)
@@ -61,7 +54,7 @@ module Instagram
       message
     end
 
-    def record_outgoing!(recipient_id:, response_payload:, text: nil, reply_to_platform_message_id: nil, role: "assistant", status: "sent", llm_metadata: {})
+    def record_outgoing!(recipient_id:, response_payload:, content: nil, in_reply_to_platform_message_id: nil, role: :assistant, status_slug: "message_sent", disposition_slug: nil, llm_metadata: {})
       return unless account.connected?
       return if recipient_id.blank?
       ensure_persisted_account!
@@ -72,35 +65,33 @@ module Instagram
         contact: contact,
         entry: nil,
         payload: response_payload,
-        timestamp: timestamp,
-        page_account_id: account.ig_user_id
+        timestamp: timestamp
       )
 
       message = find_or_build_message(
-        external_message_id: response_payload["message_id"]
+        platform_message_id: response_payload["message_id"]
       )
+      status = status_for_slug!(status_slug)
+      disposition = disposition_for_status(status: status, slug: disposition_slug)
 
       message.assign_attributes(
-        instagram_account: account,
         instagram_contact: contact,
         instagram_conversation: conversation,
         direction: "outbound",
         role: role,
-        source: "instagram",
-        event_type: "message",
-        message_type: "text",
-        external_message_id: response_payload["message_id"],
         platform_message_id: response_payload["message_id"],
-        content: text,
-        text: text,
+        content: content,
         status: status,
+        disposition: disposition,
         sent_at: timestamp,
-        reply_to_platform_message_id: reply_to_platform_message_id,
-        raw_payload: response_payload,
-        llm_metadata: llm_metadata,
+        raw_payload: (response_payload || {}).merge(
+          "in_reply_to_platform_message_id" => in_reply_to_platform_message_id
+        ).compact,
         payload: response_payload
       )
-      message.save!
+      Workflow::DirectStatusUpdateGuard.allow { message.save! }
+
+      upsert_llm_metadata!(message: message, payload: llm_metadata)
 
       conversation.update!(last_message_at: timestamp)
       contact.update!(last_seen_at: timestamp)
@@ -117,19 +108,16 @@ module Instagram
     end
 
     def upsert_contact!(sender_id:, timestamp:, payload:)
-      account.instagram_contacts.find_or_initialize_by(ig_scoped_user_id: sender_id).tap do |contact|
+      InstagramContact.find_or_initialize_by(ig_scoped_user_id: sender_id).tap do |contact|
         contact.last_seen_at = [contact.last_seen_at, timestamp].compact.max
         contact.payload = (contact.payload || {}).merge(payload)
         contact.save!
       end
     end
 
-    def upsert_conversation!(contact:, entry:, payload:, timestamp:, page_account_id:)
-      account.instagram_conversations.find_or_initialize_by(instagram_contact: contact).tap do |conversation|
+    def upsert_conversation!(contact:, entry:, payload:, timestamp:)
+      InstagramConversation.find_or_initialize_by(instagram_contact: contact).tap do |conversation|
         conversation.platform_conversation_id ||= entry&.fetch("id", nil).to_s.presence
-        conversation.instagram_thread_id ||= entry&.fetch("id", nil).to_s.presence
-        conversation.instagram_user_id ||= contact.ig_scoped_user_id
-        conversation.page_account_id ||= page_account_id.presence || account.ig_user_id
         conversation.started_at ||= timestamp || Time.current
         conversation.last_message_at = [conversation.last_message_at, timestamp].compact.max || Time.current
         conversation.payload = payload if conversation.payload.blank? || conversation.payload == {}
@@ -137,11 +125,11 @@ module Instagram
       end
     end
 
-    def find_or_build_message(external_message_id:)
-      if external_message_id.present?
-        account.instagram_messages.find_or_initialize_by(external_message_id: external_message_id)
+    def find_or_build_message(platform_message_id:)
+      if platform_message_id.present?
+        InstagramMessage.find_or_initialize_by(platform_message_id: platform_message_id)
       else
-        account.instagram_messages.new
+        InstagramMessage.new
       end
     end
 
@@ -154,12 +142,27 @@ module Instagram
       Time.zone.at(value)
     end
 
-    def infer_message_type(message)
-      return "quick_reply" if message["quick_reply"].present?
-      return Array(message["attachments"]).first["type"] if Array(message["attachments"]).first&.dig("type").present?
-      return "text" if message["text"].present?
+    def upsert_llm_metadata!(message:, payload:)
+      return if payload.blank?
 
-      "unknown"
+      record = message.instagram_message_llm_metadata || message.build_instagram_message_llm_metadata
+      record.payload = payload
+      record.save!
+    end
+
+    def status_for_slug!(slug)
+      Status.ensure_message_defaults_for!
+      Status.fetch_for_model!(model_name: "InstagramMessage", slug: slug)
+    end
+
+    def disposition_for_status(status:, slug:)
+      if slug.present?
+        return status.dispositions.active.find_by!(slug: slug)
+      end
+
+      return nil unless status.requires_disposition?
+
+      status.dispositions.active.first
     end
   end
 end

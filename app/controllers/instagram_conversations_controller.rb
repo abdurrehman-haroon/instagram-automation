@@ -1,12 +1,11 @@
 class InstagramConversationsController < ApplicationController
   def index
-    @instagram_conversations = InstagramConversation.includes(:instagram_account, :instagram_contact).recent_first.limit(200)
+    @instagram_conversations = InstagramConversation.includes(:instagram_contact, :status, :disposition).recent_first.limit(200)
   end
 
   def show
-    @instagram_conversation = InstagramConversation.includes(:instagram_account, :instagram_contact).find(params[:id])
-    @memory = @instagram_conversation.conversation_memory
-    @lead = @instagram_conversation.crm_lead
+    @instagram_conversation = InstagramConversation.includes(:instagram_contact, :status, :disposition).find(params[:id])
     @messages = @instagram_conversation.instagram_messages.recent_first.limit(200)
+    @status_transitions = @instagram_conversation.status_transitions.includes(:from_status, :to_status, :from_disposition, :to_disposition).order(created_at: :desc).limit(100)
   end
 end

@@ -1,101 +1,63 @@
 module Conversations
   class StateUpdater
-    LEAD_STAGE_ORDER = %w[unknown browsing warm hot qualified].freeze
+    ACTIVE_DISPOSITION_MAP = {
+      "greeting" => "greeting",
+      "faq" => "faq",
+      "product_inquiry" => "product_inquiry",
+      "pricing_request" => "pricing_request",
+      "financing_request" => "financing_request",
+      "location_showroom_request" => "location_request",
+      "asks_for_human" => "human_request",
+      "high_intent_buyer" => "product_inquiry",
+      "complaint" => "complaint"
+    }.freeze
 
-    def initialize(conversation:, memory:, inbound_message:, routing_result:, llm_result:, escalation_result:)
+    def initialize(conversation:, inbound_message:, llm_result:)
       @conversation = conversation
-      @memory = memory
       @inbound_message = inbound_message
-      @routing_result = routing_result
       @llm_result = llm_result
-      @escalation_result = escalation_result
     end
 
     def call
-      ActiveRecord::Base.transaction do
-        update_memory!
-        update_conversation!
-      end
-    end
-
-    def self.build_rolling_summary(conversation:, max_messages: 12)
-      recent = conversation.instagram_messages.recent_first.limit(max_messages).to_a.reverse
-      lines = recent.map do |msg|
-        role = msg.role.to_s.capitalize
-        body = msg.summary.to_s.strip.gsub(/\s+/, " ")
-        "#{role}: #{body}".truncate(180)
-      end
-      lines.join("\n").truncate(1500)
+      update_conversation!
     end
 
     private
 
-    attr_reader :conversation, :memory, :inbound_message, :routing_result, :llm_result, :escalation_result
-
-    def update_memory!
-      state_updates = llm_result.fetch("state_updates", {})
-      extracted = memory.extracted_facts || {}
-      extracted.merge!(sanitize_updates(state_updates))
-      extracted["last_intent"] = routing_result["intent"]
-      extracted["last_customer_message"] = inbound_message.content.to_s.truncate(240)
-
-      memory.assign_attributes(
-        product_of_interest: state_updates["product_of_interest"].presence || memory.product_of_interest,
-        budget: state_updates["budget"].presence || memory.budget,
-        location: state_updates["location"].presence || memory.location,
-        timeline_to_buy: state_updates["timeline_to_buy"].presence || memory.timeline_to_buy,
-        financing_interest: state_updates.key?("financing_interest") ? state_updates["financing_interest"] : memory.financing_interest,
-        wants_human: escalation_result["should_escalate"] || truthy?(llm_result.dig("customer_signals", "human_requested")) || memory.wants_human,
-        intent_score: [memory.intent_score.to_i + routing_result["intent_score_delta"].to_i, 100].min,
-        last_classification: routing_result["intent"],
-        objections: llm_result["objection"].presence || memory.objections,
-        extracted_facts: extracted
-      )
-      memory.save!
-    end
+    attr_reader :conversation, :inbound_message, :llm_result
 
     def update_conversation!
-      stage = determine_stage
-      conversation.assign_attributes(
-        status: escalation_result["should_escalate"] ? "escalated" : "active",
-        lead_stage: stage,
-        escalation_requested_at: escalation_result["should_escalate"] ? Time.current : conversation.escalation_requested_at,
-        last_message_at: inbound_message.received_at || inbound_message.created_at,
-        rolling_summary: self.class.build_rolling_summary(conversation: conversation),
-        last_classification: routing_result["intent"],
-        handoff_payload: escalation_result["handoff_payload"].presence || conversation.handoff_payload
+      target_status_slug = llm_result["intent"] == "spam" ? "closed" : "active"
+      target_disposition_slug = disposition_slug_for(
+        status_slug: target_status_slug,
+        intent: llm_result["intent"]
       )
-      conversation.save!
-    end
 
-    def determine_stage
-      mapped = case memory.intent_score.to_i
-      when 0..2 then "browsing"
-      when 3..5 then "warm"
-      when 6..8 then "hot"
-      else "qualified"
+      if status_changed?(target_status_slug, target_disposition_slug)
+        Workflow::StatusTransitionService.new(
+          record: conversation,
+          target_status: target_status_slug,
+          target_disposition: target_disposition_slug,
+          notes: "llm_intent=#{llm_result['intent']}"
+        ).call
       end
 
-      escalation_result["should_escalate"] ? "qualified" : highest_stage(conversation.lead_stage, mapped)
+      conversation.update!(last_message_at: inbound_message.received_at || inbound_message.created_at)
     end
 
-    def highest_stage(current, candidate)
-      current_idx = LEAD_STAGE_ORDER.index(current) || 0
-      candidate_idx = LEAD_STAGE_ORDER.index(candidate) || 0
-      LEAD_STAGE_ORDER[[current_idx, candidate_idx].max]
+    def status_changed?(target_status_slug, target_disposition_slug)
+      current_status_slug = conversation.status&.slug
+      current_disposition_slug = conversation.disposition&.slug
+
+      current_status_slug != target_status_slug || current_disposition_slug != target_disposition_slug
     end
 
-    def truthy?(value)
-      ActiveModel::Type::Boolean.new.cast(value)
+    def disposition_slug_for(status_slug:, intent:)
+      return "spam" if status_slug == "closed" && intent == "spam"
+      return nil if status_slug != "active"
+
+      ACTIVE_DISPOSITION_MAP.fetch(intent.to_s, "general")
     end
 
-    def sanitize_updates(state_updates)
-      state_updates.each_with_object({}) do |(key, value), out|
-        next if value.nil?
-        next if value.is_a?(String) && value.strip.empty?
-
-        out[key] = value
-      end
-    end
   end
 end

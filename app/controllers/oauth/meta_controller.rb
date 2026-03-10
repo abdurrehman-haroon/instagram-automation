@@ -228,7 +228,7 @@ module Oauth
     end
 
     def instagram_login_mode?
-      ENV.fetch("META_LOGIN_MODE", "instagram_login") == "instagram_login"
+      ENV.fetch("META_LOGIN_MODE", "facebook_login") == "instagram_login"
     end
   end
 end

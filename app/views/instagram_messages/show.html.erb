@@ -7,9 +7,6 @@
 </p>
 
 <dl>
-  <dt>Account ID</dt>
-  <dd><%= @instagram_message.instagram_account_id %></dd>
-
   <dt>Conversation ID</dt>
   <dd><%= @instagram_message.instagram_conversation_id %></dd>
 
@@ -31,29 +28,11 @@
   <dt>Role</dt>
   <dd><%= @instagram_message.role %></dd>
 
-  <dt>Source</dt>
-  <dd><%= @instagram_message.source %></dd>
-
-  <dt>Event type</dt>
-  <dd><%= @instagram_message.event_type %></dd>
-
-  <dt>Message type</dt>
-  <dd><%= @instagram_message.message_type %></dd>
-
   <dt>Status</dt>
-  <dd><%= @instagram_message.status %></dd>
+  <dd><%= @instagram_message.status&.slug || "-" %></dd>
 
   <dt>Platform message ID</dt>
   <dd><%= @instagram_message.platform_message_id || "-" %></dd>
-
-  <dt>External message ID</dt>
-  <dd><%= @instagram_message.external_message_id || "-" %></dd>
-
-  <dt>Reply to platform message ID</dt>
-  <dd><%= @instagram_message.reply_to_platform_message_id || "-" %></dd>
-
-  <dt>Text</dt>
-  <dd><%= @instagram_message.text || "-" %></dd>
 
   <dt>Content</dt>
   <dd><%= @instagram_message.content || "-" %></dd>
@@ -74,5 +53,5 @@
 <h2>Raw Payload</h2>
 <pre><%= JSON.pretty_generate(@instagram_message.raw_payload || {}) %></pre>
 
-<h2>Payload (Legacy)</h2>
+<h2>Payload</h2>
 <pre><%= JSON.pretty_generate(@instagram_message.payload || {}) %></pre>

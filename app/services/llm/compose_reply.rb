@@ -1,10 +1,7 @@
 module Llm
   class ComposeReply
-    def initialize(conversation:, memory:, business_context:, routing_result:, inbound_message:, client: Llm::OllamaClient.new)
+    def initialize(conversation:, inbound_message:, client: Llm::OllamaClient.new)
       @conversation = conversation
-      @memory = memory
-      @business_context = business_context
-      @routing_result = routing_result
       @inbound_message = inbound_message
       @client = client
     end
@@ -12,9 +9,6 @@ module Llm
     def call
       prompt_builder = Llm::PromptBuilder.new(
         conversation: conversation,
-        memory: memory,
-        business_context: business_context,
-        routing_result: routing_result,
         inbound_message: inbound_message
       )
 
@@ -39,12 +33,12 @@ module Llm
       parsed
     rescue Llm::OllamaClient::Error => e
       Rails.logger.error("LLM compose failed: #{e.message}")
-      fallback(e.message)
+      fallback
     end
 
     private
 
-    attr_reader :conversation, :memory, :business_context, :routing_result, :inbound_message, :client
+    attr_reader :conversation, :inbound_message, :client
 
     def with_retries(max_attempts: 2)
       attempts = 0
@@ -59,27 +53,14 @@ module Llm
       end
     end
 
-    def fallback(reason)
+    def fallback
       {
         "reply_text" => "Thanks for your message. A sales rep will assist you shortly.",
-        "intent" => routing_result["intent"] || "faq",
-        "lead_temperature" => "unknown",
+        "intent" => "faq",
         "customer_signals" => {
-          "budget_mentioned" => routing_result.dig("signals", :budget_mentioned) || false,
-          "timeline_mentioned" => false,
-          "human_requested" => routing_result.dig("signals", :asks_human) || false
+          "human_requested" => false
         },
-        "should_escalate" => true,
-        "escalation_reason" => "llm_error:#{reason}",
-        "next_best_action" => "fallback_handoff",
-        "unanswered_questions" => [],
-        "state_updates" => {
-          "product_of_interest" => nil,
-          "budget" => nil,
-          "timeline_to_buy" => nil,
-          "location" => nil,
-          "financing_interest" => nil
-        },
+        "next_best_action" => "fallback_reply",
         "llm_metadata" => {}
       }
     end

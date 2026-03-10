@@ -1,8 +1,7 @@
 module Conversations
   class ReplyGuardrails
-    def initialize(reply_text:, business_context:)
+    def initialize(reply_text:)
       @reply_text = reply_text.to_s
-      @business_context = business_context
     end
 
     def call
@@ -10,20 +9,15 @@ module Conversations
       text = fallback_text if text.blank?
       text = limit_questions(text)
       text = text.gsub(/\s+/, " ").strip
-      text = text.truncate(320)
-      text
+      text.truncate(320)
     end
 
     private
 
-    attr_reader :reply_text, :business_context
+    attr_reader :reply_text
 
     def fallback_text
-      if business_context.company_description.present?
-        "Thanks for your message. A sales specialist can share exact details shortly."
-      else
-        "Thanks for your message. A human sales rep can help with exact details."
-      end
+      "Thanks for your message. A human sales rep can help with exact details."
     end
 
     def limit_questions(text)

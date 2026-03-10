@@ -1,625 +1,201 @@
-# Personal Instagram Scheduler
+# Instagram DM Assistant (Single Account)
 
-Single-user Rails app for one Instagram Professional account. It currently supports:
+Rails 8 app for a single Instagram Professional account that:
 
-- Meta OAuth connection for your Instagram Professional account
-- Scheduled Instagram image publishing
-- Daily metrics snapshots (`followers_count`, `media_count`)
-- Instagram webhook ingestion
-- Automatic DM reply flow for incoming Instagram messages
-- Webhook log UI to inspect received payloads
+- Connects account via Meta OAuth
+- Receives Instagram webhooks
+- Persists inbound/outbound messages and raw payloads
+- Runs async DM reply flow with Sidekiq
+- Uses Ollama (local network) to generate short structured replies
+- Tracks conversation/message workflow with Status + Disposition + Transition history
 
-## Stack
+## Current Architecture
 
-- Ruby on Rails 8
-- PostgreSQL
-- Redis
-- Sidekiq
-- HTTParty
-- Cloudinary
-- ngrok for local webhook/OAuth callbacks
+Inbound flow:
 
-## High-Level Flow
+1. Meta sends webhook to `POST /webhooks/meta/instagram`
+2. Payload stored in `incoming_webhooks` (+ `external_logs`)
+3. `Instagram::ProcessIncomingMessageJob` enqueued
+4. Job records/updates contact, conversation, message
+5. LLM infers intent from recent conversation context
+6. Prompt built from:
+   - Business context ENV values
+   - Conversation state
+   - Last 10 messages
+   - Incoming message
+   - Router result
+7. Ollama called via `Llm::OllamaClient`
+8. Structured output parsed/validated
+9. Reply guardrails applied
+10. Reply sent via Graph API (`Instagram::SendReply` / `Instagram::DirectMessenger`)
+11. Outbound message + LLM metadata persisted
 
-1. `./start_ig_scheduler.sh` starts Postgres, Redis, ngrok, Rails, and Sidekiq.
-2. The script updates `.env` with the current ngrok callback URLs.
-3. You connect Instagram via Meta OAuth.
-4. The app stores or reads the Instagram access token and IG user ID.
-5. You can:
-   - schedule posts
-   - publish immediately
-   - fetch metrics
-   - receive Instagram webhook events
-   - auto-reply to DMs
+## Data Model (active)
 
-## Current App Areas
+- `instagram_accounts` (singleton account tokens/ids)
+- `instagram_contacts`
+- `instagram_conversations`
+- `instagram_messages`
+- `incoming_webhooks`
+- `statuses`
+- `dispositions`
+- `status_transitions`
+- `instagram_message_llm_metadata`
+- `external_logs` (polymorphic raw payload storage)
 
-### Dashboard
+Removed from active flow:
 
-- Route: `/`
-- Files:
-  - `app/controllers/dashboard_controller.rb`
-  - `app/views/dashboard/show.html.erb`
+- `conversation_memories`
+- `crm_leads`
+- post scheduling / metrics tables and features
 
-Shows:
+## Required ENV
 
-- Instagram account connection state
-- token expiry
-- quick post form
-- recent posts
-- latest metrics
-- link to incoming webhook log
+Core Meta:
 
-### OAuth
+- `META_APP_ID`
+- `META_APP_SECRET`
+- `META_REDIRECT_URI`
+- `META_WEBHOOK_VERIFY_TOKEN`
 
-- Routes:
-  - `/oauth/meta/start`
-  - `/oauth/meta/callback`
-- File:
-  - `app/controllers/oauth/meta_controller.rb`
+Graph:
 
-Flow:
+- `META_GRAPH_BASE` (default: `https://graph.facebook.com`)
+- `GRAPH_API_VERSION` (default: `v19.0`)
 
-1. Generates a CSRF state token.
-2. Redirects to Meta OAuth dialog.
-3. Exchanges the returned code for a short-lived token.
-4. Exchanges that for a long-lived token.
-5. Resolves IG user id by trying:
-   - `short_token.user_id` / `short_token.ig_user_id` (Instagram Login flow)
-   - `GET /me?fields=id,username`
-   - fallback: `GET /me/accounts` -> `GET /{page-id}?fields=instagram_business_account`
-6. Stores:
-   - `ig_user_id`
-   - `access_token`
-   - `token_expires_at`
+Auth mode:
 
-Scopes currently requested:
+- `META_LOGIN_MODE` (`facebook_login` or `instagram_login`)
+- `META_OAUTH_SCOPES` (optional override)
 
-- `instagram_business_basic`
-- `instagram_business_manage_messages`
-- `instagram_manage_comments`
+Messaging:
 
-You can override scopes with `META_OAUTH_SCOPES`.
+- `INSTAGRAM_SEND_REPLIES` (`true`/`false`)
+- `INSTAGRAM_DM_AUTO_REPLY_TEXT` (fallback text)
+- `META_PAGE_ACCESS_TOKEN` (optional fallback for messaging)
+- `FACEBOOK_PAGE_ID` (optional page selection hint)
 
-### Post Scheduling / Publishing
+Webhook:
 
-- Routes:
-  - `/posts`
-  - `/posts/new`
-  - `POST /posts`
-  - `POST /posts/:id/publish_now`
-- Files:
-  - `app/controllers/posts_controller.rb`
-  - `app/services/instagram/publisher.rb`
-  - `app/jobs/instagram/publish_post_job.rb`
+- `META_ENFORCE_WEBHOOK_SIGNATURE` (`true`/`false`, default production true)
 
-Flow:
+Ollama:
 
-1. User submits a post with:
-   - `image_url`
-   - or `image_file`
-   - `caption`
-   - `scheduled_at`
-2. If a file is uploaded and Cloudinary is configured:
-   - file is uploaded to Cloudinary
-   - returned `secure_url` becomes `image_url`
-3. The post is saved.
-4. `Instagram::PublishPostJob` is enqueued immediately or at `scheduled_at`.
-5. Publishing uses the Instagram Graph API:
-   - `POST /{ig-user-id}/media`
-   - `POST /{ig-user-id}/media_publish`
+- `OLLAMA_BASE_URL` (example: `http://192.168.56.1:11434`)
+- `OLLAMA_MODEL` (example: `qwen2.5:0.5b`)
+- `OLLAMA_KEEP_ALIVE` (default: `30m`)
+- `OLLAMA_NUM_PREDICT` (default: `60`)
+- `OLLAMA_TIMEOUT_SECONDS` (default: `25`)
 
-### Metrics
+Prompt business context (optional):
 
-- Route: `/metrics`
-- Files:
-  - `app/controllers/metrics_controller.rb`
-  - `app/jobs/instagram/fetch_daily_metrics_job.rb`
-  - `lib/tasks/metrics.rake`
+- `ASSISTANT_TONE`
+- `ASSISTANT_COMPANY_NAME`
+- `ASSISTANT_COMPANY_DESCRIPTION`
+- `ASSISTANT_FAQ_JSON`
+- `ASSISTANT_POLICY_CONTEXT`
+- `ASSISTANT_ALLOWED_CLAIMS`
+- `ASSISTANT_DISALLOWED_CLAIMS`
 
-Flow:
+## Local Run
 
-1. Job calls:
-   - `GET /{ig-user-id}?fields=followers_count,media_count`
-2. One `DailyMetric` row is saved per day.
-3. UI shows up to 120 days of history.
-
-Manual enqueue:
+If using bundled startup script:
 
 ```bash
-bin/rails metrics:fetch
+./start_ig_scheduler.sh
 ```
 
-### Webhooks
+Manual run:
 
-- Routes:
-  - `GET /webhooks/meta/instagram`
-  - `POST /webhooks/meta/instagram`
-- Files:
-  - `app/controllers/instagram/webhook_controller.rb`
-  - `app/jobs/instagram/process_incoming_message_job.rb`
-  - `app/models/incoming_webhook.rb`
-  - `app/controllers/incoming_webhooks_controller.rb`
-  - `app/views/incoming_webhooks/index.html.erb`
-  - `app/views/incoming_webhooks/show.html.erb`
+```bash
+# infra
+docker compose up -d
 
-Flow:
+# app setup
+bin/rails db:create db:migrate db:seed
 
-1. Meta verifies the webhook with:
-   - `hub.mode`
-   - `hub.verify_token`
-   - `hub.challenge`
-2. For incoming POST events:
-   - request body is parsed
-   - signature validity is checked
-   - payload is saved to `incoming_webhooks`
-3. If the event contains a DM message:
-   - the app enqueues `Instagram::ProcessIncomingMessageJob`
-   - job normalizes conversation/message state
-   - deterministic intent routing runs
-   - Ollama returns structured JSON reply data
-   - escalation rules are applied
-   - response is sent with guardrails
+# app
+bin/rails s -p 3000
 
-Webhook log UI:
+# worker
+bundle exec sidekiq
+```
 
-- `/incoming_webhooks`
+## Main Routes
 
-### Automatic DM Reply
-
-- Files:
-  - `app/jobs/instagram/process_incoming_message_job.rb`
-  - `app/services/instagram/direct_messenger.rb`
-  - `app/services/instagram/send_reply.rb`
-  - `app/services/conversations/intent_router.rb`
-  - `app/services/conversations/state_updater.rb`
-  - `app/services/conversations/escalation_decider.rb`
-  - `app/services/crm/create_or_update_lead.rb`
-  - `app/services/llm/ollama_client.rb`
-  - `app/services/llm/compose_reply.rb`
-  - `app/services/llm/parse_structured_response.rb`
-
-Current behavior:
-
-- Incoming DM messages are processed asynchronously.
-- Replies are short and sales-oriented with deterministic guardrails.
-- High intent / explicit human requests trigger escalation and lead handoff payload.
-- Lead/memory/conversation state is persisted per conversation.
-
-Graph API call used:
-
-- `POST /{ig-user-id}/messages`
-
-The reply text is configurable with:
-
-- `INSTAGRAM_DM_AUTO_REPLY_TEXT`
-
-## Models
-
-### `InstagramAccount`
-
-File:
-
-- `app/models/instagram_account.rb`
-
-Purpose:
-
-- Represents the single connected Instagram account.
-
-Columns:
-
-- `ig_user_id`
-- `access_token`
-- `token_expires_at`
-
-Important behavior:
-
-- `InstagramAccount.singleton`
-  - returns the first row or initializes one
-
-### `Post`
-
-File:
-
-- `app/models/post.rb`
-
-Purpose:
-
-- Stores scheduled/published Instagram image posts.
-
-Columns:
-
-- `image_url`
-- `caption`
-- `scheduled_at`
-- `published_at`
-- `publish_error`
-
-### `DailyMetric`
-
-File:
-
-- `app/models/daily_metric.rb`
-
-Purpose:
-
-- Stores one daily metrics snapshot for the account.
-
-Columns:
-
-- `recorded_on`
-- `followers_count`
-- `media_count`
-- `payload`
-
-### `IncomingWebhook`
-
-File:
-
-- `app/models/incoming_webhook.rb`
-
-Purpose:
-
-- Stores received webhook payloads for inspection/debugging.
-
-Columns:
-
-- `source`
-- `object_type`
-- `event_type`
-- `entry_id`
-- `sender_id`
-- `recipient_id`
-- `message_id`
-- `signature_valid`
-- `received_at`
-- `payload`
-
-### `InstagramConversation`
-
-Purpose:
-
-- Normalized customer thread state per Instagram account/contact.
-
-Important columns (sales assistant):
-
-- `instagram_user_id`
-- `instagram_thread_id`
-- `page_account_id`
-- `status`
-- `lead_stage`
-- `assigned_human_id`
-- `escalation_requested_at`
-- `rolling_summary`
-- `handoff_payload`
-
-### `InstagramMessage`
-
-Purpose:
-
-- Normalized inbound/outbound message record.
-
-Important columns:
-
-- `role`
-- `source`
-- `external_message_id`
-- `content`
-- `raw_payload`
-- `sent_at`
-- `received_at`
-- `llm_metadata`
-
-### `ConversationMemory`
-
-Purpose:
-
-- Structured lead/customer memory for conversation state.
-
-### `BusinessContext`
-
-Purpose:
-
-- Page/business truth source used by assistant prompts and guardrails.
-
-### `CrmLead`
-
-Purpose:
-
-- Escalation and handoff-friendly lead record per conversation.
-
-## Services
-
-### `MetaGraph::Client`
-
-File:
-
-- `app/services/meta_graph/client.rb`
-
-Purpose:
-
-- Shared wrapper around Meta Graph API requests.
-
-Behavior:
-
-- builds base URL from:
-  - `META_GRAPH_BASE`
-  - `GRAPH_API_VERSION`
-- appends `access_token` to requests
-- supports form POST and JSON POST
-- raises `MetaGraph::Error` on API failure
-
-### `Instagram::Publisher`
-
-File:
-
-- `app/services/instagram/publisher.rb`
-
-Purpose:
-
-- Publishes an Instagram image post using the two-step content publishing flow.
-
-### `Instagram::DirectMessenger`
-
-File:
-
-- `app/services/instagram/direct_messenger.rb`
-
-Purpose:
-
-- Sends an Instagram direct message reply.
-
-## Jobs
-
-### `Instagram::PublishPostJob`
-
-File:
-
-- `app/jobs/instagram/publish_post_job.rb`
-
-Purpose:
-
-- Publishes a scheduled post.
-
-Behavior:
-
-- idempotent if `published_at` already exists
-- stores `publish_error` on failure
-
-### `Instagram::FetchDailyMetricsJob`
-
-File:
-
-- `app/jobs/instagram/fetch_daily_metrics_job.rb`
-
-Purpose:
-
-- fetches and saves a daily metrics snapshot
-
-Queue:
-
-- `metrics`
-
-### `Instagram::ProcessIncomingMessageJob`
-
-File:
-
-- `app/jobs/instagram/process_incoming_message_job.rb`
-
-Purpose:
-
-- orchestrates the DM sales assistant pipeline:
-  - normalize inbound message
-  - intent routing
-  - LLM compose/parse
-  - escalation decision
-  - lead update
-  - outbound reply send
-
-Queue:
-
-- `default`
-
-## Routes
-
-Defined in:
-
-- `config/routes.rb`
-
-Current main routes:
-
-- `/`
+- `/` dashboard
 - `/oauth/meta/start`
 - `/oauth/meta/callback`
-- `/webhooks/meta/instagram`
-- `/posts`
-- `/metrics`
+- `GET /webhooks/meta/instagram` (verify)
+- `POST /webhooks/meta/instagram` (events)
 - `/incoming_webhooks`
 - `/instagram_accounts`
-- `/business_contexts`
 - `/instagram_contacts`
 - `/instagram_conversations`
 - `/instagram_messages`
 - `/sidekiq`
 
-## Environment Variables
+## Internal API Response Standard
 
-These are the important env vars currently used by the code.
+Internal app-facing API endpoints under `/api/*` return a normalized envelope:
 
-### Meta / OAuth / Graph API
+Success:
 
-- `META_APP_ID`
-- `META_APP_SECRET`
-- `META_REDIRECT_URI`
-- `GRAPH_API_VERSION`
-- `META_GRAPH_BASE`
-
-### Webhooks
-
-- `META_WEBHOOK_VERIFY_TOKEN`
-- `META_WEBHOOK_CALLBACK_URL`
-- `META_ENFORCE_WEBHOOK_SIGNATURE`
-
-### DM Auto Reply
-
-- `INSTAGRAM_DM_AUTO_REPLY_TEXT`
-
-### Ollama / LLM
-
-- `OLLAMA_BASE_URL`
-- `OLLAMA_MODEL`
-- `OLLAMA_KEEP_ALIVE`
-- `OLLAMA_NUM_PREDICT`
-- `OLLAMA_TIMEOUT_SECONDS`
-
-### Cloudinary
-
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-
-### Local Database / Redis
-
-- `POSTGRES_HOST`
-- `POSTGRES_PORT`
-- `POSTGRES_USER`
-- `POSTGRES_PASSWORD`
-- `POSTGRES_DB`
-- `POSTGRES_TEST_DB`
-- `REDIS_URL`
-
-## Local Startup
-
-Preferred local boot:
-
-```bash
-./start_ig_scheduler.sh
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {},
+  "meta": {}
+}
 ```
 
-What the script does:
+Error:
 
-1. stops previous Rails / Sidekiq / ngrok processes
-2. restarts Docker services
-3. starts ngrok on port `3000`
-4. updates `.env` callback URLs if ngrok changed
-5. starts Rails
-6. starts Sidekiq
-
-If you prefer manual boot:
-
-```bash
-docker compose up -d
-bin/rails db:create db:migrate
-bin/rails s
-bundle exec sidekiq
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": ["..."],
+  "error_code": "VALIDATION_FAILED"
+}
 ```
 
-## Meta Dashboard Configuration
+Implemented in:
 
-Use your current ngrok host for:
+- `app/controllers/application_controller.rb`
 
-- OAuth Redirect URI:
-  - `https://<ngrok-host>/oauth/meta/callback`
-- Webhook Callback URL:
-  - `https://<ngrok-host>/webhooks/meta/instagram`
+Example API controller:
 
-Meta settings typically needed:
+- `app/controllers/api/instagram_contacts_controller.rb`
 
-- `App Domains`
-- `Instagram API (Instagram Login) > OAuth Redirect URI`
-- `Webhooks > Instagram object > Callback URL`
-- `Webhooks > Instagram object > Verify Token`
-- permissions/features:
-  - `instagram_business_basic`
-  - `instagram_business_manage_messages`
-  - `instagram_manage_comments`
-- subscribe webhook fields:
-  - `messages`
-  - `comments`
+Example routes:
 
-If you change ngrok host, re-run the startup script and update Meta if the script tells you the URL changed.
+- `GET /api/instagram_contacts`
+- `GET /api/instagram_contacts/:id`
+- `POST /api/instagram_contacts`
 
-## Webhook Signature Behavior
+## External API Boundary Rule
 
-Local/dev behavior:
+External integration contracts are intentionally not wrapped or reshaped.
 
-- `META_ENFORCE_WEBHOOK_SIGNATURE="false"` means incoming webhook POSTs are accepted even if signature validation fails.
+- Meta webhook endpoints remain plain text as required:
+  - `GET /webhooks/meta/instagram`
+  - `POST /webhooks/meta/instagram`
+- Graph API payloads in service clients (`MetaGraph::Client`, messaging/publish services) are preserved as-is.
 
-Production behavior:
+## Quick Verification Checklist
 
-- webhook signatures should be enforced
+1. Connect account from dashboard.
+2. Confirm `instagram_accounts` has `ig_user_id`, `access_token`.
+3. Send webhook test payload.
+4. Confirm row in `incoming_webhooks`.
+5. Confirm Sidekiq processed `Instagram::ProcessIncomingMessageJob`.
+6. Confirm inbound/outbound rows in `instagram_messages`.
+7. Confirm outbound `llm_metadata` exists in `instagram_message_llm_metadata`.
 
-Current code:
+## Notes
 
-- if `META_ENFORCE_WEBHOOK_SIGNATURE` is set, it controls enforcement
-- otherwise production enforces, local/dev does not
-
-## Current Caveats
-
-1. The app is single-user by design.
-2. Token storage is via DB row updated by OAuth callback.
-3. DM auto-reply depends on correct Meta permissions, webhook subscription, and app/tester setup.
-4. Incoming webhook persistence requires the migration for `incoming_webhooks` to be applied.
-
-## Setup Checklist
-
-1. Install gems
-```bash
-bundle install
-```
-
-2. Start services
-```bash
-./start_ig_scheduler.sh
-```
-
-3. Run migrations
-```bash
-bin/rails db:create db:migrate
-```
-
-4. Connect Instagram
-- open `/oauth/meta/start`
-
-5. Verify webhook in Meta dashboard
-
-6. Test:
-- schedule a post
-- fetch metrics
-- send a DM from another account
-- inspect `/incoming_webhooks`
-
-## Troubleshooting
-
-### OAuth redirect fails
-
-- Check `META_REDIRECT_URI`
-- Check Meta `Valid OAuth Redirect URIs`
-- Check ngrok domain is whitelisted in Meta `App Domains`
-
-### Webhooks verify but no real webhook arrives
-
-- confirm Meta webhook is subscribed to `messages`
-- confirm app/tester access if app is still in development mode
-- confirm ngrok URL matches what Meta has saved
-
-### Webhook gets `401`
-
-- local `.env` should have:
-```env
-META_ENFORCE_WEBHOOK_SIGNATURE="false"
-```
-
-### Image publishing fails
-
-- the image URL must be public and reachable by Meta
-- Cloudinary upload is the easiest stable option
-
-### No `instagram_business_account`
-
-- your Facebook Page is not correctly linked to the Instagram Professional account
-
-### Token expiry
-
-- long-lived tokens still expire
-- reconnect OAuth before expiry
+- This app is intentionally single-account.
+- Status/disposition transitions are enforced through `Workflow::StatusTransitionService`.
+- Raw payloads are centralized in `external_logs` via polymorphic `loggable`.

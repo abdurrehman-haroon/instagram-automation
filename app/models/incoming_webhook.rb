@@ -1,4 +1,6 @@
 class IncomingWebhook < ApplicationRecord
+  include HasExternalLogPayload
+
   scope :recent_first, -> { order(received_at: :desc, created_at: :desc) }
 
   def dm?

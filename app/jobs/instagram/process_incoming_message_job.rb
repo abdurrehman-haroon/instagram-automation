@@ -21,11 +21,11 @@ module Instagram
 
       inbound_message = nil
       if message_payload["mid"].present?
-        inbound_message = account.instagram_messages.find_by(external_message_id: message_payload["mid"], role: "customer")
+        inbound_message = InstagramMessage.find_by(platform_message_id: message_payload["mid"], role: :customer)
       end
 
       if inbound_message.present?
-        if account.instagram_messages.exists?(role: "assistant", reply_to_platform_message_id: inbound_message.external_message_id)
+        if assistant_reply_exists_for?(inbound_message)
           Rails.logger.info("Skipping already-processed inbound message mid=#{message_payload['mid']}")
           return
         end
@@ -42,110 +42,61 @@ module Instagram
       return unless inbound_message
 
       conversation = inbound_message.instagram_conversation
-      memory = conversation.conversation_memory || conversation.build_conversation_memory
-
-      routing_result = Conversations::IntentRouter.new(
-        message_text: inbound_message.content,
-        conversation: conversation
-      ).call
-      Rails.logger.info("process_incoming_message.routing conversation_id=#{conversation.id} intent=#{routing_result['intent']} score_delta=#{routing_result['intent_score_delta']}")
-
-      if routing_result["intent"] == "spam"
-        Conversations::StateUpdater.new(
-          conversation: conversation,
-          memory: memory,
-          inbound_message: inbound_message,
-          routing_result: routing_result,
-          llm_result: {
-            "state_updates" => {},
-            "objection" => nil,
-            "next_best_action" => "ignore_spam"
-          },
-          escalation_result: {
-            "should_escalate" => false,
-            "reason" => nil,
-            "handoff_payload" => nil
-          }
-        ).call
-        Rails.logger.info("process_incoming_message.spam_skipped conversation_id=#{conversation.id}")
-        return
-      end
-
-      business_context = BusinessContext.for(
-        page_account_id: conversation.page_account_id,
-        instagram_account: account
-      )
 
       llm_result = Llm::ComposeReply.new(
         conversation: conversation,
-        memory: memory,
-        business_context: business_context,
-        routing_result: routing_result,
         inbound_message: inbound_message
       ).call
 
-      # Escalation is disabled: always keep automated LLM reply path.
-      escalation_result = {
-        "should_escalate" => false,
-        "reason" => nil,
-        "handoff_payload" => nil
-      }
-
       Conversations::StateUpdater.new(
         conversation: conversation,
-        memory: memory,
         inbound_message: inbound_message,
-        routing_result: routing_result,
-        llm_result: llm_result,
-        escalation_result: escalation_result
+        llm_result: llm_result
       ).call
-
-      Crm::CreateOrUpdateLead.new(
-        conversation: conversation,
-        memory: memory,
-        llm_result: llm_result,
-        escalation_result: escalation_result
-      ).call
-
-      reply_text = llm_result["reply_text"]
 
       reply_text = Conversations::ReplyGuardrails.new(
-        reply_text: reply_text,
-        business_context: business_context
+        reply_text: llm_result["reply_text"]
       ).call
+
+      recipient_id = conversation.instagram_contact&.ig_scoped_user_id
+      unless recipient_id.present?
+        Rails.logger.error("process_incoming_message.missing_recipient conversation_id=#{conversation.id}")
+        return
+      end
 
       if send_replies_enabled?
         begin
           Instagram::SendReply.new(conversation: conversation).call(
             reply_text: reply_text,
             metadata: llm_result["llm_metadata"] || {},
-            reply_to_external_message_id: inbound_message.external_message_id
+            reply_to_platform_message_id: inbound_message.platform_message_id
           )
         rescue MetaGraph::Error => e
           Rails.logger.error("process_incoming_message.send_failed conversation_id=#{conversation.id} error=#{e.message}")
           Instagram::MessageRecorder.new(account: account).record_outgoing!(
-            recipient_id: conversation.instagram_user_id,
+            recipient_id: recipient_id,
             response_payload: {
               "message_id" => "failed-#{SecureRandom.hex(8)}",
               "error" => e.message
             },
-            text: reply_text,
-            reply_to_platform_message_id: inbound_message.external_message_id,
-            role: "assistant",
-            status: "failed",
+            content: reply_text,
+            in_reply_to_platform_message_id: inbound_message.platform_message_id,
+            role: :assistant,
+            status_slug: "message_failed",
+            disposition_slug: failure_disposition_slug_for(error_message: e.message),
             llm_metadata: (llm_result["llm_metadata"] || {}).merge("send_error" => e.message)
           )
         end
       else
         Instagram::MessageRecorder.new(account: account).record_outgoing!(
-          recipient_id: conversation.instagram_user_id,
+          recipient_id: recipient_id,
           response_payload: {
             "message_id" => "dryrun-#{SecureRandom.hex(8)}"
           },
-          text: reply_text,
-          reply_to_platform_message_id: inbound_message.external_message_id,
-          role: "assistant",
-          status: "draft",
+          content: reply_text,
+          in_reply_to_platform_message_id: inbound_message.platform_message_id,
+          role: :assistant,
+          status_slug: "message_draft",
           llm_metadata: (llm_result["llm_metadata"] || {}).merge("send_skipped" => true)
         )
       end
@@ -159,6 +110,24 @@ module Instagram
       ActiveModel::Type::Boolean.new.cast(
         ENV.fetch("INSTAGRAM_SEND_REPLIES", "true")
       )
+    end
+
+    def assistant_reply_exists_for?(inbound_message)
+      InstagramMessage
+        .includes(:external_log)
+        .where(instagram_conversation_id: inbound_message.instagram_conversation_id, role: :assistant)
+        .to_a
+        .any? { |message| message.raw_payload["in_reply_to_platform_message_id"] == inbound_message.platform_message_id }
+    end
+
+    def failure_disposition_slug_for(error_message:)
+      text = error_message.to_s.downcase
+      return "permission_error" if text.include?("permission") || text.include?("capability")
+      return "token_error" if text.include?("token") || text.include?("oauth")
+      return "rate_limit" if text.include?("rate") || text.include?("throttle")
+      return "network_error" if text.include?("timeout") || text.include?("network") || text.include?("connection")
+
+      "unknown_error"
     end
   end
 end

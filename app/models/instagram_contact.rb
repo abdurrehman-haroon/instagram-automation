@@ -1,9 +1,10 @@
 class InstagramContact < ApplicationRecord
-  belongs_to :instagram_account
+  include HasExternalLogPayload
+
   has_many :instagram_conversations, dependent: :destroy
   has_many :instagram_messages, dependent: :destroy
 
-  validates :ig_scoped_user_id, presence: true, uniqueness: { scope: :instagram_account_id }
+  validates :ig_scoped_user_id, presence: true, uniqueness: true
 
   scope :recent_first, -> { order(last_seen_at: :desc, updated_at: :desc) }
 

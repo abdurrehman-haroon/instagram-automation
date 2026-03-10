@@ -31,14 +31,6 @@ module Llm
       end
     end
 
-    def extract_json(text)
-      start_idx = text.index("{")
-      end_idx = text.rindex("}")
-      raise JSON::ParserError, "No JSON object found" if start_idx.nil? || end_idx.nil? || end_idx <= start_idx
-
-      text[start_idx..end_idx]
-    end
-
     def extract_json_fragment(text)
       start_idx = text.index("{")
       raise JSON::ParserError, "No JSON object found" if start_idx.nil?
@@ -90,41 +82,15 @@ module Llm
       {
         "reply_text" => safe_text(data["reply_text"]),
         "intent" => data["intent"].to_s.presence || "faq",
-        "lead_temperature" => normalize_lead_temperature(data["lead_temperature"]),
         "customer_signals" => normalize_signals(data["customer_signals"]),
-        "should_escalate" => truthy?(data["should_escalate"]),
-        "escalation_reason" => data["escalation_reason"],
-        "next_best_action" => data["next_best_action"].to_s.presence || "answer_and_qualify",
-        "unanswered_questions" => Array(data["unanswered_questions"]).map(&:to_s).reject(&:blank?).first(5),
-        "state_updates" => normalize_state_updates(data["state_updates"])
+        "next_best_action" => data["next_best_action"].to_s.presence || "answer"
       }
-    end
-
-    def normalize_lead_temperature(value)
-      raw = value.to_s.downcase
-      raw = raw.split("|").first.to_s.strip if raw.include?("|")
-      return raw if %w[unknown warm hot qualified].include?(raw)
-
-      "unknown"
     end
 
     def normalize_signals(value)
       payload = value.is_a?(Hash) ? value : {}
       {
-        "budget_mentioned" => truthy?(payload["budget_mentioned"]),
-        "timeline_mentioned" => truthy?(payload["timeline_mentioned"]),
         "human_requested" => truthy?(payload["human_requested"])
-      }
-    end
-
-    def normalize_state_updates(value)
-      payload = value.is_a?(Hash) ? value : {}
-      {
-        "product_of_interest" => payload["product_of_interest"],
-        "budget" => payload["budget"],
-        "timeline_to_buy" => payload["timeline_to_buy"],
-        "location" => payload["location"],
-        "financing_interest" => payload["financing_interest"]
       }
     end
 
@@ -143,23 +109,10 @@ module Llm
       {
         "reply_text" => "Thanks for reaching out. A human sales rep can help you with exact details.",
         "intent" => "faq",
-        "lead_temperature" => "unknown",
         "customer_signals" => {
-          "budget_mentioned" => false,
-          "timeline_mentioned" => false,
           "human_requested" => false
         },
-        "should_escalate" => true,
-        "escalation_reason" => "llm_parse_failure",
-        "next_best_action" => "fallback_handoff",
-        "unanswered_questions" => [],
-        "state_updates" => {
-          "product_of_interest" => nil,
-          "budget" => nil,
-          "timeline_to_buy" => nil,
-          "location" => nil,
-          "financing_interest" => nil
-        }
+        "next_best_action" => "fallback_reply"
       }
     end
   end

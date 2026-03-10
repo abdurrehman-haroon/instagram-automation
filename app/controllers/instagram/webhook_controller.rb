@@ -3,6 +3,9 @@ require "openssl"
 
 module Instagram
   class WebhookController < ActionController::Base
+    # IMPORTANT:
+    # This controller intentionally keeps Meta's webhook contract untouched.
+    # Do not wrap these responses with internal API envelopes.
     skip_forgery_protection
 
     def verify
