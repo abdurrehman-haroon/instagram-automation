@@ -22,6 +22,7 @@ class InstagramMessage < ApplicationRecord
   validates :direction, presence: true
   validates :role, presence: true
 
+  before_validation :assign_default_status_and_disposition, on: :create
   after_commit :persist_external_log_payload_blob!, on: %i[create update]
 
   scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at) DESC"), created_at: :desc) }
@@ -29,34 +30,20 @@ class InstagramMessage < ApplicationRecord
   scope :assistant_messages, -> { where(role: :assistant) }
 
   def payload
-    return read_attribute(:payload) || {} if has_attribute?(:payload) && !has_external_log_reference?
-
     payload_blob.fetch("payload", {})
   end
 
   def payload=(value)
-    if has_attribute?(:payload) && !has_external_log_reference?
-      write_attribute(:payload, normalize_payload_value(value))
-      return
-    end
-
     blob = payload_blob
     blob["payload"] = normalize_payload_value(value)
     @pending_external_log_payload_blob = blob
   end
 
   def raw_payload
-    return read_attribute(:raw_payload) || {} if has_attribute?(:raw_payload) && !has_external_log_reference?
-
     payload_blob.fetch("raw_payload", {})
   end
 
   def raw_payload=(value)
-    if has_attribute?(:raw_payload) && !has_external_log_reference?
-      write_attribute(:raw_payload, normalize_payload_value(value))
-      return
-    end
-
     blob = payload_blob
     blob["raw_payload"] = normalize_payload_value(value)
     @pending_external_log_payload_blob = blob
@@ -81,16 +68,14 @@ class InstagramMessage < ApplicationRecord
 
   private
 
-  def default_status_slug_for_statusable
-    "message_received"
-  end
+  def assign_default_status_and_disposition
+    return if status.present?
 
-  def status_catalog_owner_for_statusable
-    Status.catalog_for_model(self.class.base_class.name)
-  end
+    default_status = self.class.statuses.find_by(slug: "message_received")
+    return unless default_status
 
-  def ensure_status_catalog_for_statusable!(owner)
-    Status.ensure_message_defaults_for!(owner: owner)
+    self.status = default_status
+    self.disposition = default_status.dispositions.active.first if default_status.requires_disposition?
   end
 
   def payload_blob
@@ -124,9 +109,5 @@ class InstagramMessage < ApplicationRecord
     else
       value.respond_to?(:as_json) ? value.as_json : { "value" => value.to_s }
     end
-  end
-
-  def has_external_log_reference?
-    has_attribute?(:external_log_id)
   end
 end

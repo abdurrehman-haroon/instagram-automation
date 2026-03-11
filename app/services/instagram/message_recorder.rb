@@ -46,7 +46,7 @@ module Instagram
           message: event["message"]
         }.compact
       )
-      Workflow::DirectStatusUpdateGuard.allow { message.save! }
+      message.save!
 
       conversation.update!(last_message_at: timestamp || Time.current)
       contact.update!(last_seen_at: timestamp || Time.current)
@@ -89,7 +89,7 @@ module Instagram
         ).compact,
         payload: response_payload
       )
-      Workflow::DirectStatusUpdateGuard.allow { message.save! }
+      message.save!
 
       upsert_llm_metadata!(message: message, payload: llm_metadata)
 
@@ -151,7 +151,6 @@ module Instagram
     end
 
     def status_for_slug!(slug)
-      Status.ensure_message_defaults_for!
       Status.fetch_for_model!(model_name: "InstagramMessage", slug: slug)
     end
 

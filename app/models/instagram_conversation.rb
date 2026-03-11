@@ -10,25 +10,22 @@ class InstagramConversation < ApplicationRecord
   scope :recent_first, -> { order(last_message_at: :desc, updated_at: :desc) }
   scope :active, -> { joins(:status).where(statuses: { slug: "active" }) }
 
+  before_validation :assign_default_status_and_disposition, on: :create
+
   def title
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
   end
 
   private
 
-  def default_status_slug_for_statusable
-    "active"
+  def assign_default_status_and_disposition
+    return if status.present?
+
+    default_status = self.class.statuses.find_by(slug: "active")
+    return unless default_status
+
+    self.status = default_status
+    self.disposition = default_status.dispositions.active.find_by(slug: "general") if default_status.requires_disposition?
   end
 
-  def default_disposition_slug_for_statusable(_status)
-    "general"
-  end
-
-  def status_catalog_owner_for_statusable
-    Status.catalog_for_model(self.class.base_class.name)
-  end
-
-  def ensure_status_catalog_for_statusable!(owner)
-    Status.ensure_conversation_defaults_for!(owner: owner)
-  end
 end

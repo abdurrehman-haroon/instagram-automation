@@ -3,54 +3,28 @@ class Status < ApplicationRecord
 
   belongs_to :statusable, polymorphic: true, optional: true
   has_many :dispositions, -> { where(is_active: true).order(:position, :id) }, dependent: :destroy
-  has_many :status_transitions_as_from, class_name: "StatusTransition", foreign_key: :from_status_id, dependent: :restrict_with_exception, inverse_of: :from_status
-  has_many :status_transitions_as_to, class_name: "StatusTransition", foreign_key: :to_status_id, dependent: :restrict_with_exception, inverse_of: :to_status
 
   validates :name, presence: true
   validates :slug, presence: true, uniqueness: { scope: %i[statusable_type statusable_id] }
   validates :position, numericality: { only_integer: true }
   validates :requires_disposition, inclusion: { in: [true, false] }
 
-  scope :for_owner, ->(owner) { where(statusable: owner) }
   scope :for_model, ->(model_name) { where(statusable_type: model_name.to_s, statusable_id: CATALOG_ID) }
-
-  def self.fetch_for_owner!(owner:, slug:)
-    catalog_scope(catalog_from_owner(owner)).find_by!(slug: slug.to_s)
-  end
 
   def self.fetch_for_model!(model_name:, slug:)
     for_model(model_name).find_by!(slug: slug.to_s)
   end
 
-  def self.catalog_for_model(model_name)
-    { type: model_name.to_s, id: CATALOG_ID }
-  end
-
-  def self.catalog_from_owner(owner)
-    if owner.is_a?(Hash)
-      type = owner[:type] || owner["type"]
-      id = owner[:id] || owner["id"] || CATALOG_ID
-      return { type: type.to_s, id: id.to_i }
-    end
-
-    { type: owner.class.base_class.name, id: owner.id.to_i }
-  end
-
-  def self.catalog_scope(catalog)
-    where(statusable_type: catalog.fetch(:type), statusable_id: catalog.fetch(:id))
-  end
-
-  def self.ensure_conversation_defaults_for!(owner: catalog_for_model("InstagramConversation"))
-    catalog = catalog_from_owner(owner)
+  def self.ensure_conversation_defaults_for!
     active = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramConversation",
       slug: "active",
       name: "Active",
       position: 10,
       requires_disposition: true
     )
     closed = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramConversation",
       slug: "closed",
       name: "Closed",
       position: 20,
@@ -82,31 +56,30 @@ class Status < ApplicationRecord
     active
   end
 
-  def self.ensure_message_defaults_for!(owner: catalog_for_model("InstagramMessage"))
-    catalog = catalog_from_owner(owner)
+  def self.ensure_message_defaults_for!
     received = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramMessage",
       slug: "message_received",
       name: "Message Received",
       position: 110,
       requires_disposition: false
     )
     sent = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramMessage",
       slug: "message_sent",
       name: "Message Sent",
       position: 120,
       requires_disposition: false
     )
     failed = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramMessage",
       slug: "message_failed",
       name: "Message Failed",
       position: 130,
       requires_disposition: true
     )
     draft = upsert_status!(
-      catalog: catalog,
+      model_name: "InstagramMessage",
       slug: "message_draft",
       name: "Message Draft",
       position: 140,
@@ -144,10 +117,10 @@ class Status < ApplicationRecord
     Disposition.where(status: status).where.not(slug: allowed_slugs).update_all(is_active: false, updated_at: Time.current)
   end
 
-  def self.upsert_status!(catalog:, slug:, name:, position:, requires_disposition:)
+  def self.upsert_status!(model_name:, slug:, name:, position:, requires_disposition:)
     status = find_or_initialize_by(
-      statusable_type: catalog.fetch(:type),
-      statusable_id: catalog.fetch(:id),
+      statusable_type: model_name.to_s,
+      statusable_id: CATALOG_ID,
       slug: slug
     )
     status.name = name

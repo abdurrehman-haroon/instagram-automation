@@ -28,35 +28,25 @@ module Conversations
 
     def update_conversation!
       target_status_slug = llm_result["intent"] == "spam" ? "closed" : "active"
-      target_disposition_slug = disposition_slug_for(
-        status_slug: target_status_slug,
-        intent: llm_result["intent"]
-      )
+      target_status = InstagramConversation.statuses.find_by(slug: target_status_slug)
+      target_disposition = disposition_for(status: target_status, intent: llm_result["intent"])
 
-      if status_changed?(target_status_slug, target_disposition_slug)
-        Workflow::StatusTransitionService.new(
-          record: conversation,
-          target_status: target_status_slug,
-          target_disposition: target_disposition_slug,
-          notes: "llm_intent=#{llm_result['intent']}"
-        ).call
-      end
+      attributes = {
+        last_message_at: inbound_message.received_at || inbound_message.created_at
+      }
+      attributes[:status] = target_status if target_status.present?
+      attributes[:disposition] = target_disposition if target_disposition.present? || target_status&.requires_disposition? == false
 
-      conversation.update!(last_message_at: inbound_message.received_at || inbound_message.created_at)
+      conversation.update!(attributes)
     end
 
-    def status_changed?(target_status_slug, target_disposition_slug)
-      current_status_slug = conversation.status&.slug
-      current_disposition_slug = conversation.disposition&.slug
+    def disposition_for(status:, intent:)
+      return nil unless status
+      return status.dispositions.active.find_by(slug: "spam") if status.slug == "closed" && intent == "spam"
+      return nil if status.slug != "active"
 
-      current_status_slug != target_status_slug || current_disposition_slug != target_disposition_slug
-    end
-
-    def disposition_slug_for(status_slug:, intent:)
-      return "spam" if status_slug == "closed" && intent == "spam"
-      return nil if status_slug != "active"
-
-      ACTIVE_DISPOSITION_MAP.fetch(intent.to_s, "general")
+      slug = ACTIVE_DISPOSITION_MAP.fetch(intent.to_s, "general")
+      status.dispositions.active.find_by(slug: slug) || status.dispositions.active.find_by(slug: "general")
     end
 
   end
