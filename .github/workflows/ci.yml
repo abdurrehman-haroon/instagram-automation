@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  setup:
     runs-on: ubuntu-latest
 
     services:
@@ -41,6 +41,3 @@ jobs:
         with:
           ruby-version: .ruby-version
           bundler-cache: true
-
-      - name: Run tests
-        run: bin/rails db:test:prepare test

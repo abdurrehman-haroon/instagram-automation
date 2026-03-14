@@ -2,22 +2,25 @@ ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
 
-# Rails 8.0.4 line filtering expects older minitest run arity.
-# This keeps `bin/rails test file1 file2 ...` working with minitest 6.
 module Rails
-  module LineFiltering
-    def run(*args, **kwargs, &block)
-      if args[1].is_a?(Hash)
-        options = args[1]
-        args[1] = options.merge(filter: Rails::TestUnit::Runner.compose_filter(self, options[:filter]))
-      else
-        kwargs = kwargs.merge(filter: Rails::TestUnit::Runner.compose_filter(self, kwargs[:filter]))
-      end
+  module Minitest6LineFilteringCompatibility
+    def run(klass, method_name, reporter)
+      super
+    end
 
-      super(*args, **kwargs, &block)
+    def run_suite(reporter, options = {})
+      options = options.merge(
+        filter: Rails::TestUnit::Runner.compose_filter(self, options[:filter])
+      )
+
+      super(reporter, options)
     end
   end
 end
+
+ActiveSupport::TestCase.singleton_class.prepend(
+  Rails::Minitest6LineFilteringCompatibility
+)
 
 module ActiveSupport
   class TestCase
