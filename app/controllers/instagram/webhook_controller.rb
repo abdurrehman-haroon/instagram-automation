@@ -3,13 +3,17 @@ require "openssl"
 
 module Instagram
   class WebhookController < ActionController::Base
+    SOURCE = "meta_instagram".freeze
+    DEFAULT_OBJECT_TYPE = "instagram".freeze
+    MESSAGE_EVENT_TYPE = "message".freeze
+
     # IMPORTANT:
     # This controller intentionally keeps Meta's webhook contract untouched.
     # Do not wrap these responses with internal API envelopes.
     skip_forgery_protection
 
     def verify
-      unless params["hub.mode"] == "subscribe" && secure_compare_verify_token(params["hub.verify_token"])
+      unless verify_request_valid?
         render plain: "Forbidden", status: :forbidden and return
       end
 
@@ -39,106 +43,127 @@ module Instagram
 
     def persist_payload_and_enqueue!(payload:, signature_valid:)
       Array(payload["entry"]).each do |entry|
-        normalized_events = normalize_entry_events(entry)
-
-        if normalized_events.empty?
-          IncomingWebhook.create!(
-            source: "meta_instagram",
-            object_type: payload["object"].presence || "instagram",
-            event_type: "unknown",
-            entry_id: entry["id"].to_s.presence,
-            signature_valid: signature_valid,
-            received_at: Time.current,
-            payload: { entry: entry, payload: payload }
-          )
-          next
-        end
-
-        normalized_events.each do |normalized|
-          event = normalized.fetch(:event)
-          event_type = normalized.fetch(:event_type)
-          webhook = IncomingWebhook.create!(
-            source: "meta_instagram",
-            object_type: payload["object"].presence || "instagram",
-            event_type: event_type,
-            entry_id: entry["id"].to_s.presence,
-            sender_id: event.dig("sender", "id").to_s.presence || event.dig("from", "id").to_s.presence,
-            recipient_id: event.dig("recipient", "id").to_s.presence,
-            message_id: detect_message_id(event),
-            signature_valid: signature_valid,
-            received_at: Time.current,
-            payload: {
-              entry: entry,
-              field: normalized[:field],
-              change: normalized[:change],
-              event: event,
-              payload: payload
-            }.compact
-          )
-
-          next unless event_type == "message"
-          next if event.dig("message", "is_echo")
-
-          Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
-          Rails.logger.info("instagram_webhook.enqueued webhook_id=#{webhook.id} event_type=#{event_type} message_id=#{webhook.message_id}")
-        end
+        persist_entry_events!(payload: payload, entry: entry, signature_valid: signature_valid)
       end
     end
 
-    def normalize_entry_events(entry)
-      events = []
+    def persist_entry_events!(payload:, entry:, signature_valid:)
+      normalized_events = normalize_entry_events(entry)
 
-      Array(entry["messaging"]).each do |event|
-        events << {
+      if normalized_events.empty?
+        create_unknown_webhook!(payload: payload, entry: entry, signature_valid: signature_valid)
+        return
+      end
+
+      normalized_events.each do |normalized|
+        webhook = create_normalized_webhook!(
+          payload: payload,
+          entry: entry,
+          normalized: normalized,
+          signature_valid: signature_valid
+        )
+        enqueue_message_event!(webhook: webhook, event: normalized.fetch(:event), event_type: normalized.fetch(:event_type))
+      end
+    end
+
+    def create_unknown_webhook!(payload:, entry:, signature_valid:)
+      IncomingWebhook.create!(
+        webhook_base_attributes(payload: payload, entry: entry, signature_valid: signature_valid).merge(
+          event_type: "unknown",
+          payload: { entry: entry, payload: payload }
+        )
+      )
+    end
+
+    def create_normalized_webhook!(payload:, entry:, normalized:, signature_valid:)
+      event = normalized.fetch(:event)
+
+      IncomingWebhook.create!(
+        webhook_base_attributes(payload: payload, entry: entry, signature_valid: signature_valid).merge(
+          event_type: normalized.fetch(:event_type),
+          sender_id: event.dig("sender", "id").to_s.presence || event.dig("from", "id").to_s.presence,
+          recipient_id: event.dig("recipient", "id").to_s.presence,
+          message_id: detect_message_id(event),
+          payload: {
+            entry: entry,
+            field: normalized[:field],
+            change: normalized[:change],
+            event: event,
+            payload: payload
+          }.compact
+        )
+      )
+    end
+
+    def enqueue_message_event!(webhook:, event:, event_type:)
+      return unless event_type == MESSAGE_EVENT_TYPE
+      return if event.dig("message", "is_echo")
+
+      Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
+      Rails.logger.info("instagram_webhook.enqueued webhook_id=#{webhook.id} event_type=#{event_type} message_id=#{webhook.message_id}")
+    end
+
+    def webhook_base_attributes(payload:, entry:, signature_valid:)
+      {
+        source: SOURCE,
+        object_type: payload["object"].presence || DEFAULT_OBJECT_TYPE,
+        entry_id: entry["id"].to_s.presence,
+        signature_valid: signature_valid,
+        received_at: Time.current
+      }
+    end
+
+    def normalize_entry_events(entry)
+      messaging_events = Array(entry["messaging"]).map do |event|
+        {
           field: "messaging",
           event: event,
           event_type: detect_event_type(event)
         }
       end
 
-      Array(entry["changes"]).each do |change|
-        events << normalize_change_event(change)
+      change_events = Array(entry["changes"]).filter_map do |change|
+        normalize_change_event(change)
       end
 
-      events.compact
+      messaging_events + change_events
     end
 
     def normalize_change_event(change)
       field = change["field"].to_s
       value = change["value"] || {}
 
-      if field == "messages"
+      case field
+      when "messages"
         event = normalize_message_change(value)
-        return {
+        {
           field: field,
           change: change,
           event: event,
           event_type: detect_event_type(event)
         }
-      end
-
-      if field == "comments"
+      when "comments"
         event = {
           "from" => value["from"],
           "media" => value["media"],
           "comment" => value
         }.compact
 
-        return {
+        {
           field: field,
           change: change,
           event: event,
           event_type: "comment"
         }
+      else
+        event = value.is_a?(Hash) ? value : { "value" => value }
+        {
+          field: field.presence || "unknown",
+          change: change,
+          event: event,
+          event_type: field.presence || "unknown"
+        }
       end
-
-      event = value.is_a?(Hash) ? value : { "value" => value }
-      {
-        field: field.presence || "unknown",
-        change: change,
-        event: event,
-        event_type: field.presence || "unknown"
-      }
     end
 
     def normalize_message_change(value)
@@ -172,6 +197,10 @@ module Instagram
         event.dig("read", "mid").presence ||
         event.dig("postback", "mid").presence ||
         event.dig("message_edit", "mid").presence
+    end
+
+    def verify_request_valid?
+      params["hub.mode"] == "subscribe" && secure_compare_verify_token(params["hub.verify_token"])
     end
 
     def secure_compare_verify_token(candidate)

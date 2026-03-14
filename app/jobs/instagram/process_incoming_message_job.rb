@@ -114,10 +114,12 @@ module Instagram
 
     def assistant_reply_exists_for?(inbound_message)
       InstagramMessage
-        .includes(:external_log)
-        .where(instagram_conversation_id: inbound_message.instagram_conversation_id, role: :assistant)
-        .to_a
-        .any? { |message| message.raw_payload["in_reply_to_platform_message_id"] == inbound_message.platform_message_id }
+        .where(
+          instagram_conversation_id: inbound_message.instagram_conversation_id,
+          role: :assistant,
+          in_reply_to_platform_message_id: inbound_message.platform_message_id
+        )
+        .exists?
     end
 
     def failure_disposition_slug_for(error_message:)

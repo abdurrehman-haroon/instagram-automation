@@ -1,17 +1,15 @@
 module Instagram
   class DirectMessenger
-    DEFAULT_REPLY_TEXT = "Good morning!".freeze
-
     def initialize(account: InstagramAccount.singleton)
       @account = account
     end
 
-    def send_text_message!(recipient_id:, text: nil)
+    def send_text_message!(recipient_id:, text:)
       raise ArgumentError, "Instagram account is not connected" unless account.connected?
 
-      client.post_json(messaging_path, body: {
+      client.post_json("/me/messages", body: {
         recipient: { id: recipient_id },
-        message: { text: text.presence || default_reply_text },
+        message: { text: text },
         messaging_type: "RESPONSE"
       })
     end
@@ -24,18 +22,8 @@ module Instagram
       @client ||= MetaGraph::Client.new(access_token: messaging_access_token)
     end
 
-    def messaging_path
-      return "/me/messages" if facebook_login_mode?
-
-      "/#{account.ig_user_id}/messages"
-    end
-
     def messaging_access_token
-      return account.access_token unless facebook_login_mode?
-      if account.has_attribute?(:page_access_token) && account[:page_access_token].present?
-        return account[:page_access_token]
-      end
-      return ENV.fetch("META_PAGE_ACCESS_TOKEN") if ENV["META_PAGE_ACCESS_TOKEN"].present?
+      return account.page_access_token if account.page_access_token.present?
 
       page_access_token_from_graph
     end
@@ -56,22 +44,14 @@ module Instagram
       token
     end
 
-    def facebook_login_mode?
-      ENV.fetch("META_LOGIN_MODE", "facebook_login") == "facebook_login"
-    end
-
-    def default_reply_text
-      ENV.fetch("INSTAGRAM_DM_AUTO_REPLY_TEXT", DEFAULT_REPLY_TEXT)
-    end
-
     def persist_page_context!(page:, token:)
       return unless account.persisted?
 
       updates = {}
-      if account.has_attribute?(:facebook_page_id) && account[:facebook_page_id].blank? && page["id"].present?
+      if account.facebook_page_id.blank? && page["id"].present?
         updates[:facebook_page_id] = page["id"].to_s
       end
-      if account.has_attribute?(:page_access_token) && account[:page_access_token].blank?
+      if account.page_access_token.blank?
         updates[:page_access_token] = token
       end
       return if updates.empty?

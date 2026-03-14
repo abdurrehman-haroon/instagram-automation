@@ -28,8 +28,8 @@ module Conversations
 
     def update_conversation!
       target_status_slug = llm_result["intent"] == "spam" ? "closed" : "active"
-      target_status = InstagramConversation.statuses.find_by(slug: target_status_slug)
-      target_disposition = disposition_for(status: target_status, intent: llm_result["intent"])
+      target_status = InstagramConversation.status_by_slug!(target_status_slug)
+      target_disposition = disposition_for_intent(status: target_status, intent: llm_result["intent"])
 
       attributes = {
         last_message_at: inbound_message.received_at || inbound_message.created_at
@@ -40,7 +40,7 @@ module Conversations
       conversation.update!(attributes)
     end
 
-    def disposition_for(status:, intent:)
+    def disposition_for_intent(status:, intent:)
       return nil unless status
       return status.dispositions.active.find_by(slug: "spam") if status.slug == "closed" && intent == "spam"
       return nil if status.slug != "active"

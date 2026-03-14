@@ -63,16 +63,9 @@ Graph:
 - `META_GRAPH_BASE` (default: `https://graph.facebook.com`)
 - `GRAPH_API_VERSION` (default: `v19.0`)
 
-Auth mode:
-
-- `META_LOGIN_MODE` (`facebook_login` or `instagram_login`)
-- `META_OAUTH_SCOPES` (optional override)
-
 Messaging:
 
 - `INSTAGRAM_SEND_REPLIES` (`true`/`false`)
-- `INSTAGRAM_DM_AUTO_REPLY_TEXT` (fallback text)
-- `META_PAGE_ACCESS_TOKEN` (optional fallback for messaging)
 - `FACEBOOK_PAGE_ID` (optional page selection hint)
 
 Webhook:

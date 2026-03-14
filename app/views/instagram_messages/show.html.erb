@@ -34,6 +34,9 @@
   <dt>Platform message ID</dt>
   <dd><%= @instagram_message.platform_message_id || "-" %></dd>
 
+  <dt>In reply to platform message ID</dt>
+  <dd><%= @instagram_message.in_reply_to_platform_message_id || "-" %></dd>
+
   <dt>Content</dt>
   <dd><%= @instagram_message.content || "-" %></dd>
 
@@ -49,9 +52,6 @@
 
 <h2>LLM Metadata</h2>
 <pre><%= JSON.pretty_generate(@instagram_message.llm_metadata || {}) %></pre>
-
-<h2>Raw Payload</h2>
-<pre><%= JSON.pretty_generate(@instagram_message.raw_payload || {}) %></pre>
 
 <h2>Payload</h2>
 <pre><%= JSON.pretty_generate(@instagram_message.payload || {}) %></pre>

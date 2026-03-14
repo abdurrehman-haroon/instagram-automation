@@ -6,7 +6,6 @@ module Instagram
 
     def record_incoming!(event:, entry:, payload:, incoming_webhook: nil)
       return unless account.connected?
-      ensure_persisted_account!
 
       sender_id = event.dig("sender", "id").to_s
       return if sender_id.blank?
@@ -35,11 +34,6 @@ module Instagram
         status: status_for_slug!("message_received"),
         received_at: timestamp,
         sent_at: timestamp,
-        raw_payload: {
-          entry: entry,
-          event: event,
-          message: event["message"]
-        }.compact,
         payload: {
           entry: entry,
           event: event,
@@ -57,7 +51,6 @@ module Instagram
     def record_outgoing!(recipient_id:, response_payload:, content: nil, in_reply_to_platform_message_id: nil, role: :assistant, status_slug: "message_sent", disposition_slug: nil, llm_metadata: {})
       return unless account.connected?
       return if recipient_id.blank?
-      ensure_persisted_account!
 
       timestamp = Time.current
       contact = upsert_contact!(sender_id: recipient_id, timestamp: timestamp, payload: {})
@@ -80,13 +73,11 @@ module Instagram
         direction: "outbound",
         role: role,
         platform_message_id: response_payload["message_id"],
+        in_reply_to_platform_message_id: in_reply_to_platform_message_id,
         content: content,
         status: status,
         disposition: disposition,
         sent_at: timestamp,
-        raw_payload: (response_payload || {}).merge(
-          "in_reply_to_platform_message_id" => in_reply_to_platform_message_id
-        ).compact,
         payload: response_payload
       )
       message.save!
@@ -102,10 +93,6 @@ module Instagram
     private
 
     attr_reader :account
-
-    def ensure_persisted_account!
-      account.save! if account.new_record?
-    end
 
     def upsert_contact!(sender_id:, timestamp:, payload:)
       InstagramContact.find_or_initialize_by(ig_scoped_user_id: sender_id).tap do |contact|
@@ -151,7 +138,7 @@ module Instagram
     end
 
     def status_for_slug!(slug)
-      Status.fetch_for_model!(model_name: "InstagramMessage", slug: slug)
+      InstagramMessage.status_by_slug!(slug)
     end
 
     def disposition_for_status(status:, slug:)

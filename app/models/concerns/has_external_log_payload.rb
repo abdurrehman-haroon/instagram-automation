@@ -7,33 +7,25 @@ module HasExternalLogPayload
   end
 
   def payload
-    return read_attribute(:payload) || {} if has_attribute?(:payload) && !has_external_log_reference?
-    return @pending_external_log_payload || {} if instance_variable_defined?(:@pending_external_log_payload)
+    return staged_payload if instance_variable_defined?(:@staged_payload)
 
     external_log&.payload || {}
   end
 
   def payload=(value)
-    if has_attribute?(:payload) && !has_external_log_reference?
-      write_attribute(:payload, normalize_external_log_payload(value))
-      return
-    end
-
-    @pending_external_log_payload = normalize_external_log_payload(value)
+    @staged_payload = normalize_external_log_payload(value)
   end
 
   private
 
   def persist_external_log_payload!
-    return unless instance_variable_defined?(:@pending_external_log_payload)
+    return unless instance_variable_defined?(:@staged_payload)
     return unless persisted?
-    return unless has_external_log_reference?
 
-    data = @pending_external_log_payload || {}
-    remove_instance_variable(:@pending_external_log_payload)
+    data = staged_payload
+    remove_instance_variable(:@staged_payload)
 
-    log = external_log || ExternalLog.find_or_initialize_by(loggable: self)
-    log.loggable = self
+    log = external_log || build_external_log_record
     log.payload = data
     log.save!
 
@@ -49,7 +41,13 @@ module HasExternalLogPayload
     end
   end
 
-  def has_external_log_reference?
-    has_attribute?(:external_log_id)
+  def staged_payload
+    @staged_payload || {}
+  end
+
+  def build_external_log_record
+    ExternalLog.find_or_initialize_by(loggable: self).tap do |log|
+      log.loggable = self
+    end
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_03_11_190000) do
+ActiveRecord::Schema[8.0].define(version: 2026_03_14_214950) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -124,10 +124,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_11_190000) do
     t.bigint "status_id", null: false
     t.bigint "disposition_id"
     t.bigint "external_log_id"
+    t.string "in_reply_to_platform_message_id"
     t.index ["disposition_id"], name: "index_instagram_messages_on_disposition_id"
     t.index ["external_log_id"], name: "index_instagram_messages_on_external_log_id"
     t.index ["incoming_webhook_id"], name: "index_instagram_messages_on_incoming_webhook_id"
     t.index ["instagram_contact_id"], name: "index_instagram_messages_on_instagram_contact_id"
+    t.index ["instagram_conversation_id", "role", "in_reply_to_platform_message_id"], name: "idx_instagram_messages_reply_link"
     t.index ["instagram_conversation_id", "sent_at"], name: "index_instagram_messages_on_conversation_and_sent_at"
     t.index ["instagram_conversation_id"], name: "index_instagram_messages_on_instagram_conversation_id"
     t.index ["platform_message_id"], name: "idx_instagram_messages_platform_id_unique", unique: true, where: "(platform_message_id IS NOT NULL)"
@@ -165,9 +167,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_11_190000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "statusable_type", null: false
-    t.bigint "statusable_id", null: false
-    t.index ["statusable_type", "statusable_id", "position"], name: "index_statuses_on_statusable_and_position"
-    t.index ["statusable_type", "statusable_id", "slug"], name: "index_statuses_on_statusable_and_slug", unique: true
+    t.index ["statusable_type", "position"], name: "index_statuses_on_statusable_type_and_position"
+    t.index ["statusable_type", "slug"], name: "index_statuses_on_statusable_type_and_slug", unique: true
   end
 
   add_foreign_key "dispositions", "statuses"

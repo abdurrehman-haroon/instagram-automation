@@ -1,15 +1,13 @@
 class Status < ApplicationRecord
-  CATALOG_ID = 0
-
-  belongs_to :statusable, polymorphic: true, optional: true
   has_many :dispositions, -> { where(is_active: true).order(:position, :id) }, dependent: :destroy
 
   validates :name, presence: true
-  validates :slug, presence: true, uniqueness: { scope: %i[statusable_type statusable_id] }
+  validates :slug, presence: true, uniqueness: { scope: :statusable_type }
+  validates :statusable_type, presence: true
   validates :position, numericality: { only_integer: true }
   validates :requires_disposition, inclusion: { in: [true, false] }
 
-  scope :for_model, ->(model_name) { where(statusable_type: model_name.to_s, statusable_id: CATALOG_ID) }
+  scope :for_model, ->(model_name) { where(statusable_type: model_name.to_s) }
 
   def self.fetch_for_model!(model_name:, slug:)
     for_model(model_name).find_by!(slug: slug.to_s)
@@ -120,7 +118,6 @@ class Status < ApplicationRecord
   def self.upsert_status!(model_name:, slug:, name:, position:, requires_disposition:)
     status = find_or_initialize_by(
       statusable_type: model_name.to_s,
-      statusable_id: CATALOG_ID,
       slug: slug
     )
     status.name = name

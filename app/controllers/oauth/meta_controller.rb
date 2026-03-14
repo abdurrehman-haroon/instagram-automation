@@ -2,12 +2,6 @@ require "securerandom"
 
 module Oauth
   class MetaController < ApplicationController
-    INSTAGRAM_LOGIN_SCOPES = %w[
-      instagram_business_basic
-      instagram_business_manage_messages
-      instagram_manage_comments
-    ].freeze
-
     FACEBOOK_LOGIN_SCOPES = %w[
       pages_show_list
       pages_read_engagement
@@ -23,7 +17,7 @@ module Oauth
       ensure_oauth_env!
       state = SecureRandom.hex(10)
       session[:meta_oauth_state] = state
-      redirect_to "#{oauth_authorize_url}?#{oauth_query(state).to_query}", allow_other_host: true
+      redirect_to "#{facebook_oauth_authorize_url}?#{oauth_query(state).to_query}", allow_other_host: true
     end
 
     def callback
@@ -39,7 +33,7 @@ module Oauth
       long_token = exchange_long_lived_token(short_token.fetch(:access_token))
 
       client = MetaGraph::Client.new(access_token: long_token.fetch(:access_token))
-      context = resolve_connection_context(client: client, short_token: short_token)
+      context = lookup_instagram_context_via_pages(client)
       ig_user_id = context[:ig_user_id]
 
       if ig_user_id.blank?
@@ -75,65 +69,20 @@ module Oauth
       {
         client_id: ENV.fetch("META_APP_ID"),
         redirect_uri: ENV.fetch("META_REDIRECT_URI"),
-        scope: oauth_scopes.join(","),
+        scope: FACEBOOK_LOGIN_SCOPES.join(","),
         response_type: "code",
         state: state
       }
     end
 
-    def oauth_authorize_url
-      return ENV.fetch("META_OAUTH_AUTHORIZE_URL") if ENV["META_OAUTH_AUTHORIZE_URL"].present?
-
-      if instagram_login_mode?
-        "https://www.instagram.com/oauth/authorize"
-      else
-        "https://www.facebook.com/#{graph_version}/dialog/oauth"
-      end
-    end
-
-    def oauth_scopes
-      raw_scopes = ENV["META_OAUTH_SCOPES"].to_s.split(/[,\s]+/).map(&:strip).reject(&:blank?)
-      scopes = raw_scopes.any? ? raw_scopes : (instagram_login_mode? ? INSTAGRAM_LOGIN_SCOPES : FACEBOOK_LOGIN_SCOPES)
-
-      normalize_scopes_for_mode(scopes)
-    end
-
-    def normalize_scopes_for_mode(scopes)
-      return scopes.uniq if instagram_login_mode?
-
-      scopes.map { |scope| facebook_scope_alias(scope) }.uniq
-    end
-
-    def facebook_scope_alias(scope)
-      case scope
-      when "instagram_business_basic"
-        "instagram_basic"
-      when "instagram_business_manage_messages"
-        "instagram_manage_messages"
-      else
-        scope
-      end
+    def facebook_oauth_authorize_url
+      "https://www.facebook.com/#{graph_version}/dialog/oauth"
     end
 
     def exchange_short_lived_token(code)
-      return exchange_instagram_short_lived_token(code) if instagram_login_mode?
-
-      url = build_graph_url(graph_version, "oauth", "access_token")
-      response = HTTParty.get(url, query: {
+      response = HTTParty.get(build_graph_url(graph_version, "oauth", "access_token"), query: {
         client_id: ENV.fetch("META_APP_ID"),
         client_secret: ENV.fetch("META_APP_SECRET"),
-        redirect_uri: ENV.fetch("META_REDIRECT_URI"),
-        code: code
-      })
-      parse_response(response)
-    end
-
-    def exchange_instagram_short_lived_token(code)
-      url = ENV.fetch("META_INSTAGRAM_TOKEN_URL", "https://api.instagram.com/oauth/access_token")
-      response = HTTParty.post(url, body: {
-        client_id: ENV.fetch("META_APP_ID"),
-        client_secret: ENV.fetch("META_APP_SECRET"),
-        grant_type: "authorization_code",
         redirect_uri: ENV.fetch("META_REDIRECT_URI"),
         code: code
       })
@@ -141,41 +90,13 @@ module Oauth
     end
 
     def exchange_long_lived_token(short_lived_token)
-      grant_type = ENV.fetch("META_LONG_LIVED_GRANT_TYPE", "fb_exchange_token")
-      token_param_key = grant_type == "ig_exchange_token" ? :access_token : :fb_exchange_token
-      url = ENV.fetch("META_LONG_LIVED_TOKEN_URL", build_graph_url("oauth", "access_token"))
-      query = {
-        grant_type: grant_type,
+      response = HTTParty.get(build_graph_url("oauth", "access_token"), query: {
+        grant_type: "fb_exchange_token",
         client_id: ENV.fetch("META_APP_ID"),
         client_secret: ENV.fetch("META_APP_SECRET"),
-        token_param_key => short_lived_token
-      }
-
-      response = HTTParty.get(url, query: query)
+        fb_exchange_token: short_lived_token
+      })
       parse_response(response)
-    end
-
-    def resolve_connection_context(client:, short_token:)
-      context = lookup_instagram_context_via_pages(client)
-      return context if context[:ig_user_id].present?
-
-      {
-        ig_user_id: short_token[:ig_user_id].presence ||
-          short_token[:user_id].presence ||
-          lookup_instagram_user_id_via_me(client)
-      }
-    end
-
-    def lookup_instagram_user_id_via_me(client)
-      %w[id,username user_id,username].each do |fields|
-        response = client.get("/me", query: { fields: fields })
-        ig_id = response["id"].presence || response["user_id"].presence
-        return ig_id if ig_id.present?
-      rescue StandardError
-        next
-      end
-
-      nil
     end
 
     def lookup_instagram_context_via_pages(client)
@@ -225,10 +146,6 @@ module Oauth
 
     def build_graph_url(*segments)
       ([graph_base.delete_suffix("/")]+segments).join("/")
-    end
-
-    def instagram_login_mode?
-      ENV.fetch("META_LOGIN_MODE", "facebook_login") == "instagram_login"
     end
   end
 end
