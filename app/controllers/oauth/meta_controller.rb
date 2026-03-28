@@ -4,12 +4,8 @@ module Oauth
   class MetaController < ApplicationController
     FACEBOOK_LOGIN_SCOPES = %w[
       pages_show_list
-      pages_read_engagement
-      business_management
       instagram_basic
       instagram_manage_messages
-      instagram_business_basic
-      instagram_business_manage_messages
       instagram_manage_comments
     ].freeze
 
@@ -104,7 +100,7 @@ module Oauth
       pages = prioritize_pages(Array(pages_response["data"]))
 
       pages.each do |page|
-        result = client.get("/#{page['id']}", query: { fields: "instagram_business_account" })
+        result = client.get("/#{page['id']}", query: {fields: "instagram_business_account"})
         ig_id = result.dig("instagram_business_account", "id")
         next if ig_id.blank?
 
@@ -145,7 +141,7 @@ module Oauth
     end
 
     def build_graph_url(*segments)
-      ([graph_base.delete_suffix("/")]+segments).join("/")
+      ([graph_base.delete_suffix("/")] + segments).join("/")
     end
   end
 end

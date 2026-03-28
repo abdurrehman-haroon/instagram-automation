@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_03_14_214950) do
+ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -54,6 +54,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_14_214950) do
     t.index ["object_type", "entry_id"], name: "index_incoming_webhooks_on_object_type_and_entry_id"
     t.index ["received_at"], name: "index_incoming_webhooks_on_received_at"
     t.index ["source", "event_type"], name: "index_incoming_webhooks_on_source_and_event_type"
+  end
+
+  create_table "instagram_account_business_contents", force: :cascade do |t|
+    t.bigint "instagram_account_id", null: false
+    t.jsonb "profile", default: {}, null: false
+    t.jsonb "faq_entries", default: [], null: false
+    t.jsonb "policy_entries", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["instagram_account_id"], name: "idx_on_instagram_account_id_3cc835a303", unique: true
   end
 
   create_table "instagram_accounts", force: :cascade do |t|
@@ -136,8 +146,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_14_214950) do
     t.index ["role"], name: "index_instagram_messages_on_role"
     t.index ["sent_at"], name: "index_instagram_messages_on_sent_at"
     t.index ["status_id"], name: "index_instagram_messages_on_status_id"
-    t.check_constraint "direction::text = ANY (ARRAY['inbound'::character varying::text, 'outbound'::character varying::text])", name: "chk_instagram_messages_direction_enum"
-    t.check_constraint "role::text = ANY (ARRAY['customer'::character varying::text, 'assistant'::character varying::text, 'human'::character varying::text, 'system'::character varying::text])", name: "chk_instagram_messages_role_enum"
+    t.check_constraint "direction::text = ANY (ARRAY['inbound'::character varying, 'outbound'::character varying]::text[])", name: "chk_instagram_messages_direction_enum"
+    t.check_constraint "role::text = ANY (ARRAY['customer'::character varying, 'assistant'::character varying, 'human'::character varying, 'system'::character varying]::text[])", name: "chk_instagram_messages_role_enum"
   end
 
   create_table "status_transitions", force: :cascade do |t|
@@ -173,6 +183,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_14_214950) do
 
   add_foreign_key "dispositions", "statuses"
   add_foreign_key "incoming_webhooks", "external_logs"
+  add_foreign_key "instagram_account_business_contents", "instagram_accounts"
   add_foreign_key "instagram_contacts", "external_logs"
   add_foreign_key "instagram_conversations", "dispositions"
   add_foreign_key "instagram_conversations", "external_logs"

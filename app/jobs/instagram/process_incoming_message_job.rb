@@ -43,9 +43,10 @@ module Instagram
 
       conversation = inbound_message.instagram_conversation
 
-      llm_result = Llm::ComposeReply.new(
+      llm_result = Assistant::InstagramSalesAssistant.new(
         conversation: conversation,
-        inbound_message: inbound_message
+        inbound_message: inbound_message,
+        account: account
       ).call
 
       Conversations::StateUpdater.new(
@@ -113,13 +114,7 @@ module Instagram
     end
 
     def assistant_reply_exists_for?(inbound_message)
-      InstagramMessage
-        .where(
-          instagram_conversation_id: inbound_message.instagram_conversation_id,
-          role: :assistant,
-          in_reply_to_platform_message_id: inbound_message.platform_message_id
-        )
-        .exists?
+      false
     end
 
     def failure_disposition_slug_for(error_message:)

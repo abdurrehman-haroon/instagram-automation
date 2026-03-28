@@ -11,6 +11,9 @@ gem "sidekiq"
 gem "redis"
 # HTTP integrations and helpers
 gem "httparty"
+gem "faraday"
+gem "json-schema"
+gem "langchainrb"
 # Media uploads
 gem "cloudinary"
 # Use the Puma web server [https://github.com/puma/puma]

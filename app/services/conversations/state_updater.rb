@@ -27,9 +27,9 @@ module Conversations
     attr_reader :conversation, :inbound_message, :llm_result
 
     def update_conversation!
-      target_status_slug = llm_result["intent"] == "spam" ? "closed" : "active"
+      target_status_slug = llm_result["status_slug"].presence || (llm_result["intent"] == "spam" ? "closed" : "active")
       target_status = InstagramConversation.status_by_slug!(target_status_slug)
-      target_disposition = disposition_for_intent(status: target_status, intent: llm_result["intent"])
+      target_disposition = disposition_for(status: target_status)
 
       attributes = {
         last_message_at: inbound_message.received_at || inbound_message.created_at
@@ -40,13 +40,15 @@ module Conversations
       conversation.update!(attributes)
     end
 
-    def disposition_for_intent(status:, intent:)
+    def disposition_for(status:)
       return nil unless status
-      return status.dispositions.active.find_by(slug: "spam") if status.slug == "closed" && intent == "spam"
-      return nil if status.slug != "active"
+      slug = llm_result["disposition_slug"].to_s
+      return status.dispositions.active.find_by(slug: slug) if slug.present?
+      return status.dispositions.active.find_by(slug: "spam") if status.slug == "closed" && llm_result["intent"] == "spam"
+      return nil unless status.slug == "active"
 
-      slug = ACTIVE_DISPOSITION_MAP.fetch(intent.to_s, "general")
-      status.dispositions.active.find_by(slug: slug) || status.dispositions.active.find_by(slug: "general")
+      fallback_slug = ACTIVE_DISPOSITION_MAP.fetch(llm_result["intent"].to_s, "general")
+      status.dispositions.active.find_by(slug: fallback_slug) || status.dispositions.active.find_by(slug: "general")
     end
 
   end

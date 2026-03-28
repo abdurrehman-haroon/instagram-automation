@@ -6,7 +6,7 @@ Rails 8 app for a single Instagram Professional account that:
 - Receives Instagram webhooks
 - Persists inbound/outbound messages and raw payloads
 - Runs async DM reply flow with Sidekiq
-- Uses Ollama (local network) to generate short structured replies
+- Uses LangChain + Ollama (local network) to generate short structured replies
 - Tracks conversation/message workflow with Status + Disposition + Transition history
 
 ## Current Architecture
@@ -17,14 +17,9 @@ Inbound flow:
 2. Payload stored in `incoming_webhooks` (+ `external_logs`)
 3. `Instagram::ProcessIncomingMessageJob` enqueued
 4. Job records/updates contact, conversation, message
-5. LLM infers intent from recent conversation context
-6. Prompt built from:
-   - Business context ENV values
-   - Conversation state
-   - Last 10 messages
-   - Incoming message
-   - Router result
-7. Ollama called via `Llm::OllamaClient`
+5. `Assistant::InstagramSalesAssistant` builds recent conversation context
+6. Assistant uses business context tools backed by `config/business/*.yml`
+7. LangChain calls Ollama
 8. Structured output parsed/validated
 9. Reply guardrails applied
 10. Reply sent via Graph API (`Instagram::SendReply` / `Instagram::DirectMessenger`)
@@ -76,19 +71,13 @@ Ollama:
 
 - `OLLAMA_BASE_URL` (example: `http://192.168.56.1:11434`)
 - `OLLAMA_MODEL` (example: `qwen2.5:0.5b`)
-- `OLLAMA_KEEP_ALIVE` (default: `30m`)
 - `OLLAMA_NUM_PREDICT` (default: `60`)
-- `OLLAMA_TIMEOUT_SECONDS` (default: `25`)
 
-Prompt business context (optional):
+Business content:
 
-- `ASSISTANT_TONE`
-- `ASSISTANT_COMPANY_NAME`
-- `ASSISTANT_COMPANY_DESCRIPTION`
-- `ASSISTANT_FAQ_JSON`
-- `ASSISTANT_POLICY_CONTEXT`
-- `ASSISTANT_ALLOWED_CLAIMS`
-- `ASSISTANT_DISALLOWED_CLAIMS`
+- `config/business/profile.yml`
+- `config/business/faq.yml`
+- `config/business/policies.yml`
 
 ## Local Run
 

@@ -1,1 +1,2 @@
 load Rails.root.join("db/seeds/workflow_statuses.rb")
+load Rails.root.join("db/seeds/instagram_account_business_content.rb")

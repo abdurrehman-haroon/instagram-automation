@@ -1,4 +1,6 @@
 class InstagramAccount < ApplicationRecord
+  has_one :business_content, class_name: "InstagramAccountBusinessContent", dependent: :destroy
+
   def self.singleton
     first_or_initialize
   end

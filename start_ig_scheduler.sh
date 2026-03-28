@@ -37,23 +37,18 @@ compose_down() {
 cleanup_previous_run() {
   echo "Cleaning previous IG Scheduler processes..."
 
-  # Close prior gnome-terminal windows created by this script (best-effort).
   pkill -f "IG Scheduler - Rails" || true
   pkill -f "IG Scheduler - Sidekiq" || true
   pkill -f "IG Scheduler - ngrok" || true
 
-  # Stop any previously launched service processes (best-effort).
   pkill -f "bin/rails s -p ${RAILS_PORT}" || true
   pkill -f "bundle exec sidekiq" || true
   pkill -f "ngrok http ${RAILS_PORT}" || true
 
-  # Reset docker services so each start is clean.
   compose_down
 }
 
 cleanup_previous_run
-
-# Start Postgres + Redis containers (support both Compose v2 and v1)
 compose_up
 
 wait_for_ngrok_url() {
@@ -101,17 +96,6 @@ read_env_var() {
   grep "^${key}=" "$ENV_FILE" 2>/dev/null | head -n1 | sed -E "s/^${key}=\"?([^\"]*)\"?/\1/" || true
 }
 
-ensure_env_default() {
-  local key="$1"
-  local value="$2"
-  local current
-
-  current="$(read_env_var "$key")"
-  if [[ -z "$current" ]]; then
-    upsert_env_var "$key" "$value"
-  fi
-}
-
 ensure_webhook_verify_token() {
   local existing
   existing="$(grep '^META_WEBHOOK_VERIFY_TOKEN=' "$ENV_FILE" 2>/dev/null | head -n1 | sed -E 's/^META_WEBHOOK_VERIFY_TOKEN="?([^"]*)"?/\1/' || true)"
@@ -131,12 +115,10 @@ update_meta_redirect_uri() {
   local ngrok_base_url="$1"
   local callback_url="${ngrok_base_url}/oauth/meta/callback"
   local webhook_url="${ngrok_base_url}/webhooks/meta/instagram"
-  local login_mode
   local webhook_verify_token
   local previous_callback_url
   local previous_webhook_url
   local changed="false"
-  local default_scopes
 
   previous_callback_url="$(read_env_var "META_REDIRECT_URI")"
   previous_webhook_url="$(read_env_var "META_WEBHOOK_CALLBACK_URL")"
@@ -144,15 +126,6 @@ update_meta_redirect_uri() {
   upsert_env_var "META_REDIRECT_URI" "$callback_url"
   upsert_env_var "META_WEBHOOK_CALLBACK_URL" "$webhook_url"
   webhook_verify_token="$(ensure_webhook_verify_token)"
-  login_mode="$(read_env_var "META_LOGIN_MODE")"
-  upsert_env_var "INSTAGRAM_DM_AUTO_REPLY_TEXT" "${INSTAGRAM_DM_AUTO_REPLY_TEXT:-Good morning!}"
-  ensure_env_default "META_LOGIN_MODE" "facebook_login"
-  if [[ "$login_mode" == "instagram_login" ]]; then
-    default_scopes="instagram_business_basic,instagram_business_manage_messages,instagram_manage_comments"
-  else
-    default_scopes="pages_show_list,pages_read_engagement,business_management,instagram_basic,instagram_manage_messages,instagram_business_basic,instagram_business_manage_messages,instagram_manage_comments"
-  fi
-  ensure_env_default "META_OAUTH_SCOPES" "$default_scopes"
 
   if [[ "$previous_callback_url" != "$callback_url" ]] || [[ "$previous_webhook_url" != "$webhook_url" ]]; then
     changed="true"
@@ -169,31 +142,18 @@ update_meta_redirect_uri() {
     echo "  App Domains:"
     echo "    ngrok-free.dev"
     echo "    ${ngrok_base_url#https://}"
-    if [[ "$login_mode" == "instagram_login" ]]; then
-      echo "  Instagram API (Instagram Login) > OAuth Redirect URI:"
-    else
-      echo "  Facebook Login for Business > OAuth Redirect URI:"
-    fi
+    echo "  Facebook Login for Business > OAuth Redirect URI:"
     echo "    $callback_url"
     echo "  Webhooks (Instagram object) > Callback URL:"
     echo "    $webhook_url"
     echo "  Webhooks (Instagram object) > Verify Token:"
     echo "    $webhook_verify_token"
     echo "  Required permissions/features:"
-    if [[ "$login_mode" == "instagram_login" ]]; then
-      echo "    instagram_business_basic"
-      echo "    instagram_business_manage_messages"
-      echo "    instagram_manage_comments"
-    else
-      echo "    pages_show_list"
-      echo "    pages_read_engagement"
-      echo "    business_management"
-      echo "    instagram_basic"
-      echo "    instagram_manage_messages"
-      echo "    instagram_business_basic"
-      echo "    instagram_business_manage_messages"
-      echo "    instagram_manage_comments"
-    fi
+    echo "    pages_show_list"
+    echo "    pages_manage_metadata"
+    echo "    instagram_basic"
+    echo "    instagram_manage_messages"
+    echo "    instagram_manage_comments"
     echo "  Webhooks subscribe fields (Instagram):"
     echo "    messages"
     echo "    comments"
@@ -206,7 +166,6 @@ update_meta_redirect_uri() {
   echo
 }
 
-# Open terminals and run services
 gnome-terminal --title="IG Scheduler - ngrok" -- bash -lc "ngrok http $RAILS_PORT; exec bash"
 
 if NGROK_BASE_URL="$(wait_for_ngrok_url)"; then
