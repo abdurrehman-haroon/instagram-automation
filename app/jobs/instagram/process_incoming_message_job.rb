@@ -1,5 +1,3 @@
-require "securerandom"
-
 module Instagram
   class ProcessIncomingMessageJob < ApplicationJob
     queue_as :default
@@ -12,27 +10,21 @@ module Instagram
 
       event = incoming_webhook.payload["event"] || {}
       message_payload = event["message"] || {}
-      return if message_payload["is_echo"]
+      return if message_payload.blank?
 
-      Rails.logger.info("process_incoming_message.start webhook_id=#{incoming_webhook.id} message_id=#{message_payload['mid']}")
+      Rails.logger.info("process_incoming_message.start webhook_id=#{incoming_webhook.id} message_id=#{message_payload['mid']} echo=#{message_payload['is_echo']}")
 
       account = InstagramAccount.singleton
       return unless account.connected?
 
-      inbound_message = nil
-      if message_payload["mid"].present?
-        inbound_message = InstagramMessage.find_by(platform_message_id: message_payload["mid"], role: :customer)
+      if ActiveModel::Type::Boolean.new.cast(message_payload["is_echo"])
+        persist_echo_message!(incoming_webhook: incoming_webhook, event: event, message_payload: message_payload, account: account)
+        return
       end
 
-      if inbound_message.present?
-        if assistant_reply_exists_for?(inbound_message)
-          Rails.logger.info("Skipping already-processed inbound message mid=#{message_payload['mid']}")
-          return
-        end
-
-        Rails.logger.info("Reusing existing inbound message for retry mid=#{message_payload['mid']} message_id=#{inbound_message.id}")
-      else
-        inbound_message = Instagram::MessageRecorder.new(account: account).record_incoming!(
+      inbound_message = find_existing_customer_message(message_payload: message_payload)
+      unless inbound_message
+        inbound_message = Instagram::Recorders::MessageRecorder.new(account: account).record_incoming!(
           event: event,
           entry: incoming_webhook.payload["entry"] || {},
           payload: incoming_webhook.payload,
@@ -41,90 +33,54 @@ module Instagram
       end
       return unless inbound_message
 
-      conversation = inbound_message.instagram_conversation
-
-      llm_result = Assistant::InstagramSalesAssistant.new(
-        conversation: conversation,
+      result = Instagram::Turns::AssistantTurnProcessor.new(
         inbound_message: inbound_message,
         account: account
       ).call
 
-      Conversations::StateUpdater.new(
-        conversation: conversation,
-        inbound_message: inbound_message,
-        llm_result: llm_result
-      ).call
-
-      reply_text = Conversations::ReplyGuardrails.new(
-        reply_text: llm_result["reply_text"]
-      ).call
-
-      recipient_id = conversation.instagram_contact&.ig_scoped_user_id
-      unless recipient_id.present?
-        Rails.logger.error("process_incoming_message.missing_recipient conversation_id=#{conversation.id}")
-        return
+      if result.reenqueue?
+        wait_until = result.reenqueue_at || Time.current + fallback_coalesce_window
+        self.class.set(wait_until: wait_until).perform_later(incoming_webhook.id)
       end
 
-      if send_replies_enabled?
-        begin
-          Instagram::SendReply.new(conversation: conversation).call(
-            reply_text: reply_text,
-            metadata: llm_result["llm_metadata"] || {},
-            reply_to_platform_message_id: inbound_message.platform_message_id
-          )
-        rescue MetaGraph::Error => e
-          Rails.logger.error("process_incoming_message.send_failed conversation_id=#{conversation.id} error=#{e.message}")
-          Instagram::MessageRecorder.new(account: account).record_outgoing!(
-            recipient_id: recipient_id,
-            response_payload: {
-              "message_id" => "failed-#{SecureRandom.hex(8)}",
-              "error" => e.message
-            },
-            content: reply_text,
-            in_reply_to_platform_message_id: inbound_message.platform_message_id,
-            role: :assistant,
-            status_slug: "message_failed",
-            disposition_slug: failure_disposition_slug_for(error_message: e.message),
-            llm_metadata: (llm_result["llm_metadata"] || {}).merge("send_error" => e.message)
-          )
-        end
-      else
-        Instagram::MessageRecorder.new(account: account).record_outgoing!(
-          recipient_id: recipient_id,
-          response_payload: {
-            "message_id" => "dryrun-#{SecureRandom.hex(8)}"
-          },
-          content: reply_text,
-          in_reply_to_platform_message_id: inbound_message.platform_message_id,
-          role: :assistant,
-          status_slug: "message_draft",
-          llm_metadata: (llm_result["llm_metadata"] || {}).merge("send_skipped" => true)
-        )
-      end
-
-      Rails.logger.info("process_incoming_message.done conversation_id=#{conversation.id} inbound_message_id=#{inbound_message.id}")
+      Rails.logger.info("process_incoming_message.done conversation_id=#{inbound_message.instagram_conversation_id} inbound_message_id=#{inbound_message.id} status=#{result.status}")
     end
 
     private
 
-    def send_replies_enabled?
-      ActiveModel::Type::Boolean.new.cast(
-        ENV.fetch("INSTAGRAM_SEND_REPLIES", "true")
+    def persist_echo_message!(incoming_webhook:, event:, message_payload:, account:)
+      existing_message = find_existing_outbound_message(message_payload: message_payload)
+      if existing_message
+        Rails.logger.info("process_incoming_message.echo_exists webhook_id=#{incoming_webhook.id} message_id=#{existing_message.platform_message_id}")
+        return
+      end
+
+      message = Instagram::Recorders::MessageRecorder.new(account: account).record_echo_outgoing!(
+        event: event,
+        entry: incoming_webhook.payload["entry"] || {},
+        payload: incoming_webhook.payload,
+        incoming_webhook: incoming_webhook
       )
+
+      Rails.logger.info("process_incoming_message.echo_recorded conversation_id=#{message&.instagram_conversation_id} message_id=#{message&.id}")
     end
 
-    def assistant_reply_exists_for?(inbound_message)
-      false
+    def fallback_coalesce_window
+      Instagram::Policies::PolicyResolver.new.messaging_policy.data.fetch("coalesce_seconds").seconds
     end
 
-    def failure_disposition_slug_for(error_message:)
-      text = error_message.to_s.downcase
-      return "permission_error" if text.include?("permission") || text.include?("capability")
-      return "token_error" if text.include?("token") || text.include?("oauth")
-      return "rate_limit" if text.include?("rate") || text.include?("throttle")
-      return "network_error" if text.include?("timeout") || text.include?("network") || text.include?("connection")
+    def find_existing_customer_message(message_payload:)
+      mid = message_payload["mid"].presence
+      return if mid.blank?
 
-      "unknown_error"
+      InstagramMessage.find_by(platform_message_id: mid, role: :customer)
+    end
+
+    def find_existing_outbound_message(message_payload:)
+      mid = message_payload["mid"].presence
+      return if mid.blank?
+
+      InstagramMessage.find_by(platform_message_id: mid)
     end
   end
 end

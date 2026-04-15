@@ -20,7 +20,8 @@ business_content.profile = {
   ],
   sourcing_model: "The business sources from reputable department stores, brand-authorized retailers, boutique partners, and established personal shoppers in the US and UK.",
   fulfillment_model: "Orders are reviewed, quoted, confirmed, secured from the source market, quality checked where possible, and then shipped to the customer with milestone updates.",
-  authenticity_stance: "The business positions itself as sourcing authentic goods through reputable channels, but any final authenticity assurance should be communicated carefully and in line with the stored policy text."
+  authenticity_stance: "The business positions itself as sourcing authentic goods through reputable channels, but any final authenticity assurance should be communicated carefully and in line with the stored policy text.",
+  cool_off_period_hours: 4
 }
 
 business_content.faq_entries = [

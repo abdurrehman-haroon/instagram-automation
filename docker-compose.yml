@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
@@ -9,9 +9,95 @@ services:
       - "5433:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ig_scheduler_development"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   redis:
     image: redis:7
     ports:
       - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: development
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ig_scheduler_development
+      POSTGRES_TEST_DB: ig_scheduler_test
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: development
+      APP_HOST: localhost
+      APP_PORT: 3000
+      ASSISTANT_LOCAL_EMBEDDINGS_ONLY: ${ASSISTANT_LOCAL_EMBEDDINGS_ONLY:-false}
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/rails
+      - bundle-cache:/usr/local/bundle
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+    command: ["bin/rails", "server", "-b", "0.0.0.0", "-p", "3000"]
+
+  sidekiq:
+    build:
+      context: .
+      target: development
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ig_scheduler_development
+      POSTGRES_TEST_DB: ig_scheduler_test
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: development
+      APP_HOST: localhost
+      APP_PORT: 3000
+      ASSISTANT_LOCAL_EMBEDDINGS_ONLY: ${ASSISTANT_LOCAL_EMBEDDINGS_ONLY:-false}
+    volumes:
+      - .:/rails
+      - bundle-cache:/usr/local/bundle
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    env_file:
+      - .env
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    depends_on:
+      web:
+        condition: service_started
+    command: ["http", "web:3000", "--log=stdout"]
+    ports:
+      - "4040:4040"
+
 volumes:
   postgres-data:
+  bundle-cache:

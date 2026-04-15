@@ -2,77 +2,26 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RAILS_PORT="3000"
 ENV_FILE="$APP_DIR/.env"
+RAILS_PORT="3000"
+NGROK_API_URL="http://127.0.0.1:4040/api/tunnels"
+NGROK_API_PORT="4040"
 
 cd "$APP_DIR"
 
-compose_up() {
+compose() {
   if docker compose version >/dev/null 2>&1; then
-    docker compose up -d
+    docker compose "$@"
     return
   fi
 
   if command -v docker-compose >/dev/null 2>&1; then
-    docker-compose up -d
+    docker-compose "$@"
     return
   fi
 
   echo "Neither 'docker compose' nor 'docker-compose' found. Install docker-compose-plugin or docker-compose."
   exit 1
-}
-
-compose_down() {
-  if docker compose version >/dev/null 2>&1; then
-    docker compose down --remove-orphans || true
-    return
-  fi
-
-  if command -v docker-compose >/dev/null 2>&1; then
-    docker-compose down --remove-orphans || true
-    return
-  fi
-}
-
-cleanup_previous_run() {
-  echo "Cleaning previous IG Scheduler processes..."
-
-  pkill -f "IG Scheduler - Rails" || true
-  pkill -f "IG Scheduler - Sidekiq" || true
-  pkill -f "IG Scheduler - ngrok" || true
-
-  pkill -f "bin/rails s -p ${RAILS_PORT}" || true
-  pkill -f "bundle exec sidekiq" || true
-  pkill -f "ngrok http ${RAILS_PORT}" || true
-
-  compose_down
-}
-
-cleanup_previous_run
-compose_up
-
-wait_for_ngrok_url() {
-  local attempts=20
-  local json
-  local url
-
-  for _ in $(seq 1 "$attempts"); do
-    json="$(curl -fsS http://127.0.0.1:4040/api/tunnels 2>/dev/null || true)"
-    if [[ -n "$json" ]]; then
-      url="$(ruby -rjson -e '
-        payload = JSON.parse(STDIN.read)
-        tunnel = Array(payload["tunnels"]).find { |t| t["public_url"].to_s.start_with?("https://") }
-        puts tunnel["public_url"] if tunnel
-      ' <<<"$json" 2>/dev/null || true)"
-      if [[ -n "$url" ]]; then
-        echo "$url"
-        return 0
-      fi
-    fi
-    sleep 1
-  done
-
-  return 1
 }
 
 upsert_env_var() {
@@ -98,7 +47,7 @@ read_env_var() {
 
 ensure_webhook_verify_token() {
   local existing
-  existing="$(grep '^META_WEBHOOK_VERIFY_TOKEN=' "$ENV_FILE" 2>/dev/null | head -n1 | sed -E 's/^META_WEBHOOK_VERIFY_TOKEN="?([^"]*)"?/\1/' || true)"
+  existing="$(read_env_var "META_WEBHOOK_VERIFY_TOKEN")"
 
   if [[ -n "$existing" ]]; then
     echo "$existing"
@@ -109,6 +58,59 @@ ensure_webhook_verify_token() {
   token="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(16)')"
   upsert_env_var "META_WEBHOOK_VERIFY_TOKEN" "$token"
   echo "$token"
+}
+
+ensure_ngrok_authtoken() {
+  local token
+  token="$(read_env_var "NGROK_AUTHTOKEN")"
+
+  if [[ -z "$token" ]]; then
+    echo "Missing NGROK_AUTHTOKEN in .env"
+    echo "Add your ngrok auth token to .env before running this script."
+    exit 1
+  fi
+}
+
+free_host_port() {
+  local port="$1"
+  local pids=""
+
+  if command -v lsof >/dev/null 2>&1; then
+    pids="$(lsof -ti tcp:${port} 2>/dev/null || true)"
+  elif command -v fuser >/dev/null 2>&1; then
+    pids="$(fuser ${port}/tcp 2>/dev/null || true)"
+  fi
+
+  if [[ -n "$pids" ]]; then
+    echo "Freeing host port ${port} by stopping PID(s): $pids"
+    kill $pids 2>/dev/null || true
+    sleep 1
+    kill -9 $pids 2>/dev/null || true
+  fi
+}
+
+wait_for_ngrok_url() {
+  local attempts=30
+  local json
+  local url
+
+  for _ in $(seq 1 "$attempts"); do
+    json="$(curl -fsS "$NGROK_API_URL" 2>/dev/null || true)"
+    if [[ -n "$json" ]]; then
+      url="$(ruby -rjson -e '
+        payload = JSON.parse(STDIN.read)
+        tunnel = Array(payload["tunnels"]).find { |t| t["public_url"].to_s.start_with?("https://") }
+        puts tunnel["public_url"] if tunnel
+      ' <<<"$json" 2>/dev/null || true)"
+      if [[ -n "$url" ]]; then
+        echo "$url"
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+
+  return 1
 }
 
 update_meta_redirect_uri() {
@@ -166,15 +168,58 @@ update_meta_redirect_uri() {
   echo
 }
 
-gnome-terminal --title="IG Scheduler - ngrok" -- bash -lc "ngrok http $RAILS_PORT; exec bash"
+cleanup_previous_run() {
+  echo "Stopping existing IG Scheduler containers..."
+  compose down --remove-orphans || true
+  free_host_port "$RAILS_PORT"
+  free_host_port "$NGROK_API_PORT"
+}
+
+start_infrastructure() {
+  echo "Starting Docker infrastructure..."
+  compose up -d postgres redis
+}
+
+start_app_services() {
+  echo "Starting web and sidekiq containers..."
+  compose up -d web sidekiq
+}
+
+start_ngrok() {
+  echo "Starting ngrok container..."
+  compose up -d ngrok
+}
+
+show_status() {
+  echo
+  compose ps
+  echo
+  echo "IG Scheduler is running in Docker."
+  echo "  Rails: http://localhost:${RAILS_PORT}"
+  echo "  ngrok API: $NGROK_API_URL"
+  echo
+  echo "Useful commands:"
+  echo "  docker-compose logs -f web"
+  echo "  docker-compose logs -f sidekiq"
+  echo "  docker-compose logs -f ngrok"
+  echo "  docker-compose down"
+}
+
+ensure_ngrok_authtoken
+cleanup_previous_run
+start_infrastructure
+start_app_services
+start_ngrok
 
 if NGROK_BASE_URL="$(wait_for_ngrok_url)"; then
   update_meta_redirect_uri "$NGROK_BASE_URL"
+  echo "Restarting web and sidekiq so they pick up updated .env values..."
+  compose restart web sidekiq
 else
-  echo "Warning: Could not detect ngrok URL from http://127.0.0.1:4040."
-  echo "Make sure ngrok is running, then update META_REDIRECT_URI in .env manually."
-  echo
+  echo "Warning: Could not detect ngrok URL from $NGROK_API_URL"
+  echo "Check the ngrok container logs:"
+  echo "  docker-compose logs -f ngrok"
+  exit 1
 fi
 
-gnome-terminal --title="IG Scheduler - Rails" -- bash -lc "cd '$APP_DIR' && bin/rails s -p $RAILS_PORT; exec bash"
-gnome-terminal --title="IG Scheduler - Sidekiq" -- bash -lc "cd '$APP_DIR' && bundle exec sidekiq; exec bash"
+show_status

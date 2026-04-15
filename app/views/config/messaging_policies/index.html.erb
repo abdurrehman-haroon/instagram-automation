@@ -1,0 +1,37 @@
+<h1>Messaging Policies</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %> |
+  <%= link_to "New messaging policy", new_config_messaging_policy_path %>
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Key</th>
+      <th>Version</th>
+      <th>Active</th>
+      <th>Name</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @messaging_policies.each do |policy| %>
+      <tr>
+        <td><%= policy.id %></td>
+        <td><%= policy.key %></td>
+        <td><%= policy.version %></td>
+        <td><%= policy.is_active? ? "Yes" : "No" %></td>
+        <td><%= policy.name.presence || "-" %></td>
+        <td>
+          <%= link_to "Edit", edit_config_messaging_policy_path(policy) %>
+          <% unless policy.is_active? %>
+            |
+            <%= button_to "Activate", activate_config_messaging_policy_path(policy), method: :post, form: { style: "display:inline;" } %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

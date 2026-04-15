@@ -1,0 +1,37 @@
+<h1>Prompt Profiles</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %> |
+  <%= link_to "New prompt profile", new_config_prompt_profile_path %>
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Key</th>
+      <th>Version</th>
+      <th>Active</th>
+      <th>Name</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @prompt_profiles.each do |profile| %>
+      <tr>
+        <td><%= profile.id %></td>
+        <td><%= profile.key %></td>
+        <td><%= profile.version %></td>
+        <td><%= profile.is_active? ? "Yes" : "No" %></td>
+        <td><%= profile.name.presence || "-" %></td>
+        <td>
+          <%= link_to "Edit", edit_config_prompt_profile_path(profile) %>
+          <% unless profile.is_active? %>
+            |
+            <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, form: { style: "display:inline;" } %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

@@ -7,9 +7,6 @@ module Instagram
     DEFAULT_OBJECT_TYPE = "instagram".freeze
     MESSAGE_EVENT_TYPE = "message".freeze
 
-    # IMPORTANT:
-    # This controller intentionally keeps Meta's webhook contract untouched.
-    # Do not wrap these responses with internal API envelopes.
     skip_forgery_protection
 
     def verify
@@ -62,7 +59,7 @@ module Instagram
           normalized: normalized,
           signature_valid: signature_valid
         )
-        enqueue_message_event!(webhook: webhook, event: normalized.fetch(:event), event_type: normalized.fetch(:event_type))
+        enqueue_message_event!(webhook: webhook, event_type: normalized.fetch(:event_type))
       end
     end
 
@@ -95,9 +92,8 @@ module Instagram
       )
     end
 
-    def enqueue_message_event!(webhook:, event:, event_type:)
+    def enqueue_message_event!(webhook:, event_type:)
       return unless event_type == MESSAGE_EVENT_TYPE
-      return if event.dig("message", "is_echo")
 
       Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
       Rails.logger.info("instagram_webhook.enqueued webhook_id=#{webhook.id} event_type=#{event_type} message_id=#{webhook.message_id}")

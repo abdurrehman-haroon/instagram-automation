@@ -19,8 +19,33 @@ Rails.application.routes.draw do
   resources :instagram_messages, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]
 
+  namespace :config do
+    resources :prompt_profiles, only: %i[index new create edit update] do
+      post :activate, on: :member
+    end
+    resources :conversation_policies, only: %i[index new create edit update] do
+      post :activate, on: :member
+    end
+    resources :messaging_policies, only: %i[index new create edit update] do
+      post :activate, on: :member
+    end
+  end
+
   namespace :api, defaults: { format: :json } do
     resources :instagram_contacts, only: %i[index show create]
+
+    namespace :config do
+      resources :prompt_profiles, only: %i[index create update] do
+        post :activate, on: :member
+      end
+      resources :conversation_policies, only: %i[index create update] do
+        post :activate, on: :member
+      end
+      resources :messaging_policies, only: %i[index create update] do
+        post :activate, on: :member
+      end
+      get :effective, to: "effective#show"
+    end
   end
 
   mount Sidekiq::Web => "/sidekiq"

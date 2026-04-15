@@ -27,7 +27,14 @@ class InstagramMessage < ApplicationRecord
   scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at) DESC"), created_at: :desc) }
 
   def summary
-    content.presence || payload.dig("message", "text").presence || "message"
+    return content if content.present?
+
+    shared_item = Array(payload["shared_content"]).first || {}
+    return "shared post: #{shared_item['title']}" if shared_item["title"].present?
+    return "shared post #{shared_item['media_id']}" if shared_item["media_id"].present?
+    return payload.dig("message", "text") if payload.dig("message", "text").present?
+
+    "message"
   end
 
   def timestamp

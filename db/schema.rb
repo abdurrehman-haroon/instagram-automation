@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
+ActiveRecord::Schema[8.0].define(version: 2026_04_05_154000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "vector"
 
   create_table "dispositions", force: :cascade do |t|
     t.bigint "status_id", null: false
@@ -66,6 +67,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
     t.index ["instagram_account_id"], name: "idx_on_instagram_account_id_3cc835a303", unique: true
   end
 
+  create_table "instagram_account_checkpoint_flows", force: :cascade do |t|
+    t.bigint "instagram_account_id", null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.boolean "is_active", default: false, null: false
+    t.jsonb "definition", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["instagram_account_id", "is_active"], name: "idx_account_checkpoint_flows_active"
+    t.index ["instagram_account_id", "slug"], name: "idx_account_checkpoint_flows_slug", unique: true
+    t.index ["instagram_account_id"], name: "idx_on_instagram_account_id_81c6489137"
+  end
+
+# Could not dump table "instagram_account_knowledge_chunks" because of following StandardError
+#   Unknown type 'vector(768)' for column 'embedding'
+
+
   create_table "instagram_accounts", force: :cascade do |t|
     t.string "ig_user_id"
     t.text "access_token"
@@ -74,6 +92,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
     t.datetime "updated_at", null: false
     t.string "facebook_page_id"
     t.text "page_access_token"
+    t.string "email"
     t.index ["facebook_page_id"], name: "index_instagram_accounts_on_facebook_page_id"
   end
 
@@ -86,6 +105,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "external_log_id"
+    t.string "phone_number"
+    t.string "city"
     t.index ["external_log_id"], name: "index_instagram_contacts_on_external_log_id"
     t.index ["ig_scoped_user_id"], name: "index_instagram_contacts_on_ig_scoped_user_id", unique: true
     t.index ["last_seen_at"], name: "index_instagram_contacts_on_last_seen_at"
@@ -101,9 +122,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
     t.bigint "status_id", null: false
     t.bigint "disposition_id"
     t.bigint "external_log_id"
+    t.boolean "handoff_active", default: false, null: false
+    t.datetime "handoff_at"
+    t.jsonb "handoff_summary", default: {}, null: false
+    t.datetime "last_human_message_at"
+    t.datetime "ai_batch_until"
+    t.bigint "last_ai_processed_message_id"
+    t.jsonb "sales_checkpoint_state", default: {}, null: false
+    t.index ["ai_batch_until"], name: "index_instagram_conversations_on_ai_batch_until"
     t.index ["disposition_id"], name: "index_instagram_conversations_on_disposition_id"
     t.index ["external_log_id"], name: "index_instagram_conversations_on_external_log_id"
+    t.index ["handoff_active"], name: "index_instagram_conversations_on_handoff_active"
     t.index ["instagram_contact_id"], name: "index_instagram_conversations_on_instagram_contact_id", unique: true
+    t.index ["last_ai_processed_message_id"], name: "index_instagram_conversations_on_last_ai_processed_message_id"
     t.index ["last_message_at"], name: "index_instagram_conversations_on_last_message_at"
     t.index ["platform_conversation_id"], name: "index_instagram_conversations_on_platform_conversation_id"
     t.index ["status_id"], name: "index_instagram_conversations_on_status_id"
@@ -146,8 +177,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
     t.index ["role"], name: "index_instagram_messages_on_role"
     t.index ["sent_at"], name: "index_instagram_messages_on_sent_at"
     t.index ["status_id"], name: "index_instagram_messages_on_status_id"
-    t.check_constraint "direction::text = ANY (ARRAY['inbound'::character varying, 'outbound'::character varying]::text[])", name: "chk_instagram_messages_direction_enum"
-    t.check_constraint "role::text = ANY (ARRAY['customer'::character varying, 'assistant'::character varying, 'human'::character varying, 'system'::character varying]::text[])", name: "chk_instagram_messages_role_enum"
+    t.check_constraint "direction::text = ANY (ARRAY['inbound'::character varying::text, 'outbound'::character varying::text])", name: "chk_instagram_messages_direction_enum"
+    t.check_constraint "role::text = ANY (ARRAY['customer'::character varying::text, 'assistant'::character varying::text, 'human'::character varying::text, 'system'::character varying::text])", name: "chk_instagram_messages_role_enum"
   end
 
   create_table "status_transitions", force: :cascade do |t|
@@ -184,6 +215,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_28_143000) do
   add_foreign_key "dispositions", "statuses"
   add_foreign_key "incoming_webhooks", "external_logs"
   add_foreign_key "instagram_account_business_contents", "instagram_accounts"
+  add_foreign_key "instagram_account_checkpoint_flows", "instagram_accounts"
+  add_foreign_key "instagram_account_knowledge_chunks", "instagram_accounts"
   add_foreign_key "instagram_contacts", "external_logs"
   add_foreign_key "instagram_conversations", "dispositions"
   add_foreign_key "instagram_conversations", "external_logs"

@@ -1,0 +1,55 @@
+<% json_value = if @conversation_policy.errors.any?
+                  params.dig(:conversation_policy, :policy_json).presence || JSON.pretty_generate(@conversation_policy.policy || {})
+                else
+                  JSON.pretty_generate(@conversation_policy.policy || {})
+                end %>
+
+<% if @conversation_policy.errors.any? %>
+  <div>
+    <h3><%= pluralize(@conversation_policy.errors.count, "error") %> prevented save:</h3>
+    <ul>
+      <% @conversation_policy.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<%= form_with model: [:config, @conversation_policy], local: true do |f| %>
+  <p>
+    <%= f.label :key %><br>
+    <%= f.text_field :key, required: true %>
+  </p>
+
+  <p>
+    <%= f.label :flow_slug %><br>
+    <%= f.text_field :flow_slug, placeholder: "default_buyer_flow (blank = default fallback)" %>
+  </p>
+
+  <p>
+    <%= f.label :version %><br>
+    <%= f.number_field :version, min: 1, required: true %>
+  </p>
+
+  <p>
+    <%= f.label :mode %><br>
+    <%= f.select :mode, ConversationPolicy::MODES, {}, required: true %>
+  </p>
+
+  <p>
+    <%= f.label :name %><br>
+    <%= f.text_field :name %>
+  </p>
+
+  <p>
+    <%= f.label :description %><br>
+    <%= f.text_area :description, rows: 3 %>
+  </p>
+
+  <p>
+    <%= label_tag :policy_json, "Policy JSON" %><br>
+    <%= text_area_tag "conversation_policy[policy_json]", json_value, rows: 20, cols: 120 %>
+  </p>
+
+  <p><%= f.submit %></p>
+<% end %>

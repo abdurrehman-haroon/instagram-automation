@@ -8,6 +8,13 @@
   <%= link_to "Messages", instagram_messages_path %>
 </p>
 
+<p>
+  <strong>Runtime Config:</strong>
+  <%= link_to "Prompt Profiles", config_prompt_profiles_path %> |
+  <%= link_to "Conversation Policies", config_conversation_policies_path %> |
+  <%= link_to "Messaging Policies", config_messaging_policies_path %>
+</p>
+
 <section>
   <h2>Instagram Account</h2>
   <% if @instagram_account.connected? %>

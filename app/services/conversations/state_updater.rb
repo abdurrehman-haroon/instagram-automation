@@ -9,7 +9,9 @@ module Conversations
       "location_showroom_request" => "location_request",
       "asks_for_human" => "human_request",
       "high_intent_buyer" => "product_inquiry",
-      "complaint" => "complaint"
+      "complaint" => "complaint",
+      "support" => "general",
+      "unknown" => "general"
     }.freeze
 
     def initialize(conversation:, inbound_message:, llm_result:)
@@ -50,6 +52,5 @@ module Conversations
       fallback_slug = ACTIVE_DISPOSITION_MAP.fetch(llm_result["intent"].to_s, "general")
       status.dispositions.active.find_by(slug: fallback_slug) || status.dispositions.active.find_by(slug: "general")
     end
-
   end
 end

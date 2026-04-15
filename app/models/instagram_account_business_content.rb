@@ -1,9 +1,11 @@
 class InstagramAccountBusinessContent < ApplicationRecord
+  DEFAULT_COOL_OFF_PERIOD_HOURS = 4
+
   belongs_to :instagram_account
 
   def profile
     value = self[:profile]
-    value.is_a?(Hash) ? value : {}
+    value.is_a?(Hash) ? value.stringify_keys : {}
   end
 
   def faq_entries
@@ -12,6 +14,12 @@ class InstagramAccountBusinessContent < ApplicationRecord
 
   def policy_entries
     normalize_entries(self[:policy_entries])
+  end
+
+  def cool_off_period_hours
+    value = profile["cool_off_period_hours"] || profile[:cool_off_period_hours]
+    parsed = value.to_i
+    parsed.positive? ? parsed : DEFAULT_COOL_OFF_PERIOD_HOURS
   end
 
   def summary

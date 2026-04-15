@@ -5,6 +5,12 @@ module Assistant
       "gemini" => "gemini-2.5-flash",
       "ollama" => "qwen2.5:0.5b"
     }.freeze
+    DEFAULT_CHAT_OPTIONS = {
+      "gemini" => {
+        response_format: "application/json"
+      }.freeze,
+      "ollama" => {}.freeze
+    }.freeze
     MODEL_ENV_KEYS = {
       "gemini" => "GEMINI_MODEL",
       "ollama" => "OLLAMA_MODEL"
@@ -35,7 +41,8 @@ module Assistant
           }
         ),
         provider: "gemini",
-        model: model
+        model: model,
+        chat_options: DEFAULT_CHAT_OPTIONS.fetch("gemini")
       }
     end
 
@@ -52,7 +59,8 @@ module Assistant
           }
         ),
         provider: "ollama",
-        model: model
+        model: model,
+        chat_options: DEFAULT_CHAT_OPTIONS.fetch("ollama")
       }
     end
 
