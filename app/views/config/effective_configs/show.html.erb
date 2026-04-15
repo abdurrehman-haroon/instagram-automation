@@ -1,0 +1,15 @@
+<h1>Effective Runtime Config</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %>
+</p>
+
+<%= form_with url: config_effective_path, method: :get, local: true do %>
+  <p>
+    <%= label_tag :flow_slug, "Flow slug" %>
+    <%= text_field_tag :flow_slug, @effective_config[:flow_slug] %>
+    <%= submit_tag "Preview" %>
+  </p>
+<% end %>
+
+<pre><%= JSON.pretty_generate(@effective_config) %></pre>

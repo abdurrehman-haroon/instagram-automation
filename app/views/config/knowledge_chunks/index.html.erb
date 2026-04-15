@@ -1,0 +1,40 @@
+<h1>Knowledge Chunks</h1>
+
+<p>
+  <%= link_to "Back to dashboard", root_path %>
+</p>
+
+<p>
+  <%= button_to "Rebuild from Business Content", rebuild_config_knowledge_chunks_path, method: :post %>
+</p>
+
+<p>Total chunks: <strong><%= @knowledge_chunks.count %></strong></p>
+
+<% if @knowledge_chunks.any? %>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Source Kind</th>
+        <th>Source Key</th>
+        <th>Title</th>
+        <th>Position</th>
+        <th>Content</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @knowledge_chunks.each do |chunk| %>
+        <tr>
+          <td><%= chunk.id %></td>
+          <td><%= chunk.source_kind %></td>
+          <td><%= chunk.source_key %></td>
+          <td><%= chunk.title %></td>
+          <td><%= chunk.position %></td>
+          <td><%= truncate(chunk.content, length: 160) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No chunks found yet.</p>
+<% end %>

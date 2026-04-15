@@ -20,6 +20,15 @@ Rails.application.routes.draw do
   resources :incoming_webhooks, only: %i[index show]
 
   namespace :config do
+    resource :business_content, only: %i[show edit update]
+    resources :checkpoint_flows, only: %i[index new create edit update] do
+      post :activate, on: :member
+    end
+    resources :knowledge_chunks, only: %i[index] do
+      post :rebuild, on: :collection
+    end
+    get :effective, to: "effective_configs#show"
+
     resources :prompt_profiles, only: %i[index new create edit update] do
       post :activate, on: :member
     end
