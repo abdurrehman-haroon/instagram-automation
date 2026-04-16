@@ -5,7 +5,7 @@ module Api
       skip_forgery_protection
 
       def show
-        resolver = Instagram::Policies::PolicyResolver.new
+        resolver = Policy::Resolve.new
         prompt_profile = resolver.prompt_profile(key: params[:prompt_profile_key].presence || "default")
         conversation_policy = resolver.conversation_policy(
           flow_slug: params[:flow_slug].presence,

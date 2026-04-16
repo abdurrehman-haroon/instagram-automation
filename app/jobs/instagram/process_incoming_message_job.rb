@@ -24,7 +24,7 @@ module Instagram
 
       inbound_message = find_existing_customer_message(message_payload: message_payload)
       unless inbound_message
-        inbound_message = Instagram::Recorders::MessageRecorder.new(account: account).record_incoming!(
+        inbound_message = Messaging::RecordMessage.new(account: account).record_incoming!(
           event: event,
           entry: incoming_webhook.payload["entry"] || {},
           payload: incoming_webhook.payload,
@@ -33,7 +33,7 @@ module Instagram
       end
       return unless inbound_message
 
-      result = Instagram::Turns::AssistantTurnProcessor.new(
+      result = Workflow::ProcessTurn.new(
         inbound_message: inbound_message,
         account: account
       ).call
@@ -55,7 +55,7 @@ module Instagram
         return
       end
 
-      message = Instagram::Recorders::MessageRecorder.new(account: account).record_echo_outgoing!(
+      message = Messaging::RecordMessage.new(account: account).record_echo_outgoing!(
         event: event,
         entry: incoming_webhook.payload["entry"] || {},
         payload: incoming_webhook.payload,
@@ -66,7 +66,7 @@ module Instagram
     end
 
     def fallback_coalesce_window
-      Instagram::Policies::PolicyResolver.new.messaging_policy.data.fetch("coalesce_seconds").seconds
+      Policy::Resolve.new.messaging_policy.data.fetch("coalesce_seconds").seconds
     end
 
     def find_existing_customer_message(message_payload:)

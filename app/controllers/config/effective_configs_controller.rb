@@ -1,7 +1,7 @@
 module Config
   class EffectiveConfigsController < ApplicationController
     def show
-      resolver = Instagram::Policies::PolicyResolver.new
+      resolver = Policy::Resolve.new
       flow_slug = params[:flow_slug].presence || InstagramAccountCheckpointFlow::DEFAULT_SLUG
 
       @effective_config = {

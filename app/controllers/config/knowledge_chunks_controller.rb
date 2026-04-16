@@ -7,7 +7,7 @@ module Config
     end
 
     def rebuild
-      Assistant::KnowledgeIndexer.new(account: @account).call
+      Knowledge::Indexer.new(account: @account).call
       redirect_to config_knowledge_chunks_path, notice: "Knowledge chunks rebuilt from current business content."
     end
 
