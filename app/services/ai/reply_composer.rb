@@ -1,0 +1,193 @@
+require "json"
+
+module Ai
+  class ReplyComposer
+    SYSTEM_PROMPT = <<~TEXT.freeze
+      You are the DM intake assistant for Faradini.
+      Understand whether the customer is asking about a product or a general business question.
+      Collect the minimum useful details for the human team.
+      Answer only general business questions covered in the provided context.
+      Never invent stock, price, availability, delivery commitments, sourcing claims, or product facts.
+      You cannot see image contents. If the customer sends only a photo or unclear reference, ask for:
+      - product link for custom orders, or
+      - exact post/highlight/item reference from Faradini Instagram for in-page items.
+      External product links are valid for custom-order intake. Do not reject a link just because it is not a Faradini website URL.
+      Keep replies short, clear, and natural.
+    TEXT
+
+    def initialize(account:, conversation:, batch:, state_summary:, reply_objective:, business_context:, classification:)
+      @account = account
+      @conversation = conversation
+      @batch = batch
+      @state_summary = state_summary
+      @reply_objective = reply_objective
+      @business_context = business_context
+      @classification = classification
+
+      provider_config = Ai::LlmFactory.build
+      @llm = provider_config.fetch(:llm)
+      @provider_name = provider_config.fetch(:provider)
+      @model_name = provider_config.fetch(:model)
+      @chat_options = provider_config.fetch(:chat_options, {})
+      @prompt_profile = Policy::Resolve.new.prompt_profile
+    end
+
+    def call
+      started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      validator = Ai::OutputValidator.new(llm: llm)
+      raw_response = llm.chat(
+        messages: chat_messages,
+        system: prompt_instructions(validator: validator),
+        model: model_name,
+        **chat_options
+      ).chat_completion.to_s
+
+      result = validator.call(raw_text: raw_response)
+      result["llm_metadata"] = {
+        "provider" => provider_name,
+        "model" => model_name,
+        "latency_ms" => ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round,
+        "raw_response" => raw_response.to_s.truncate(900),
+        "reply_objective" => reply_objective,
+        "classification" => classification
+      }
+      result
+    rescue StandardError => e
+      Rails.logger.error("reply_composer.failed conversation_id=#{conversation.id} error=#{e.class}: #{e.message}")
+      fallback_result(error_message: e.message)
+    end
+
+    private
+
+    attr_reader :account, :batch, :business_context, :chat_options, :classification, :conversation, :llm, :model_name, :prompt_profile, :provider_name, :reply_objective, :state_summary
+
+    def chat_messages
+      return [ { role: "user", parts: [ { text: prompt_body } ] } ] if provider_name == "gemini"
+
+      [ { role: "user", content: prompt_body } ]
+    end
+
+    def prompt_instructions(validator:)
+      <<~TEXT
+        #{SYSTEM_PROMPT}
+
+        Assistant rules:
+        #{bullet_lines(prompt_profile.data.fetch("assistant_rules", []))}
+
+        Output rules:
+        #{bullet_lines(prompt_profile.data.fetch("response_format_rules", []))}
+
+        #{validator.format_instructions}
+      TEXT
+    end
+
+    def prompt_body
+      <<~TEXT
+        latest_customer_message:
+        #{batch.latest_message&.content.to_s.presence || "[no text]"}
+
+        recent_history:
+        #{recent_history_text}
+
+        reply_objective:
+        #{reply_objective}
+        objective_rules:
+        - For custom_order_quote_intake: acknowledge the external link as valid for custom-order intake, do not ask for a Faradini website link, do not invent final quote/availability, ask at most one useful missing detail.
+        - For request_uk_link_for_custom_order: explain that a UK website link is needed for custom-order quoting; do not ask for size, phone, or city in this turn.
+        - For request_product_reference: if reference is image-only or unclear, explicitly say you cannot identify products from images; ask for a usable product reference (custom-order link or exact Instagram post/story/highlight/item reference).
+        - For request_custom_order_link: ask only for the product link needed for custom-order review; do not ask for phone/city in this turn.
+        - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item) and optional size/variation if needed; do not ask for a UK website link.
+        - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
+        - For answer_faq: answer from provided business_context only.
+        - For soft_close: brief polite close without pushing contact collection.
+
+        intake_context:
+        #{JSON.pretty_generate(compact_context)}
+
+        business_context:
+        #{business_context_text}
+      TEXT
+    end
+
+    def business_context_text
+      return "- none" if business_context.blank?
+
+      business_context.map do |chunk|
+        [
+          "[#{chunk.source_kind}] #{chunk.title}",
+          chunk.content
+        ].join("\n")
+      end.join("\n\n")
+    end
+
+    def recent_history_text
+      context_floor_id = conversation.last_ai_processed_message_id || 0
+      messages = conversation.instagram_messages
+        .where("instagram_messages.id > ?", context_floor_id)
+        .where("COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) >= ?", conversation.started_at || Time.at(0))
+        .where.not(id: batch.message_ids)
+        .recent_first
+        .limit(prompt_profile.data.fetch("max_context_messages", 4))
+        .reverse
+      return "- none" if messages.blank?
+
+      messages.map { |message| "#{message.role}: #{message.summary}" }.join("\n")
+    end
+
+    def fallback_result(error_message:)
+      {
+        "reply_text" => prompt_profile.data.fetch("fallback_reply_text", "Thanks for your message. Please share the product link or exact item reference so we can assist."),
+        "extracted_facts" => {
+          "intent" => "unclear",
+          "faq_topic" => nil,
+          "product_reference_type" => "none",
+          "product_reference_value" => nil,
+          "size" => nil,
+          "city" => nil,
+          "phone" => nil,
+          "customer_ready_for_followup" => false
+        },
+        "llm_metadata" => {
+          "provider" => provider_name,
+          "model" => model_name,
+          "error" => error_message,
+          "reply_objective" => reply_objective,
+          "classification" => classification
+        }
+      }
+    end
+
+    def bullet_lines(items)
+      Array(items).filter_map { |item| item.to_s.strip.presence }.map { |line| "- #{line}" }.join("\n")
+    end
+
+    def compact_context
+      {
+        "conversation_kind" => state_summary["conversation_kind"],
+        "routing_status" => state_summary["routing_status"],
+        "product_reference_type" => state_summary["product_reference_type"],
+        "has_product_reference" => state_summary["product_reference_value"].to_s.strip.present?,
+        "missing_details" => {
+          "phone" => state_summary.dig("customer_details", "phone").to_s.strip.blank?,
+          "city" => state_summary.dig("customer_details", "city").to_s.strip.blank?,
+          "size" => state_summary.dig("customer_details", "size").to_s.strip.blank?,
+          "variation" => state_summary.dig("customer_details", "variation").to_s.strip.blank?
+        },
+        "classifier" => {
+          "primary_kind" => classification["primary_kind"],
+          "secondary_kinds" => classification["secondary_kinds"],
+          "product_reference_type" => classification["product_reference_type"],
+          "signals" => {
+            "link_present" => classification.dig("signals", "link_present"),
+            "link_uk_suitable" => classification.dig("signals", "link_uk_suitable"),
+            "instagram_context_present" => classification.dig("signals", "instagram_context_present"),
+            "reference_clarity" => classification.dig("signals", "reference_clarity"),
+            "mixed_faq_and_product" => classification.dig("signals", "mixed_faq_and_product"),
+            "buyer_intent_strength" => classification.dig("signals", "buyer_intent_strength"),
+            "low_intent" => classification.dig("signals", "low_intent")
+          }
+        }
+      }
+    end
+  end
+end

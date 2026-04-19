@@ -6,6 +6,12 @@
   <%= link_to "Dashboard", root_path %>
 </p>
 
+<p>
+  <%= button_to "Reset AI Conversation State", reset_instagram_conversation_path(@instagram_conversation),
+    method: :post,
+    form: { data: { turbo_confirm: "Reset this conversation's AI and handoff state?" } } %>
+</p>
+
 <dl>
   <dt>Contact ID</dt>
   <dd><%= @instagram_conversation.instagram_contact_id %></dd>
@@ -27,6 +33,15 @@
 
   <dt>Last message at</dt>
   <dd><%= @instagram_conversation.last_message_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
+
+  <dt>Handoff active</dt>
+  <dd><%= @instagram_conversation.handoff_active? ? "Yes" : "No" %></dd>
+
+  <dt>Last AI processed message ID</dt>
+  <dd><%= @instagram_conversation.last_ai_processed_message_id || "-" %></dd>
+
+  <dt>AI batch until</dt>
+  <dd><%= @instagram_conversation.ai_batch_until&.in_time_zone&.to_fs(:long) || "-" %></dd>
 </dl>
 
 <h2>Status Transitions</h2>

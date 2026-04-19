@@ -40,44 +40,6 @@ CREATE TABLE public.ar_internal_metadata (
 
 
 --
--- Name: conversation_policies; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.conversation_policies (
-    id bigint NOT NULL,
-    key character varying NOT NULL,
-    flow_slug character varying,
-    version integer DEFAULT 1 NOT NULL,
-    mode character varying DEFAULT 'hybrid_soft_gate'::character varying NOT NULL,
-    is_active boolean DEFAULT false NOT NULL,
-    name character varying,
-    description text,
-    policy jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
-);
-
-
---
--- Name: conversation_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.conversation_policies_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: conversation_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.conversation_policies_id_seq OWNED BY public.conversation_policies.id;
-
-
---
 -- Name: dispositions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -220,41 +182,6 @@ ALTER SEQUENCE public.instagram_account_business_contents_id_seq OWNED BY public
 
 
 --
--- Name: instagram_account_checkpoint_flows; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.instagram_account_checkpoint_flows (
-    id bigint NOT NULL,
-    instagram_account_id bigint NOT NULL,
-    name character varying NOT NULL,
-    slug character varying NOT NULL,
-    is_active boolean DEFAULT false NOT NULL,
-    definition jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
-);
-
-
---
--- Name: instagram_account_checkpoint_flows_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.instagram_account_checkpoint_flows_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: instagram_account_checkpoint_flows_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.instagram_account_checkpoint_flows_id_seq OWNED BY public.instagram_account_checkpoint_flows.id;
-
-
---
 -- Name: instagram_account_knowledge_chunks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -383,11 +310,10 @@ CREATE TABLE public.instagram_conversations (
     external_log_id bigint,
     handoff_active boolean DEFAULT false NOT NULL,
     handoff_at timestamp(6) without time zone,
-    handoff_summary jsonb DEFAULT '{}'::jsonb NOT NULL,
     last_human_message_at timestamp(6) without time zone,
     ai_batch_until timestamp(6) without time zone,
     last_ai_processed_message_id bigint,
-    sales_checkpoint_state jsonb DEFAULT '{}'::jsonb NOT NULL
+    conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -643,13 +569,6 @@ ALTER SEQUENCE public.statuses_id_seq OWNED BY public.statuses.id;
 
 
 --
--- Name: conversation_policies id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conversation_policies ALTER COLUMN id SET DEFAULT nextval('public.conversation_policies_id_seq'::regclass);
-
-
---
 -- Name: dispositions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -675,13 +594,6 @@ ALTER TABLE ONLY public.incoming_webhooks ALTER COLUMN id SET DEFAULT nextval('p
 --
 
 ALTER TABLE ONLY public.instagram_account_business_contents ALTER COLUMN id SET DEFAULT nextval('public.instagram_account_business_contents_id_seq'::regclass);
-
-
---
--- Name: instagram_account_checkpoint_flows id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_checkpoint_flows ALTER COLUMN id SET DEFAULT nextval('public.instagram_account_checkpoint_flows_id_seq'::regclass);
 
 
 --
@@ -763,14 +675,6 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 
 --
--- Name: conversation_policies conversation_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conversation_policies
-    ADD CONSTRAINT conversation_policies_pkey PRIMARY KEY (id);
-
-
---
 -- Name: dispositions dispositions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -800,14 +704,6 @@ ALTER TABLE ONLY public.incoming_webhooks
 
 ALTER TABLE ONLY public.instagram_account_business_contents
     ADD CONSTRAINT instagram_account_business_contents_pkey PRIMARY KEY (id);
-
-
---
--- Name: instagram_account_checkpoint_flows instagram_account_checkpoint_flows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_checkpoint_flows
-    ADD CONSTRAINT instagram_account_checkpoint_flows_pkey PRIMARY KEY (id);
 
 
 --
@@ -899,20 +795,6 @@ ALTER TABLE ONLY public.statuses
 
 
 --
--- Name: idx_account_checkpoint_flows_active; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_account_checkpoint_flows_active ON public.instagram_account_checkpoint_flows USING btree (instagram_account_id, is_active);
-
-
---
--- Name: idx_account_checkpoint_flows_slug; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_account_checkpoint_flows_slug ON public.instagram_account_checkpoint_flows USING btree (instagram_account_id, slug);
-
-
---
 -- Name: idx_account_knowledge_chunks_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -924,20 +806,6 @@ CREATE INDEX idx_account_knowledge_chunks_lookup ON public.instagram_account_kno
 --
 
 CREATE UNIQUE INDEX idx_account_knowledge_chunks_source ON public.instagram_account_knowledge_chunks USING btree (instagram_account_id, source_kind, source_key);
-
-
---
--- Name: idx_conversation_policies_active_key_flow; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_conversation_policies_active_key_flow ON public.conversation_policies USING btree (key, COALESCE(flow_slug, '__default__'::character varying)) WHERE (is_active = true);
-
-
---
--- Name: idx_conversation_policies_key_flow_version; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_conversation_policies_key_flow_version ON public.conversation_policies USING btree (key, flow_slug, version);
 
 
 --
@@ -976,13 +844,6 @@ CREATE INDEX idx_on_instagram_account_id_5d3fe0d5aa ON public.instagram_account_
 
 
 --
--- Name: idx_on_instagram_account_id_81c6489137; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_on_instagram_account_id_81c6489137 ON public.instagram_account_checkpoint_flows USING btree (instagram_account_id);
-
-
---
 -- Name: idx_prompt_profiles_active_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -994,20 +855,6 @@ CREATE UNIQUE INDEX idx_prompt_profiles_active_key ON public.prompt_profiles USI
 --
 
 CREATE INDEX idx_status_transitions_statusable_created_at ON public.status_transitions USING btree (statusable_type, statusable_id, created_at);
-
-
---
--- Name: index_conversation_policies_on_flow_slug; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_conversation_policies_on_flow_slug ON public.conversation_policies USING btree (flow_slug);
-
-
---
--- Name: index_conversation_policies_on_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_conversation_policies_on_key ON public.conversation_policies USING btree (key);
 
 
 --
@@ -1343,14 +1190,6 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
--- Name: instagram_account_checkpoint_flows fk_rails_31db651081; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_checkpoint_flows
-    ADD CONSTRAINT fk_rails_31db651081 FOREIGN KEY (instagram_account_id) REFERENCES public.instagram_accounts(id);
-
-
---
 -- Name: instagram_conversations fk_rails_36dc6fe5c1; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1501,6 +1340,9 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260419223000'),
+('20260419190000'),
+('20260419120000'),
 ('20260415233000'),
 ('20260405154000'),
 ('20260405153000'),

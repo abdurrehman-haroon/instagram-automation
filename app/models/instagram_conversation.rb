@@ -1,19 +1,33 @@
 class InstagramConversation < ApplicationRecord
   include ActsAsStatusable
   include HasExternalLogPayload
-  include NormalizesJsonAttributes
 
-  DEFAULT_SALES_CHECKPOINT_STATE = {"product_reference_type" => "unknown", "product_reference_value" => nil,
-    "commercial_checkpoints" => { "product_context_captured" => false, "pricing_discussed" => false, "delivery_discussed" => false,
-      "charges_discussed" => false,"purchase_intent_confirmed" => false },
-    "buyer_details" => { "phone_number_collected" => false, "phone_number_value" => nil,
-      "city_status" => "missing", "city_value" => nil },
-    "assistant_state" => { "next_goal" => nil, "last_checkpoint_source" => nil }
+  DEFAULT_CONVERSATION_STATE = {
+    "conversation_kind" => "unclear",
+    "product_reference_type" => "none",
+    "product_reference_value" => nil,
+    "customer_details" => {
+      "phone" => nil,
+      "city" => nil,
+      "size" => nil,
+      "variation" => nil
+    },
+    "faq_topics_asked" => [],
+    "routing_status" => "awaiting_customer",
+    "human_review_recommended" => false,
+    "ready_for_human_followup" => false
   }.freeze
 
-  PRODUCT_REFERENCE_TYPES = %w[instagram_share external_link unknown].freeze
-  CITY_STATUSES = %w[missing collected other].freeze
-  CHECKPOINT_SOURCES = %w[assistant rails].freeze
+  CONVERSATION_KINDS = %w[product_intake faq unclear].freeze
+  PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
+  ROUTING_STATUSES = %w[
+    needs_reference
+    needs_customer_details
+    human_review_recommended
+    ready_for_human_followup
+    faq_resolved
+    awaiting_customer
+  ].freeze
 
   belongs_to :instagram_contact
   has_many :instagram_messages, dependent: :destroy
@@ -25,33 +39,56 @@ class InstagramConversation < ApplicationRecord
 
   before_validation :assign_default_status_and_disposition, on: :create
 
-  def self.default_sales_checkpoint_state
-    DEFAULT_SALES_CHECKPOINT_STATE.deep_dup
+  def self.default_conversation_state
+    DEFAULT_CONVERSATION_STATE.deep_dup
   end
 
-  def self.city_statuses
-    CITY_STATUSES
-  end
+  def self.normalize_conversation_state(value)
+    source = value.is_a?(Hash) ? value.deep_stringify_keys : {}
+    state = default_conversation_state.deep_merge(source)
 
-  def self.normalize_sales_checkpoint_state(value)
-    instagram_conversation_sales_checkpoint_state_normalizer(value,
-      defaults: default_sales_checkpoint_state,
-      product_reference_types: PRODUCT_REFERENCE_TYPES,
-      city_statuses: CITY_STATUSES,
-      checkpoint_sources: CHECKPOINT_SOURCES
+    state["conversation_kind"] = normalize_enum(
+      value: state["conversation_kind"],
+      allowed: CONVERSATION_KINDS,
+      fallback: "unclear"
     )
+    state["product_reference_type"] = normalize_enum(
+      value: state["product_reference_type"],
+      allowed: PRODUCT_REFERENCE_TYPES_V2,
+      fallback: "none"
+    )
+    state["routing_status"] = normalize_enum(
+      value: state["routing_status"],
+      allowed: ROUTING_STATUSES,
+      fallback: "awaiting_customer"
+    )
+
+    state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
+    state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
+
+    details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
+    details = default_conversation_state["customer_details"].deep_dup.merge(details)
+    %w[phone city size variation].each do |field|
+      details[field] = details[field].to_s.strip.presence
+    end
+    state["customer_details"] = details
+
+    state["human_review_recommended"] = ActiveModel::Type::Boolean.new.cast(state["human_review_recommended"])
+    state["ready_for_human_followup"] = ActiveModel::Type::Boolean.new.cast(state["ready_for_human_followup"])
+
+    state
   end
 
   def title
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
   end
 
-  def sales_checkpoint_state
-    self.class.normalize_sales_checkpoint_state(self[:sales_checkpoint_state])
+  def conversation_state
+    self.class.normalize_conversation_state(self[:conversation_state])
   end
 
-  def sales_checkpoint_state=(value)
-    super(self.class.normalize_sales_checkpoint_state(value))
+  def conversation_state=(value)
+    super(self.class.normalize_conversation_state(value))
   end
 
   def handoff_cooldown_active?(business_content:)
@@ -73,8 +110,11 @@ class InstagramConversation < ApplicationRecord
   end
 
   def reset_handoff_state!
-    attributes = { handoff_active: false, handoff_at: nil, handoff_summary: {},
-      last_human_message_at: nil, ai_batch_until: nil, sales_checkpoint_state: self.class.default_sales_checkpoint_state }
+    reset_time = Time.current
+    latest_message_id = instagram_messages.maximum(:id)
+    attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil, ai_batch_until: nil,
+      conversation_state: self.class.default_conversation_state,
+      started_at: reset_time, last_ai_processed_message_id: latest_message_id }
 
     active_status = self.class.statuses.find_by(slug: "active")
     if active_status.present?
@@ -95,6 +135,11 @@ class InstagramConversation < ApplicationRecord
 
     self.status = default_status
     self.disposition = default_status.dispositions.active.find_by(slug: "general") if default_status.requires_disposition?
-    self.sales_checkpoint_state = self[:sales_checkpoint_state]
+    self.conversation_state = self[:conversation_state]
+  end
+
+  def self.normalize_enum(value:, allowed:, fallback:)
+    enum_value = value.to_s
+    allowed.include?(enum_value) ? enum_value : fallback
   end
 end

@@ -16,6 +16,9 @@ module Messaging
           timestamp: timestamp
         )
 
+        payload_data = incoming_message_payload(entry: entry, event: event)
+        return if ignorable_message_event?(event: event, payload_data: payload_data)
+
         message = find_or_build_message(platform_message_id: event.dig("message", "mid"))
         was_new_record = message.new_record?
         message.assign_attributes(
@@ -29,7 +32,7 @@ module Messaging
           status: status_for_slug!("message_received"),
           received_at: timestamp,
           sent_at: timestamp,
-          payload: incoming_message_payload(entry: entry, event: event)
+          payload: payload_data
         )
         message.save!
 
@@ -58,6 +61,14 @@ module Messaging
           shared_content: shared_content,
           external_product_links: external_product_links
         }.compact
+      end
+
+      def ignorable_message_event?(event:, payload_data:)
+        text_blank = event.dig("message", "text").to_s.strip.blank?
+        no_reference_data = Array(payload_data[:shared_content]).blank? && Array(payload_data[:external_product_links]).blank?
+        attachments = Array(event.dig("message", "attachments"))
+        template_only = attachments.present? && attachments.all? { |attachment| attachment.dig("type").to_s == "template" }
+        text_blank && no_reference_data && template_only
       end
     end
   end

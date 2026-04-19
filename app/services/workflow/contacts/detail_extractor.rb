@@ -34,10 +34,7 @@ module Workflow
     def call
       {
         "phone_number" => resolved_phone_number,
-        "phone_number_collected" => resolved_phone_number.present?,
-        "phone_number_ambiguous" => phone_number_ambiguous?,
-        "city_value" => resolved_city_value,
-        "city_status" => resolved_city_status
+        "city_value" => resolved_city_value
       }
     end
 
@@ -84,15 +81,7 @@ module Workflow
     end
 
     def resolved_city_value
-      quick_reply_city || text_city_match
-    end
-
-    def resolved_city_status
-      city = resolved_city_value
-      return "missing" if city.blank?
-      return "other" if city == "Other"
-
-      "collected"
+      quick_reply_city || explicit_city_value || text_city_match
     end
 
     def quick_reply_city
@@ -107,6 +96,16 @@ module Workflow
 
         normalize_city(payload.delete_prefix(QUICK_REPLY_CITY_PREFIX))
       end
+    end
+
+    def explicit_city_value
+      matches = Array(inbound_batch.messages).filter_map do |message|
+        extract_city_from_phrase(message.content)
+      end.uniq
+
+      return nil if matches.size != 1
+
+      matches.first
     end
 
     def text_city_match
@@ -128,8 +127,21 @@ module Workflow
       end
     end
 
+    def extract_city_from_phrase(text)
+      input = text.to_s.strip
+      return nil if input.blank?
+
+      match = input.match(/(?:city\s*(?:is|:)?|from|in)\s+([a-z][a-z\s-]{1,40})/i)
+      return nil unless match
+
+      normalize_city(match[1])
+    end
+
     def normalize_city(value)
-      CITY_OPTIONS.find { |city| city.casecmp?(value.to_s.strip) }
+      normalized = value.to_s.strip.squish
+      return nil if normalized.blank?
+
+      CITY_OPTIONS.find { |city| city.casecmp?(normalized) } || normalized
     end
     end
   end

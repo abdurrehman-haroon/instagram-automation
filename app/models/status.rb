@@ -30,20 +30,10 @@ class Status < ApplicationRecord
     )
 
     active_rows = [
-      ["General", "general", 10],
-      ["Greeting", "greeting", 20],
-      ["FAQ", "faq", 30],
-      ["Product Inquiry", "product_inquiry", 40],
-      ["Pricing Request", "pricing_request", 50],
-      ["Financing Request", "financing_request", 60],
-      ["Location Request", "location_request", 70],
-      ["Human Request", "human_request", 80],
-      ["Complaint", "complaint", 90]
+      ["General", "general", 10]
     ]
     closed_rows = [
-      ["Resolved", "resolved", 10],
-      ["Spam", "spam", 20],
-      ["No Response", "no_response", 30]
+      ["Resolved", "resolved", 10]
     ]
 
     ensure_dispositions!(active, active_rows)

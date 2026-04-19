@@ -15,24 +15,20 @@ Rails.application.routes.draw do
 
   resources :instagram_accounts, only: %i[index show]
   resources :instagram_contacts, only: %i[index show]
-  resources :instagram_conversations, only: %i[index show]
+  resources :instagram_conversations, only: %i[index show] do
+    post :reset, on: :member
+  end
   resources :instagram_messages, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]
 
   namespace :config do
     resource :business_content, only: %i[show edit update]
-    resources :checkpoint_flows, only: %i[index new create edit update] do
-      post :activate, on: :member
-    end
     resources :knowledge_chunks, only: %i[index] do
       post :rebuild, on: :collection
     end
     get :effective, to: "effective_configs#show"
 
     resources :prompt_profiles, only: %i[index new create edit update] do
-      post :activate, on: :member
-    end
-    resources :conversation_policies, only: %i[index new create edit update] do
       post :activate, on: :member
     end
     resources :messaging_policies, only: %i[index new create edit update] do
@@ -45,9 +41,6 @@ Rails.application.routes.draw do
 
     namespace :config do
       resources :prompt_profiles, only: %i[index create update] do
-        post :activate, on: :member
-      end
-      resources :conversation_policies, only: %i[index create update] do
         post :activate, on: :member
       end
       resources :messaging_policies, only: %i[index create update] do

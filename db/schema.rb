@@ -124,7 +124,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_04_05_154000) do
     t.bigint "external_log_id"
     t.boolean "handoff_active", default: false, null: false
     t.datetime "handoff_at"
-    t.jsonb "handoff_summary", default: {}, null: false
     t.datetime "last_human_message_at"
     t.datetime "ai_batch_until"
     t.bigint "last_ai_processed_message_id"

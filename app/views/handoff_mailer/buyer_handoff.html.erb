@@ -1,0 +1,106 @@
+<div style="margin:0;padding:24px;background:#f3f6fb;font-family:Arial,Helvetica,sans-serif;color:#14233c;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #d7e0ee;border-radius:12px;overflow:hidden;">
+    <tr>
+      <td style="padding:20px 24px;background:#0b1f3f;color:#ffffff;">
+        <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:.85;">Faradini</div>
+        <div style="font-size:22px;font-weight:700;line-height:1.2;margin-top:6px;">Buyer Handoff</div>
+        <div style="font-size:14px;opacity:.9;margin-top:4px;">Conversation #<%= @summary.dig("conversation", "id") || "-" %></div>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:20px 24px 8px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr>
+            <td valign="top" width="50%" style="padding-right:12px;">
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Customer</div>
+              <div style="margin-top:8px;font-size:14px;line-height:1.7;">
+                <div><strong>Name:</strong> <%= @summary.dig("customer", "display_name") || "-" %></div>
+                <div><strong>Username:</strong> <%= @summary.dig("customer", "username") || "-" %></div>
+                <div><strong>IG ID:</strong> <%= @summary.dig("customer", "ig_scoped_user_id") || "-" %></div>
+              </div>
+            </td>
+            <td valign="top" width="50%" style="padding-left:12px;">
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Product</div>
+              <div style="margin-top:8px;font-size:14px;line-height:1.7;">
+                <div><%= @summary["product"] || "Not identified" %></div>
+              </div>
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;margin-top:12px;">Handoff Reason</div>
+              <div style="margin-top:8px;font-size:14px;line-height:1.6;">
+                <%= @summary["handoff_reason"] || "Customer inquiry needs human follow-up." %>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:12px 24px 8px;">
+        <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Latest Customer Message</div>
+        <div style="margin-top:8px;padding:12px;border:1px solid #d7e0ee;border-radius:8px;background:#f8fbff;font-size:14px;line-height:1.6;">
+          <%= @summary["latest_customer_message"] || "No text provided" %>
+        </div>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:12px 24px 8px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr>
+            <td valign="top" width="50%" style="padding-right:12px;">
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Collected Info</div>
+              <div style="margin-top:8px;font-size:14px;line-height:1.7;">
+                <div><strong>Phone:</strong> <%= @summary.dig("collected_info", "phone") || "-" %></div>
+                <div><strong>City:</strong> <%= @summary.dig("collected_info", "city") || "-" %></div>
+              </div>
+            </td>
+            <td valign="top" width="50%" style="padding-left:12px;">
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Missing Info</div>
+              <div style="margin-top:8px;">
+                <% missing = Array(@summary["missing_info"]) %>
+                <% if missing.any? %>
+                  <% missing.each do |item| %>
+                    <span style="display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:999px;background:#ffe9d6;color:#8a3f00;font-size:12px;font-weight:700;"><%= item %></span>
+                  <% end %>
+                <% else %>
+                  <span style="display:inline-block;padding:6px 10px;border-radius:999px;background:#def7e5;color:#0b6b36;font-size:12px;font-weight:700;">None</span>
+                <% end %>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:12px 24px 20px;">
+        <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Recent Messages</div>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:8px;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th align="left" style="padding:8px;border-bottom:1px solid #d7e0ee;font-size:12px;color:#4d5f7a;">Time</th>
+              <th align="left" style="padding:8px;border-bottom:1px solid #d7e0ee;font-size:12px;color:#4d5f7a;">Role/Dir</th>
+              <th align="left" style="padding:8px;border-bottom:1px solid #d7e0ee;font-size:12px;color:#4d5f7a;">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% Array(@summary["recent_messages"]).each do |message| %>
+              <tr>
+                <td style="padding:8px;border-bottom:1px solid #eef3fb;font-size:13px;"><%= message["timestamp"] || "-" %></td>
+                <td style="padding:8px;border-bottom:1px solid #eef3fb;font-size:13px;"><%= [message["role"], message["direction"]].compact.join("/") %></td>
+                <td style="padding:8px;border-bottom:1px solid #eef3fb;font-size:13px;line-height:1.5;"><%= message["summary"] || "-" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </td>
+    </tr>
+
+    <tr>
+      <td style="padding:14px 24px;background:#f7f9fd;border-top:1px solid #e2e9f6;color:#5d6f8d;font-size:12px;">
+        This handoff email is auto-generated from the latest conversation state for quick human follow-up.
+      </td>
+    </tr>
+  </table>
+</div>

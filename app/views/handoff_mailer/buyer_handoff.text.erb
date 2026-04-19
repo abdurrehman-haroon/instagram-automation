@@ -1,29 +1,30 @@
-Instagram buyer handoff
+Faradini Buyer Handoff
 
-Conversation ID: <%= @summary.dig("conversation", "id") %>
-Customer: <%= @summary.dig("customer", "display_name") || "-" %>
-IG scoped user ID: <%= @summary.dig("customer", "ig_scoped_user_id") || "-" %>
-Username: <%= @summary.dig("customer", "username") || "-" %>
+Customer
+- Name: <%= @summary.dig("customer", "display_name") || "-" %>
+- Username: <%= @summary.dig("customer", "username") || "-" %>
+- IG Scoped User ID: <%= @summary.dig("customer", "ig_scoped_user_id") || "-" %>
 
-Reachback channel: <%= @summary.dig("reachback", "channel") || "instagram_dm" %>
-Recipient ID: <%= @summary.dig("reachback", "recipient_id") || "-" %>
+Conversation
+- ID: <%= @summary.dig("conversation", "id") || "-" %>
 
-Shared content:
-<% Array(@summary["shared_content"]).each do |item| %>
-- Type: <%= item["content_type"] || "post" %>
-  Title: <%= item["title"] || "-" %>
-  Media ID: <%= item["media_id"] || "-" %>
-<% end %>
+Product
+- <%= @summary["product"] || "Not identified" %>
 
-Eligibility checks:
-<% (@summary["eligibility_checks"] || {}).each do |key, value| %>
-- <%= key %>: <%= value %>
-<% end %>
+Handoff Reason
+- <%= @summary["handoff_reason"] || "Customer inquiry needs human follow-up." %>
 
-Recent customer turn:
-<%= @summary.dig("recent_customer_turn", "assistant_input") || "-" %>
+Latest Customer Message
+<%= @summary["latest_customer_message"] || "No text provided" %>
 
-Recent messages:
+Collected Info
+- Phone: <%= @summary.dig("collected_info", "phone") || "-" %>
+- City: <%= @summary.dig("collected_info", "city") || "-" %>
+
+Missing Info
+- <%= Array(@summary["missing_info"]).presence&.join(", ") || "None" %>
+
+Recent Messages
 <% Array(@summary["recent_messages"]).each do |message| %>
-- [<%= message["timestamp"] || "-" %>] <%= message["role"] %>: <%= message["summary"] %>
+- [<%= message["timestamp"] || "-" %>] <%= [message["role"], message["direction"]].compact.join("/") %>: <%= message["summary"] || "-" %>
 <% end %>
