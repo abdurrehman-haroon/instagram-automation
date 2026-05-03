@@ -1,0 +1,7 @@
+<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.6rem;">
+  <div>
+    <h3 style="margin:0;"><%= title %></h3>
+    <% if local_assigns[:description].present? %><p style="margin:.2rem 0 0;color:#64748b;"><%= description %></p><% end %>
+  </div>
+  <div><%= action if local_assigns[:action].present? %></div>
+</div>

@@ -1,0 +1,9 @@
+<% content_for :page_title, "Status Transition ##{@status_transition.id}" %>
+<div class="card">
+  <p><strong>Record:</strong> <%= @status_transition.statusable_type %>#<%= @status_transition.statusable_id %></p>
+  <p><strong>From:</strong> <%= @status_transition.from_status&.name %> / <%= @status_transition.from_disposition&.name %></p>
+  <p><strong>To:</strong> <%= @status_transition.to_status&.name %> / <%= @status_transition.to_disposition&.name %></p>
+  <p><strong>Changed by:</strong> <%= @status_transition.changed_by_id || "-" %></p>
+  <p><strong>Notes:</strong> <%= @status_transition.notes %></p>
+  <p><strong>At:</strong> <%= @status_transition.created_at.to_fs(:long) %></p>
+</div>

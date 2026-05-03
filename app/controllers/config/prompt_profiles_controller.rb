@@ -1,9 +1,12 @@
 module Config
   class PromptProfilesController < ApplicationController
-    before_action :set_prompt_profile, only: %i[edit update activate]
+    before_action :set_prompt_profile, only: %i[show edit update activate duplicate]
 
     def index
       @prompt_profiles = PromptProfile.order(key: :asc, version: :desc, id: :desc)
+    end
+
+    def show
     end
 
     def new
@@ -48,6 +51,15 @@ module Config
       end
 
       redirect_to config_prompt_profiles_path, notice: "Prompt profile activated."
+    end
+
+    def duplicate
+      dup_record = @prompt_profile.dup
+      dup_record.version = next_version_for(key: @prompt_profile.key)
+      dup_record.is_active = false
+      dup_record.name = [@prompt_profile.name, "Copy"].compact.join(" - ")
+      dup_record.save!
+      redirect_to edit_config_prompt_profile_path(dup_record), notice: "Prompt profile duplicated as new version."
     end
 
     private

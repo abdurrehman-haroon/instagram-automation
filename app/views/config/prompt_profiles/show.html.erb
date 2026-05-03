@@ -1,0 +1,8 @@
+<% content_for :page_title, "Prompt Profile #{@prompt_profile.key} v#{@prompt_profile.version}" %>
+<div class="card">
+  <p><strong>Name:</strong> <%= @prompt_profile.name %></p>
+  <p><strong>Description:</strong> <%= @prompt_profile.description %></p>
+  <p><strong>Fallback reply:</strong> <%= @prompt_profile.effective_profile["fallback_reply_text"] %></p>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Profile JSON", value: @prompt_profile.profile %>

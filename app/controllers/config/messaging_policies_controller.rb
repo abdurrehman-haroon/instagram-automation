@@ -1,9 +1,12 @@
 module Config
   class MessagingPoliciesController < ApplicationController
-    before_action :set_messaging_policy, only: %i[edit update activate]
+    before_action :set_messaging_policy, only: %i[show edit update activate duplicate]
 
     def index
       @messaging_policies = MessagingPolicy.order(key: :asc, version: :desc, id: :desc)
+    end
+
+    def show
     end
 
     def new
@@ -48,6 +51,15 @@ module Config
       end
 
       redirect_to config_messaging_policies_path, notice: "Messaging policy activated."
+    end
+
+    def duplicate
+      dup_record = @messaging_policy.dup
+      dup_record.version = next_version_for(key: @messaging_policy.key)
+      dup_record.is_active = false
+      dup_record.name = [@messaging_policy.name, "Copy"].compact.join(" - ")
+      dup_record.save!
+      redirect_to edit_config_messaging_policy_path(dup_record), notice: "Messaging policy duplicated as new version."
     end
 
     private

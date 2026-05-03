@@ -1,37 +1,23 @@
-<h1>Prompt Profiles</h1>
+<% content_for :page_title, "Prompt Profiles" %>
+<% content_for :page_actions do %>
+  <%= link_to "New Profile", new_config_prompt_profile_path, class: "button primary" %>
+<% end %>
 
-<p>
-  <%= link_to "Back to dashboard", root_path %> |
-  <%= link_to "New prompt profile", new_config_prompt_profile_path %>
-</p>
-
-<table>
-  <thead>
-    <tr>
-      <th>ID</th>
-      <th>Key</th>
-      <th>Version</th>
-      <th>Active</th>
-      <th>Name</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @prompt_profiles.each do |profile| %>
-      <tr>
-        <td><%= profile.id %></td>
-        <td><%= profile.key %></td>
-        <td><%= profile.version %></td>
-        <td><%= profile.is_active? ? "Yes" : "No" %></td>
-        <td><%= profile.name.presence || "-" %></td>
-        <td>
-          <%= link_to "Edit", edit_config_prompt_profile_path(profile) %>
-          <% unless profile.is_active? %>
-            |
-            <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, form: { style: "display:inline;" } %>
-          <% end %>
-        </td>
-      </tr>
-    <% end %>
-  </tbody>
-</table>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Key</th><th>Version</th><th>Active</th><th>Name</th><th>Description</th><th>Updated</th><th></th></tr></thead><tbody>
+<% @prompt_profiles.each do |profile| %>
+  <tr>
+    <td><%= profile.key %></td>
+    <td><%= profile.version %></td>
+    <td><span class="<%= badge_class(profile.is_active ? :success : :muted) %>"><%= profile.is_active ? "Active" : "Inactive" %></span></td>
+    <td><%= profile.name %></td>
+    <td><%= profile.description %></td>
+    <td><%= profile.updated_at.to_fs(:long) %></td>
+    <td>
+      <%= link_to "Show", config_prompt_profile_path(profile), class: "button" %>
+      <%= link_to "Edit", edit_config_prompt_profile_path(profile), class: "button" %>
+      <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, class: "button" %>
+      <%= button_to "Duplicate", duplicate_config_prompt_profile_path(profile), method: :post, class: "button" %>
+    </td>
+  </tr>
+<% end %>
+</tbody></table></div>

@@ -25,6 +25,12 @@ class InstagramMessage < ApplicationRecord
   before_validation :assign_default_status_and_disposition, on: :create
 
   scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at) DESC"), created_at: :desc) }
+  scope :ordered_chronologically, -> { order(Arel.sql("COALESCE(sent_at, received_at, created_at) ASC"), id: :asc) }
+  scope :inbound_scope, -> { where(direction: "inbound") }
+  scope :outbound_scope, -> { where(direction: "outbound") }
+  scope :customer_scope, -> { where(role: "customer") }
+  scope :assistant_scope, -> { where(role: "assistant") }
+  scope :human_scope, -> { where(role: "human") }
 
   def summary
     return content if content.present?

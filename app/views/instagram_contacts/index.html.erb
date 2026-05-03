@@ -1,37 +1,29 @@
-<h1>Instagram Contacts</h1>
+<% content_for :page_title, "Contacts" %>
+<% content_for :page_description, "Customer profiles and data completeness." %>
 
-<p>
-  <%= link_to "Dashboard", root_path %> |
-  <%= link_to "Accounts", instagram_accounts_path %>
-</p>
+<div class="card">
+  <%= form_with url: instagram_contacts_path, method: :get, local: true do %>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;">
+      <%= text_field_tag :q, params[:q], class: "input", placeholder: "Search" %>
+      <label><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
+      <label><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
+      <label><%= check_box_tag :seen_recently, "1", params[:seen_recently] == "1" %> Seen in 7 days</label>
+    </div>
+    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+  <% end %>
+</div>
 
-<% if @instagram_contacts.any? %>
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>IGSID</th>
-        <th>Name</th>
-        <th>Last seen</th>
-        <th>Conversations</th>
-        <th>Messages</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @instagram_contacts.each do |contact| %>
-        <tr>
-          <td><%= contact.id %></td>
-          <td><%= contact.ig_scoped_user_id %></td>
-          <td><%= contact.display_name %></td>
-          <td><%= contact.last_seen_at&.in_time_zone&.to_fs(:long) || "-" %></td>
-          <td><%= contact.instagram_conversations.size %></td>
-          <td><%= contact.instagram_messages.count %></td>
-          <td><%= link_to "View", instagram_contact_path(contact) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-<% else %>
-  <p>No Instagram contacts yet.</p>
-<% end %>
+<div style="height:1rem"></div>
+<div class="card table-wrap">
+  <%= render "shared/ui/section_header", title: "Contacts" %>
+  <% if @instagram_contacts.any? %>
+    <table class="table"><thead><tr><th>Name</th><th>Username</th><th>IG ID</th><th>Phone</th><th>City</th><th>Last Seen</th><th>Conversation Status</th><th></th></tr></thead><tbody>
+    <% @instagram_contacts.each do |contact| %>
+      <% convo = contact.instagram_conversations.first %>
+      <tr><td><%= contact.name.presence || contact.display_name %></td><td><%= contact.username %></td><td><%= contact.ig_scoped_user_id %></td><td><%= contact.phone_number.presence || "-" %></td><td><%= contact.city.presence || "-" %></td><td><%= contact.last_seen_at&.to_fs(:long) || "-" %></td><td><%= convo&.status&.name || "-" %></td><td><%= link_to "View", instagram_contact_path(contact), class: "button" %></td></tr>
+    <% end %>
+    </tbody></table>
+  <% else %>
+    <%= render "shared/ui/empty_state", title: "No contacts found", description: "Try adjusting filters." %>
+  <% end %>
+</div>

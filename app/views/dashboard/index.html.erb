@@ -1,0 +1,34 @@
+<% content_for :page_title, "Dashboard" %>
+<% content_for :page_description, "Operator overview for conversations, handoffs, policy state, and webhook health." %>
+
+<div class="metrics">
+  <%= render "shared/ui/metric_card", label: "Total Conversations", value: @metrics[:total_conversations] %>
+  <%= render "shared/ui/metric_card", label: "Active Handoffs", value: @metrics[:active_handoffs] %>
+  <%= render "shared/ui/metric_card", label: "Inbound Today", value: @metrics[:inbound_customer_today] %>
+  <%= render "shared/ui/metric_card", label: "Assistant Replies Today", value: @metrics[:assistant_replies_today] %>
+  <%= render "shared/ui/metric_card", label: "Human Replies Today", value: @metrics[:human_replies_today] %>
+  <%= render "shared/ui/metric_card", label: "Missing Phone", value: @metrics[:missing_phone] %>
+  <%= render "shared/ui/metric_card", label: "Missing City", value: @metrics[:missing_city] %>
+  <%= render "shared/ui/metric_card", label: "Latest Webhook", value: (@metrics[:latest_webhook_at]&.to_fs(:long) || "None") %>
+</div>
+
+<div style="height: 1rem;"></div>
+<div class="card">
+  <%= render "shared/ui/section_header", title: "Active Runtime Config" %>
+  <p>Policy: <%= @metrics[:active_policy]&.key || "None" %> <%= @metrics[:active_policy]&.version ? "v#{@metrics[:active_policy].version}" : "" %></p>
+  <p>Prompt profile: <%= @metrics[:active_profile]&.key || "None" %> <%= @metrics[:active_profile]&.version ? "v#{@metrics[:active_profile].version}" : "" %></p>
+</div>
+
+<div style="height: 1rem;"></div>
+<div class="card table-wrap">
+  <%= render "shared/ui/section_header", title: "Recent Conversations" %>
+  <% if @recent_conversations.any? %>
+    <table class="table"><thead><tr><th>Customer</th><th>Username</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message At</th><th></th></tr></thead><tbody>
+    <% @recent_conversations.each do |conversation| %>
+      <tr><td><%= conversation.instagram_contact&.name.presence || conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td><td><%= conversation.disposition&.name || "-" %></td><td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= link_to "View", instagram_conversation_path(conversation), class: "button" %></td></tr>
+    <% end %>
+    </tbody></table>
+  <% else %>
+    <%= render "shared/ui/empty_state", title: "No conversations yet", description: "New conversations will appear here." %>
+  <% end %>
+</div>

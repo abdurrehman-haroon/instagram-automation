@@ -1,0 +1,11 @@
+<% content_for :title, "Initial Setup" %>
+<div class="card">
+  <h2 style="margin-top:0;">Set up admin account</h2>
+  <p style="color:#64748b;">Create the single admin login for this app.</p>
+  <%= form_with model: @account, url: setup_path, method: :post, local: true do |f| %>
+    <p><%= f.label :email %><%= f.email_field :email, class: "input", required: true, autofocus: true %></p>
+    <p><%= f.label :password %><%= f.password_field :password, class: "input", required: true %></p>
+    <p><%= f.label :password_confirmation %><%= f.password_field :password_confirmation, class: "input", required: true %></p>
+    <p><%= f.submit "Create admin account", class: "button primary" %></p>
+  <% end %>
+</div>

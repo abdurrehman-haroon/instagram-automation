@@ -1,32 +1,18 @@
-<h1>Instagram Accounts</h1>
+<% content_for :page_title, "Instagram Accounts" %>
 
-<p>
-  <%= link_to "Back to dashboard", root_path %>
-</p>
-
-<% if @instagram_accounts.any? %>
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>IG User ID</th>
-        <th>Connected</th>
-        <th>Token expires</th>
-        <th></th>
-      </tr>
-    </thead>
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>ID</th><th>IG User ID</th><th>Connected</th><th>Token Expires</th><th></th></tr></thead>
     <tbody>
       <% @instagram_accounts.each do |account| %>
         <tr>
           <td><%= account.id %></td>
           <td><%= account.ig_user_id || "-" %></td>
-          <td><%= account.connected? ? "yes" : "no" %></td>
-          <td><%= account.token_expires_at&.in_time_zone&.to_fs(:long) || "unknown" %></td>
-          <td><%= link_to "View", instagram_account_path(account) %></td>
+          <td><span class="<%= badge_class(account.connected? ? :success : :danger) %>"><%= account.connected? ? "Yes" : "No" %></span></td>
+          <td><%= account.token_expires_at&.to_fs(:long) || "Unknown" %></td>
+          <td><%= link_to "View", instagram_account_path(account), class: "button" %></td>
         </tr>
       <% end %>
     </tbody>
   </table>
-<% else %>
-  <p>No Instagram accounts saved yet.</p>
-<% end %>
+</div>

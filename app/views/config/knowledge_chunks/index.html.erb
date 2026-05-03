@@ -1,40 +1,17 @@
-<h1>Knowledge Chunks</h1>
-
-<p>
-  <%= link_to "Back to dashboard", root_path %>
-</p>
-
-<p>
-  <%= button_to "Rebuild from Business Content", rebuild_config_knowledge_chunks_path, method: :post %>
-</p>
-
-<p>Total chunks: <strong><%= @knowledge_chunks.count %></strong></p>
-
-<% if @knowledge_chunks.any? %>
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Source Kind</th>
-        <th>Source Key</th>
-        <th>Title</th>
-        <th>Position</th>
-        <th>Content</th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @knowledge_chunks.each do |chunk| %>
-        <tr>
-          <td><%= chunk.id %></td>
-          <td><%= chunk.source_kind %></td>
-          <td><%= chunk.source_key %></td>
-          <td><%= chunk.title %></td>
-          <td><%= chunk.position %></td>
-          <td><%= truncate(chunk.content, length: 160) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-<% else %>
-  <p>No chunks found yet.</p>
+<% content_for :page_title, "Knowledge Chunks" %>
+<% content_for :page_actions do %>
+  <%= button_to "Rebuild from Business Content", rebuild_config_knowledge_chunks_path, method: :post, class: "button" %>
 <% end %>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Source Kind</th><th>Source Key</th><th>Title</th><th>Content</th><th>Metadata</th><th>Position</th><th>Updated</th></tr></thead><tbody>
+<% @knowledge_chunks.each do |chunk| %>
+  <tr>
+    <td><%= chunk.source_kind %></td>
+    <td><%= chunk.source_key %></td>
+    <td><%= chunk.title %></td>
+    <td><%= truncate(chunk.content, length: 120) %></td>
+    <td><%= json_preview(chunk.metadata) %></td>
+    <td><%= chunk.position %></td>
+    <td><%= chunk.updated_at.to_fs(:long) %></td>
+  </tr>
+<% end %>
+</tbody></table></div>

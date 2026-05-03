@@ -1,38 +1,30 @@
-<h1>Incoming Webhooks</h1>
+<% content_for :page_title, "Incoming Webhooks" %>
 
-<p>
-  <%= link_to "Back to dashboard", root_path %>
-</p>
+<div class="card">
+  <%= form_with url: incoming_webhooks_path, method: :get, local: true do %>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;">
+      <%= text_field_tag :source, params[:source], class: "input", placeholder: "Source" %>
+      <%= text_field_tag :event_type, params[:event_type], class: "input", placeholder: "Event type" %>
+      <%= select_tag :signature_valid, options_for_select([["Any signature", ""], ["Valid", "true"], ["Invalid", "false"]], params[:signature_valid]), class: "select" %>
+      <%= text_field_tag :sender_id, params[:sender_id], class: "input", placeholder: "Sender" %>
+      <%= text_field_tag :message_id, params[:message_id], class: "input", placeholder: "Message ID" %>
+      <%= date_field_tag :from, params[:from], class: "input" %>
+      <%= date_field_tag :to, params[:to], class: "input" %>
+    </div>
+    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+  <% end %>
+</div>
 
-<% if @incoming_webhooks.any? %>
-  <table>
-    <thead>
-      <tr>
-        <th>Received at</th>
-        <th>Source</th>
-        <th>Type</th>
-        <th>Sender</th>
-        <th>Recipient</th>
-        <th>Message ID</th>
-        <th>Summary</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @incoming_webhooks.each do |webhook| %>
-        <tr>
-          <td><%= webhook.received_at&.in_time_zone&.to_fs(:long) %></td>
-          <td><%= webhook.source %></td>
-          <td><%= webhook.event_type %></td>
-          <td><%= webhook.sender_id || "-" %></td>
-          <td><%= webhook.recipient_id || "-" %></td>
-          <td><%= webhook.message_id || "-" %></td>
-          <td><%= truncate(webhook.summary, length: 80) %></td>
-          <td><%= link_to "View", incoming_webhook_path(webhook) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-<% else %>
-  <p>No webhooks received yet.</p>
-<% end %>
+<div style="height:1rem"></div>
+<div class="card table-wrap">
+  <%= render "shared/ui/section_header", title: "Webhook Events" %>
+  <% if @incoming_webhooks.any? %>
+    <table class="table"><thead><tr><th>Source</th><th>Event</th><th>Sender</th><th>Recipient</th><th>Message ID</th><th>Signature</th><th>Received</th><th></th></tr></thead><tbody>
+    <% @incoming_webhooks.each do |webhook| %>
+      <tr><td><%= webhook.source %></td><td><%= webhook.event_type %></td><td><%= webhook.sender_id %></td><td><%= webhook.recipient_id %></td><td><%= webhook.message_id %></td><td><span class="<%= badge_class(webhook.signature_valid ? :success : :danger) %>"><%= webhook.signature_valid ? "Valid" : "Invalid" %></span></td><td><%= webhook.received_at&.to_fs(:long) %></td><td><%= link_to "View", incoming_webhook_path(webhook), class: "button" %></td></tr>
+    <% end %>
+    </tbody></table>
+  <% else %>
+    <%= render "shared/ui/empty_state", title: "No webhook events", description: "Check your Meta webhook setup and retry." %>
+  <% end %>
+</div>

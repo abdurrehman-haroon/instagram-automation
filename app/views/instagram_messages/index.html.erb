@@ -1,40 +1,24 @@
-<h1>Instagram Messages</h1>
+<% content_for :page_title, "Messages" %>
+<% content_for :page_description, "Inbound and outbound timeline across all conversations." %>
 
-<p>
-  <%= link_to "Dashboard", root_path %> |
-  <%= link_to "Conversations", instagram_conversations_path %> |
-  <%= link_to "Contacts", instagram_contacts_path %>
-</p>
-
-<% if @instagram_messages.any? %>
-  <table>
+<div class="card table-wrap">
+  <table class="table">
     <thead>
-      <tr>
-        <th>ID</th>
-        <th>Contact</th>
-        <th>Direction</th>
-        <th>Role</th>
-        <th>Status</th>
-        <th>Platform message ID</th>
-        <th>Sent at</th>
-        <th>Summary</th>
-      </tr>
+      <tr><th>ID</th><th>Contact</th><th>Direction</th><th>Role</th><th>Status</th><th>Platform Message ID</th><th>Timestamp</th><th>Summary</th></tr>
     </thead>
     <tbody>
       <% @instagram_messages.each do |message| %>
         <tr>
-          <td><%= link_to message.id, instagram_message_path(message) %></td>
+          <td><%= link_to message.id, instagram_message_path(message), class: "button" %></td>
           <td><%= message.instagram_contact&.display_name %></td>
-          <td><%= message.direction %></td>
-          <td><%= message.role %></td>
-          <td><%= message.status&.slug || "-" %></td>
+          <td><span class="<%= badge_class(message.inbound? ? :default : :success) %>"><%= message.direction %></span></td>
+          <td><span class="<%= badge_class(message.customer? ? :info : (message.human? ? :warning : :muted)) %>"><%= message.role %></span></td>
+          <td><%= message.status&.name || "-" %></td>
           <td><%= message.platform_message_id || "-" %></td>
-          <td><%= message.sent_at&.in_time_zone&.to_fs(:long) || "-" %></td>
-          <td><%= truncate(message.summary, length: 80) %></td>
+          <td><%= message.timestamp&.to_fs(:long) || "-" %></td>
+          <td><%= truncate(message.summary, length: 90) %></td>
         </tr>
       <% end %>
     </tbody>
   </table>
-<% else %>
-  <p>No messages captured yet.</p>
-<% end %>
+</div>

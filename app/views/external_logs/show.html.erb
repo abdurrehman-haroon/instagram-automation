@@ -1,0 +1,8 @@
+<% content_for :page_title, "External Log ##{@external_log.id}" %>
+<div class="card">
+  <p><strong>Loggable:</strong> <%= @external_log.loggable_type %>#<%= @external_log.loggable_id %></p>
+  <p><strong>Created:</strong> <%= @external_log.created_at.to_fs(:long) %></p>
+  <p><strong>Updated:</strong> <%= @external_log.updated_at.to_fs(:long) %></p>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Payload", value: @external_log.payload %>

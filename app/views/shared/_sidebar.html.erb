@@ -1,0 +1,12 @@
+<nav class="space-y-1">
+  <%= link_to "Dashboard", root_path, class: (request.path == root_path ? "nav-link active" : "nav-link") %>
+  <%= link_to "Conversations", instagram_conversations_path, class: active_nav_class(["/instagram_conversations"]) %>
+  <%= link_to "Contacts", instagram_contacts_path, class: active_nav_class(["/instagram_contacts"]) %>
+  <%= link_to "Handoffs", handoffs_path, class: active_nav_class(["/handoffs"]) %>
+  <%= link_to "Knowledge", config_knowledge_chunks_path, class: active_nav_class(["/config/knowledge_chunks", "/config/business_content"]) %>
+  <%= link_to "Messaging Policies", config_messaging_policies_path, class: active_nav_class(["/config/messaging_policies"]) %>
+  <%= link_to "Prompt Profiles", config_prompt_profiles_path, class: active_nav_class(["/config/prompt_profiles"]) %>
+  <%= link_to "Statuses", statuses_path, class: active_nav_class(["/statuses", "/dispositions", "/status_transitions"]) %>
+  <%= link_to "Webhooks", incoming_webhooks_path, class: active_nav_class(["/incoming_webhooks", "/external_logs"]) %>
+  <%= link_to "Instagram Settings", instagram_settings_path, class: active_nav_class(["/instagram_settings", "/instagram_accounts"]) %>
+</nav>

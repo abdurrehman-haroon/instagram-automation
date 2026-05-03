@@ -1,38 +1,15 @@
-<h1>Webhook <%= @incoming_webhook.id %></h1>
-
-<p>
-  <%= link_to "Back to webhooks", incoming_webhooks_path %> |
-  <%= link_to "Dashboard", root_path %>
-</p>
-
-<dl>
-  <dt>Received at</dt>
-  <dd><%= @incoming_webhook.received_at&.in_time_zone&.to_fs(:long) %></dd>
-
-  <dt>Source</dt>
-  <dd><%= @incoming_webhook.source %></dd>
-
-  <dt>Object type</dt>
-  <dd><%= @incoming_webhook.object_type || "-" %></dd>
-
-  <dt>Event type</dt>
-  <dd><%= @incoming_webhook.event_type || "-" %></dd>
-
-  <dt>Entry ID</dt>
-  <dd><%= @incoming_webhook.entry_id || "-" %></dd>
-
-  <dt>Sender ID</dt>
-  <dd><%= @incoming_webhook.sender_id || "-" %></dd>
-
-  <dt>Recipient ID</dt>
-  <dd><%= @incoming_webhook.recipient_id || "-" %></dd>
-
-  <dt>Message ID</dt>
-  <dd><%= @incoming_webhook.message_id || "-" %></dd>
-
-  <dt>Signature valid</dt>
-  <dd><%= @incoming_webhook.signature_valid ? "yes" : "no" %></dd>
-</dl>
-
-<h2>Payload</h2>
-<pre><%= JSON.pretty_generate(@incoming_webhook.payload) %></pre>
+<% content_for :page_title, "Webhook ##{@incoming_webhook.id}" %>
+<div class="card">
+  <p><strong>Source:</strong> <%= @incoming_webhook.source %></p>
+  <p><strong>Object:</strong> <%= @incoming_webhook.object_type %></p>
+  <p><strong>Event:</strong> <%= @incoming_webhook.event_type %></p>
+  <p><strong>Entry:</strong> <%= @incoming_webhook.entry_id %></p>
+  <p><strong>Sender:</strong> <%= @incoming_webhook.sender_id %></p>
+  <p><strong>Recipient:</strong> <%= @incoming_webhook.recipient_id %></p>
+  <p><strong>Message ID:</strong> <%= @incoming_webhook.message_id %></p>
+  <p><strong>Signature:</strong> <%= @incoming_webhook.signature_valid %></p>
+  <% if @incoming_webhook.external_log_id.present? %><p><%= link_to "Open external log", external_log_path(@incoming_webhook.external_log_id), class: "button" %></p><% end %>
+  <% if @related_message.present? %><p><%= link_to "Open related message", instagram_message_path(@related_message), class: "button" %></p><% end %>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Webhook payload", value: @incoming_webhook.payload %>

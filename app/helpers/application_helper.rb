@@ -1,2 +1,38 @@
 module ApplicationHelper
+  def pretty_json(value)
+    JSON.pretty_generate(value || {})
+  rescue JSON::GeneratorError, TypeError
+    value.to_s
+  end
+
+  def json_preview(value, length: 120)
+    text = value.is_a?(String) ? value : pretty_json(value)
+    text = text.to_s.gsub(/\s+/, " ").strip
+    text.length > length ? "#{text[0, length]}..." : text
+  end
+
+  def safe_json_parse(text)
+    JSON.parse(text)
+  rescue JSON::ParserError
+    nil
+  end
+
+  def active_nav_class(paths)
+    current = request.path
+    match = Array(paths).any? { |path| current.start_with?(path) }
+    base = "nav-link"
+    match ? "#{base} active" : base
+  end
+
+  def badge_class(tone = :default)
+    map = {
+      success: "badge success",
+      warning: "badge warning",
+      danger: "badge danger",
+      info: "badge info",
+      muted: "badge muted",
+      default: "badge"
+    }
+    map.fetch(tone, map[:default])
+  end
 end

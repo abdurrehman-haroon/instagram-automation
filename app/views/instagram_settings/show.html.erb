@@ -1,0 +1,10 @@
+<% content_for :page_title, "Instagram Settings" %>
+<div class="card">
+  <p><strong>IG User ID:</strong> <%= @instagram_account.ig_user_id || "-" %></p>
+  <p><strong>Facebook Page ID:</strong> <%= @instagram_account.facebook_page_id || "-" %></p>
+  <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
+  <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || "-" %></p>
+  <p><strong>Access token present:</strong> <span class="<%= badge_class(@instagram_account.access_token.present? ? :success : :danger) %>"><%= @instagram_account.access_token.present? ? "Yes" : "No" %></span></p>
+  <p><strong>Page token present:</strong> <span class="<%= badge_class(@instagram_account.page_access_token.present? ? :success : :danger) %>"><%= @instagram_account.page_access_token.present? ? "Yes" : "No" %></span></p>
+  <p><%= link_to "Reconnect Instagram", oauth_meta_start_path, class: "button" %></p>
+</div>

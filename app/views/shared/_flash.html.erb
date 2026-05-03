@@ -1,0 +1,7 @@
+<div class="flash-wrap" data-controller="flash">
+  <% flash.each do |type, message| %>
+    <div class="flash <%= type %>" data-flash-target="item">
+      <%= message %>
+    </div>
+  <% end %>
+</div>

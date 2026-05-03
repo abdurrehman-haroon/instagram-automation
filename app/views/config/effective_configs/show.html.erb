@@ -1,7 +1,8 @@
-<h1>Effective Runtime Config</h1>
+<% content_for :page_title, "Effective Runtime Config" %>
+<% content_for :page_description, "Merged profile + policy used by the assistant." %>
 
-<p>
-  <%= link_to "Back to dashboard", root_path %>
-</p>
-
-<pre><%= JSON.pretty_generate(@effective_config) %></pre>
+<div class="card">
+  <p>Use this to verify what policy/profile is actively controlling responses.</p>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Effective Config", value: @effective_config %>

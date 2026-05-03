@@ -2,6 +2,8 @@ class ApplicationController < ActionController::Base
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
   allow_browser versions: :modern
 
+  before_action :require_authentication
+
   rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
   rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
   rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
@@ -9,7 +11,63 @@ class ApplicationController < ActionController::Base
   rescue_from AuthorizationError, with: :handle_forbidden
   rescue_from StandardError, with: :handle_internal_error
 
+  helper_method :current_account, :logged_in?
+
   private
+
+  def require_authentication
+    return if public_route?
+    return if logged_in?
+
+    if api_request?
+      render_error_response(
+        message: "Unauthorized",
+        errors: ["Login required"],
+        status: :unauthorized,
+        error_code: "UNAUTHORIZED"
+      )
+      return
+    end
+
+    redirect_to(auth_bootstrap_path, alert: "Please sign in to continue.")
+  end
+
+  def current_account
+    return @current_account if defined?(@current_account)
+
+    @current_account = InstagramAccount.find_by(id: session[:instagram_account_id])
+  end
+
+  def logged_in?
+    current_account.present?
+  end
+
+  def login!(account)
+    session[:instagram_account_id] = account.id
+    @current_account = account
+  end
+
+  def logout!
+    session.delete(:instagram_account_id)
+    @current_account = nil
+  end
+
+  def auth_bootstrap_path
+    account = InstagramAccount.singleton
+    account.password_digest.present? ? login_path : new_setup_path
+  end
+
+  def public_route?
+    return true if request.path == "/up"
+    return true if request.path.start_with?("/webhooks/meta/instagram")
+    return true if request.path.start_with?("/oauth/meta/")
+    return true if request.path == login_path
+    return true if request.path == setup_path || request.path == new_setup_path
+
+    false
+  rescue ActionController::UrlGenerationError
+    false
+  end
 
   def render_success_response(data: {}, message: "Success", status: :ok, meta: {})
     return head :no_content if status.to_sym == :no_content

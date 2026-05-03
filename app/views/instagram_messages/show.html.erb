@@ -1,57 +1,17 @@
-<h1>Message <%= @instagram_message.id %></h1>
+<% content_for :page_title, "Message ##{@instagram_message.id}" %>
 
-<p>
-  <%= link_to "Back to messages", instagram_messages_path %> |
-  <%= link_to "Conversation", instagram_conversation_path(@instagram_message.instagram_conversation) %> |
-  <%= link_to "Contact", instagram_contact_path(@instagram_message.instagram_contact) %>
-</p>
-
-<dl>
-  <dt>Conversation ID</dt>
-  <dd><%= @instagram_message.instagram_conversation_id %></dd>
-
-  <dt>Contact ID</dt>
-  <dd><%= @instagram_message.instagram_contact_id %></dd>
-
-  <dt>Incoming webhook ID</dt>
-  <dd>
-    <% if @instagram_message.incoming_webhook.present? %>
-      <%= link_to @instagram_message.incoming_webhook_id, incoming_webhook_path(@instagram_message.incoming_webhook) %>
-    <% else %>
-      -
-    <% end %>
-  </dd>
-
-  <dt>Direction</dt>
-  <dd><%= @instagram_message.direction %></dd>
-
-  <dt>Role</dt>
-  <dd><%= @instagram_message.role %></dd>
-
-  <dt>Status</dt>
-  <dd><%= @instagram_message.status&.slug || "-" %></dd>
-
-  <dt>Platform message ID</dt>
-  <dd><%= @instagram_message.platform_message_id || "-" %></dd>
-
-  <dt>In reply to platform message ID</dt>
-  <dd><%= @instagram_message.in_reply_to_platform_message_id || "-" %></dd>
-
-  <dt>Content</dt>
-  <dd><%= @instagram_message.content || "-" %></dd>
-
-  <dt>Sent at</dt>
-  <dd><%= @instagram_message.sent_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
-
-  <dt>Received at</dt>
-  <dd><%= @instagram_message.received_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
-
-  <dt>Read at</dt>
-  <dd><%= @instagram_message.read_at&.in_time_zone&.to_fs(:long) || "-" %></dd>
-</dl>
-
-<h2>LLM Metadata</h2>
-<pre><%= JSON.pretty_generate(@instagram_message.llm_metadata || {}) %></pre>
-
-<h2>Payload</h2>
-<pre><%= JSON.pretty_generate(@instagram_message.payload || {}) %></pre>
+<div class="card">
+  <p><strong>Conversation:</strong> <%= link_to @instagram_message.instagram_conversation_id, instagram_conversation_path(@instagram_message.instagram_conversation) %></p>
+  <p><strong>Contact:</strong> <%= link_to @instagram_message.instagram_contact&.display_name, instagram_contact_path(@instagram_message.instagram_contact) %></p>
+  <p><strong>Direction:</strong> <%= @instagram_message.direction %></p>
+  <p><strong>Role:</strong> <%= @instagram_message.role %></p>
+  <p><strong>Status:</strong> <%= @instagram_message.status&.name || "-" %></p>
+  <p><strong>Platform message ID:</strong> <%= @instagram_message.platform_message_id || "-" %></p>
+  <p><strong>In reply to:</strong> <%= @instagram_message.in_reply_to_platform_message_id || "-" %></p>
+  <p><strong>Content:</strong> <%= @instagram_message.content.presence || "-" %></p>
+  <p><strong>Timestamp:</strong> <%= @instagram_message.timestamp&.to_fs(:long) || "-" %></p>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "LLM Metadata", value: @instagram_message.llm_metadata %>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Payload", value: @instagram_message.payload %>

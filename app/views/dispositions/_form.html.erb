@@ -1,0 +1,10 @@
+<div class="card">
+<%= form_with model: disposition, local: true do |f| %>
+  <p><%= f.label :status_id %><%= f.collection_select :status_id, Status.order(:statusable_type, :position), :id, :name, {}, class: "select" %></p>
+  <p><%= f.label :name %><%= f.text_field :name, class: "input" %></p>
+  <p><%= f.label :slug %><%= f.text_field :slug, class: "input" %></p>
+  <p><%= f.label :position %><%= f.number_field :position, class: "input" %></p>
+  <p><%= f.label :is_active %><%= f.select :is_active, [["Yes", true], ["No", false]], {}, class: "select" %></p>
+  <%= f.submit class: "button primary" %>
+<% end %>
+</div>

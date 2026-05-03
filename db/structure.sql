@@ -232,7 +232,8 @@ CREATE TABLE public.instagram_accounts (
     updated_at timestamp(6) without time zone NOT NULL,
     facebook_page_id character varying,
     page_access_token text,
-    email character varying
+    email character varying,
+    password_digest character varying
 );
 
 
@@ -1340,6 +1341,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260503230000'),
 ('20260419223000'),
 ('20260419190000'),
 ('20260419120000'),

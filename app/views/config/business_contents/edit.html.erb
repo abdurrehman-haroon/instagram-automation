@@ -1,41 +1,14 @@
-<h1>Edit Business Content</h1>
-
-<p>
-  <%= link_to "Back to business content", config_business_content_path %>
-</p>
+<% content_for :page_title, "Edit Business Content" %>
 
 <% if @business_content.errors.any? %>
-  <div>
-    <h3><%= pluralize(@business_content.errors.count, "error") %> prevented save:</h3>
-    <ul>
-      <% @business_content.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  </div>
+  <div class="card"><strong><%= pluralize(@business_content.errors.count, "error") %> prevented save:</strong><ul><% @business_content.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul></div>
 <% end %>
 
+<div class="card">
 <%= form_with model: @business_content, url: config_business_content_path, method: :patch, local: true do |f| %>
-  <p>
-    <%= label_tag :profile_json, "Profile JSON" %><br>
-    <%= text_area_tag "instagram_account_business_content[profile_json]",
-                      (params.dig(:instagram_account_business_content, :profile_json).presence || JSON.pretty_generate(@business_content.profile || {})),
-                      rows: 18, cols: 120 %>
-  </p>
-
-  <p>
-    <%= label_tag :faq_entries_json, "FAQ Entries JSON (array)" %><br>
-    <%= text_area_tag "instagram_account_business_content[faq_entries_json]",
-                      (params.dig(:instagram_account_business_content, :faq_entries_json).presence || JSON.pretty_generate(@business_content.faq_entries || [])),
-                      rows: 16, cols: 120 %>
-  </p>
-
-  <p>
-    <%= label_tag :policy_entries_json, "Policy Entries JSON (array)" %><br>
-    <%= text_area_tag "instagram_account_business_content[policy_entries_json]",
-                      (params.dig(:instagram_account_business_content, :policy_entries_json).presence || JSON.pretty_generate(@business_content.policy_entries || [])),
-                      rows: 16, cols: 120 %>
-  </p>
-
-  <p><%= f.submit "Save business content" %></p>
+  <p><%= label_tag :profile_json, "Profile JSON" %><%= text_area_tag "instagram_account_business_content[profile_json]", (params.dig(:instagram_account_business_content, :profile_json).presence || pretty_json(@business_content.profile || {})), rows: 16, class: "textarea" %></p>
+  <p><%= label_tag :faq_entries_json, "FAQ Entries JSON (array)" %><%= text_area_tag "instagram_account_business_content[faq_entries_json]", (params.dig(:instagram_account_business_content, :faq_entries_json).presence || pretty_json(@business_content.faq_entries || [])), rows: 14, class: "textarea" %></p>
+  <p><%= label_tag :policy_entries_json, "Policy Entries JSON (array)" %><%= text_area_tag "instagram_account_business_content[policy_entries_json]", (params.dig(:instagram_account_business_content, :policy_entries_json).presence || pretty_json(@business_content.policy_entries || [])), rows: 14, class: "textarea" %></p>
+  <%= f.submit "Save business content", class: "button primary" %>
 <% end %>
+</div>

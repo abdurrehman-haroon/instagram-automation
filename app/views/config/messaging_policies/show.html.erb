@@ -1,0 +1,8 @@
+<% content_for :page_title, "Messaging Policy #{@messaging_policy.key} v#{@messaging_policy.version}" %>
+<div class="card">
+  <p><strong>Name:</strong> <%= @messaging_policy.name %></p>
+  <p><strong>Description:</strong> <%= @messaging_policy.description %></p>
+  <p><strong>Mode:</strong> <%= @messaging_policy.effective_policy["default_send_mode"] %></p>
+</div>
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Policy JSON", value: @messaging_policy.policy %>

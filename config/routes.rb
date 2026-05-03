@@ -3,7 +3,12 @@ require "sidekiq/web"
 Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
-  root "dashboard#show"
+  get "login", to: "sessions#new"
+  post "login", to: "sessions#create"
+  delete "logout", to: "sessions#destroy"
+  resource :setup, only: %i[new create], controller: :setup
+
+  root "dashboard#index"
 
   namespace :oauth do
     get "meta/start", to: "meta#start", as: :meta_start
@@ -14,12 +19,22 @@ Rails.application.routes.draw do
   post "webhooks/meta/instagram", to: "instagram/webhook#receive"
 
   resources :instagram_accounts, only: %i[index show]
-  resources :instagram_contacts, only: %i[index show]
+  resource :instagram_settings, only: %i[show]
+  resources :instagram_contacts, only: %i[index show update]
   resources :instagram_conversations, only: %i[index show] do
     post :reset, on: :member
+    patch :update_status, on: :member
+    patch :activate_handoff, on: :member
+    patch :resolve_handoff, on: :member
+    patch :update_contact, on: :member
   end
   resources :instagram_messages, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]
+  resources :external_logs, only: %i[index show]
+  resources :handoffs, only: %i[index show]
+  resources :statuses, except: %i[destroy show]
+  resources :dispositions, except: %i[destroy show]
+  resources :status_transitions, only: %i[index show]
 
   namespace :config do
     resource :business_content, only: %i[show edit update]
@@ -28,11 +43,13 @@ Rails.application.routes.draw do
     end
     get :effective, to: "effective_configs#show"
 
-    resources :prompt_profiles, only: %i[index new create edit update] do
+    resources :prompt_profiles, only: %i[index new create edit update show] do
       post :activate, on: :member
+      post :duplicate, on: :member
     end
-    resources :messaging_policies, only: %i[index new create edit update] do
+    resources :messaging_policies, only: %i[index new create edit update show] do
       post :activate, on: :member
+      post :duplicate, on: :member
     end
   end
 
@@ -50,5 +67,7 @@ Rails.application.routes.draw do
     end
   end
 
-  mount Sidekiq::Web => "/sidekiq"
+  constraints(lambda { |request| request.session[:instagram_account_id].present? }) do
+    mount Sidekiq::Web => "/sidekiq"
+  end
 end
