@@ -39,6 +39,7 @@ module Messaging
           llm_result: llm_result,
           error_message: e.message
         )
+        raise
       end
 
       private
@@ -76,19 +77,9 @@ module Messaging
           in_reply_to_platform_message_id: reply_to_platform_message_id,
           role: :assistant,
           status_slug: "message_failed",
-          disposition_slug: failure_disposition_slug_for(error_message: error_message),
+          disposition_slug: Messaging::FailureDisposition.slug_for(error_message: error_message),
           llm_metadata: (llm_result["llm_metadata"] || {}).merge("send_error" => error_message)
         )
-      end
-
-      def failure_disposition_slug_for(error_message:)
-        text = error_message.to_s.downcase
-        return "permission_error" if text.include?("permission") || text.include?("capability")
-        return "token_error" if text.include?("token") || text.include?("oauth")
-        return "rate_limit" if text.include?("rate") || text.include?("throttle")
-        return "network_error" if text.include?("timeout") || text.include?("network") || text.include?("connection")
-
-        "unknown_error"
       end
   end
 end

@@ -54,7 +54,7 @@ module Ai
       result
     rescue StandardError => e
       Rails.logger.error("reply_composer.failed conversation_id=#{conversation.id} error=#{e.class}: #{e.message}")
-      fallback_result(error_message: e.message)
+      raise
     end
 
     private
@@ -126,35 +126,13 @@ module Ai
         .where("instagram_messages.id > ?", context_floor_id)
         .where("COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) >= ?", conversation.started_at || Time.at(0))
         .where.not(id: batch.message_ids)
+        .where(role: :customer, direction: :inbound)
         .recent_first
         .limit(prompt_profile.data.fetch("max_context_messages", 4))
         .reverse
       return "- none" if messages.blank?
 
       messages.map { |message| "#{message.role}: #{message.summary}" }.join("\n")
-    end
-
-    def fallback_result(error_message:)
-      {
-        "reply_text" => prompt_profile.data.fetch("fallback_reply_text", "Thanks for your message. Please share the product link or exact item reference so we can assist."),
-        "extracted_facts" => {
-          "intent" => "unclear",
-          "faq_topic" => nil,
-          "product_reference_type" => "none",
-          "product_reference_value" => nil,
-          "size" => nil,
-          "city" => nil,
-          "phone" => nil,
-          "customer_ready_for_followup" => false
-        },
-        "llm_metadata" => {
-          "provider" => provider_name,
-          "model" => model_name,
-          "error" => error_message,
-          "reply_objective" => reply_objective,
-          "classification" => classification
-        }
-      }
     end
 
     def bullet_lines(items)

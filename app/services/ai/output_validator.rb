@@ -1,5 +1,7 @@
 module Ai
   class OutputValidator
+    class InvalidOutputError < StandardError; end
+
     ALLOWED_INTENTS = %w[product_intake faq unclear].freeze
     PRODUCT_REFERENCE_TYPES = %w[external_link instagram_reference text_reference image_only none].freeze
 
@@ -43,7 +45,7 @@ module Ai
       }
     rescue StandardError => e
       Rails.logger.error("Assistant output validation failed: #{e.message}. raw=#{raw_text.to_s.truncate(500)}")
-      fallback_payload
+      raise InvalidOutputError, "LLM output failed validation: #{e.message}"
     end
 
     private
@@ -87,20 +89,5 @@ module Ai
       ActiveModel::Type::Boolean.new.cast(value)
     end
 
-    def fallback_payload
-      {
-        "reply_text" => "Thanks for your message. Please share the product link or exact item reference so we can assist.",
-        "extracted_facts" => {
-          "intent" => "unclear",
-          "faq_topic" => nil,
-          "product_reference_type" => "none",
-          "product_reference_value" => nil,
-          "size" => nil,
-          "city" => nil,
-          "phone" => nil,
-          "customer_ready_for_followup" => false
-        }
-      }
-    end
   end
 end

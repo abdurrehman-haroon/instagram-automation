@@ -22,6 +22,17 @@ module ActsAsStatusable
     def status_by_slug!(slug)
       statuses.find_by!(slug: slug.to_s)
     end
+
+    def all_statuses
+      statuses.order(:position, :id)
+    end
+
+    def all_dispositions
+      Disposition.active
+        .joins(:status)
+        .merge(statuses)
+        .order(Arel.sql("statuses.position ASC, statuses.id ASC, dispositions.position ASC, dispositions.id ASC"))
+    end
   end
 
   private

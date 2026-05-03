@@ -1,7 +1,7 @@
 module Instagram
   class ProcessIncomingMessageJob < ApplicationJob
     queue_as :default
-    retry_on StandardError, wait: :polynomially_longer, attempts: 5
+    sidekiq_options retry: 0
 
     def perform(incoming_webhook_id)
       incoming_webhook = IncomingWebhook.find_by(id: incoming_webhook_id)
@@ -44,6 +44,11 @@ module Instagram
       end
 
       Rails.logger.info("process_incoming_message.done conversation_id=#{inbound_message.instagram_conversation_id} inbound_message_id=#{inbound_message.id} status=#{result.status}")
+    rescue MetaGraph::Error
+      raise
+    rescue StandardError => e
+      record_processing_failure!(account: account, inbound_message: inbound_message, error: e)
+      raise
     end
 
     private
@@ -81,6 +86,33 @@ module Instagram
       return if mid.blank?
 
       InstagramMessage.find_by(platform_message_id: mid)
+    end
+
+    def record_processing_failure!(account:, inbound_message:, error:)
+      return unless account && inbound_message
+
+      conversation = inbound_message.instagram_conversation
+      recipient_id = conversation&.instagram_contact&.ig_scoped_user_id
+      return if recipient_id.blank?
+
+      error_message = "#{error.class}: #{error.message}"
+      Rails.logger.error("process_incoming_message.failed conversation_id=#{conversation.id} inbound_message_id=#{inbound_message.id} error=#{error_message}")
+
+      Messaging::RecordMessage.new(account: account).record_outgoing!(
+        recipient_id: recipient_id,
+        response_payload: {
+          "message_id" => "failed-#{SecureRandom.hex(8)}",
+          "error" => error_message
+        },
+        content: nil,
+        in_reply_to_platform_message_id: inbound_message.platform_message_id,
+        role: :assistant,
+        status_slug: "message_failed",
+        disposition_slug: Messaging::FailureDisposition.slug_for(error_message: error_message),
+        llm_metadata: { "processing_error" => error_message }
+      )
+    rescue StandardError => record_error
+      Rails.logger.error("process_incoming_message.failed_recording_error conversation_id=#{inbound_message&.instagram_conversation_id} error=#{record_error.class}: #{record_error.message}")
     end
   end
 end

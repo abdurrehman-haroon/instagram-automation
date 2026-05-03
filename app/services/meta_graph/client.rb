@@ -42,7 +42,7 @@ module MetaGraph
 
       response = self.class.send(method, normalize_path(path), options)
       handle_response!(response)
-    rescue HTTParty::Error => e
+    rescue HTTParty::Error, Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
       raise MetaGraph::Error, e.message
     end
 

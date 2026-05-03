@@ -1,12 +1,14 @@
 module Workflow
   class ReplyGuardrails
+    class BlankReplyError < StandardError; end
+
     def initialize(reply_text:)
       @reply_text = reply_text.to_s
     end
 
     def call
       text = reply_text.strip
-      text = fallback_text if text.blank?
+      raise BlankReplyError, "Reply text is blank" if text.blank?
       text = limit_questions(text)
       text = text.gsub(/\s+/, " ").strip
       text.truncate(320)
@@ -15,10 +17,6 @@ module Workflow
     private
 
     attr_reader :reply_text
-
-    def fallback_text
-      "Thanks for your message. A human sales rep can help with exact details."
-    end
 
     def limit_questions(text)
       first_idx = text.index("?")

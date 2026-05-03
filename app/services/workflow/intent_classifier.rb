@@ -1,25 +1,77 @@
 module Workflow
   class IntentClassifier
     PRODUCT_KEYWORDS = %w[
-      price pricing quote quoted cost item product order custom available availability stock size variation
-      color colour link send
+      price pricing quote quoted cost rate rs rupees pkr
+      item product order custom instock stock available availability soldout
+      size sizing variation variant color colour
+      link url send
+      pp
+      chahiye chahye len lena
+      khareed buy
+      order kar order kr
+      priceplease
+      availablehai instockhai
+      قیمت ریٹ
+      آرڈر آرڈرکر آرڈرکرنا
+      سائز رنگ
     ].freeze
     FAQ_KEYWORDS = %w[
-      delivery shipping sourcing authentic authenticity original reviews review process how policy customs duty charges
-      return exchange timeline
+      delivery deliver shipping ship courier timeline time days weeks
+      dc charges charge shippingcharges deliverycharges
+      city cities area areas
+      sourcing source authentic authenticity original legit reviews review
+      process procedure how policy customs duty
+      return exchange refund
+      provide services service
+      guide sizeguide
+      deliverytime
+      kaise kese kesy ka
+      kab kahan kidhar
+      kitna kitni kitne
+      shehar shehr
+      ڈلیوری ڈیلیوری شپنگ چارجز ریویو ریویوز اصلی آتھنٹک سورسنگ پروسس سروسز سروس شہر
     ].freeze
-    GREETING_KEYWORDS = %w[hi hello hey salam assalamualaikum].freeze
-    LOW_INTENT_KEYWORDS = %w[thanks thankyou thank you later browsing browse okay ok will get back].freeze
-    BUYER_INTENT_KEYWORDS = %w[buy order confirm proceed checkout final done book].freeze
+    GREETING_KEYWORDS = %w[
+      hi hello hey
+      salam
+      assalamualaikum assalamualaikum
+      asalam aslaam aoa
+      سلام السلام علیکم
+    ].freeze
+    LOW_INTENT_KEYWORDS = %w[
+      thanks thankyou thank you thx
+      later browsing browse
+      okay ok
+      will get back
+      shukriya shukria
+      theek ٹھیک
+      acha اچھا
+      oky oki
+      bye good bye goodbye AllahHafiz allah hafiz
+      شکریہ بعدمیں پھر بات
+    ].freeze
+    BUYER_INTENT_KEYWORDS = %w[
+      buy order confirm proceed checkout final done book
+      proceedwith confirmorder placeorder
+      orderkar orderkr confirmkr proceedkar
+      lena khareedna khareed
+      آرڈر کنفرم پروسیڈ بک
+    ].freeze
     STRONG_BUYER_INTENT_PHRASES = [
       "i want to order", "want to order", "confirm order", "confirm this order",
       "i want to proceed", "want to proceed", "next step", "what is the next step",
-      "kr dein order", "kar dein order", "proceed with this", "place order"
+      "kr dein order", "kar dein order", "proceed with this", "place order",
+      "order karna hai", "order krna hai", "order kr dein", "order kar dein",
+      "confirm kr dein", "confirm kar dein",
+      "proceed karna hai", "proceed krna hai",
+      "next kya", "next step kya", "aage kya", "phir kya"
     ].freeze
     WEAK_BUYER_INTENT_PHRASES = [
-      "price", "pp", "available", "still available", "quote", "can i know the price"
+      "price", "pp", "available", "still available", "quote", "can i know the price",
+      "kitna", "kitni", "kitne", "rate", "price please", "pp pls",
+      "instock", "in stock", "available hai", "instock hai"
     ].freeze
-    REFERENCE_WEAK_HINTS = %w[this that same one item article pp yeh ye woh wo].freeze
+    REFERENCE_WEAK_HINTS = %w[this that same one item article pp yeh ye woh wo یہ وہ اسی].freeze
     PRODUCT_REFERENCE_TYPES = %w[external_link instagram_reference text_reference image_only none].freeze
 
     def initialize(batch:)
@@ -195,6 +247,8 @@ module Workflow
       normalized = text.to_s.squish.downcase
       return false if normalized.blank?
       return false if REFERENCE_WEAK_HINTS.include?(normalized)
+      return false if looks_like_phone_number?(normalized)
+      return false if mostly_digits?(normalized)
 
       normalized.length >= 8
     end
@@ -205,6 +259,18 @@ module Workflow
 
     def includes_city?(text)
       %w[karachi lahore islamabad rawalpindi faisalabad multan peshawar gujranwala sialkot hyderabad quetta].any? { |city| text.include?(city) }
+    end
+
+    def looks_like_phone_number?(text)
+      digits = text.gsub(/\D/, "")
+      digits.match?(/\A0?3\d{9}\z/) || digits.match?(/\A92?3\d{9}\z/)
+    end
+
+    def mostly_digits?(text)
+      digits = text.gsub(/\D/, "")
+      return false if digits.blank?
+
+      digits.length.to_f / text.length.to_f >= 0.7
     end
 
     def latest_text

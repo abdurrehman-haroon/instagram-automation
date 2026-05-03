@@ -6,6 +6,7 @@ class InstagramConversation < ApplicationRecord
     "conversation_kind" => "unclear",
     "product_reference_type" => "none",
     "product_reference_value" => nil,
+    "uk_link_request_count" => 0,
     "customer_details" => {
       "phone" => nil,
       "city" => nil,
@@ -65,6 +66,7 @@ class InstagramConversation < ApplicationRecord
 
     state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
     state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
+    state["uk_link_request_count"] = [state["uk_link_request_count"].to_i, 0].max
 
     details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
     details = default_conversation_state["customer_details"].deep_dup.merge(details)

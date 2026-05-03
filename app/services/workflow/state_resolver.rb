@@ -4,7 +4,8 @@ module Workflow
     ROUTING_STATUSES = InstagramConversation::ROUTING_STATUSES.freeze
     GENERIC_TEXT_REFERENCES = [
       "this", "that", "same", "same one", "this one", "that one",
-      "item", "product", "article", "yeh", "ye", "woh", "wo", "is type ka"
+      "item", "product", "article", "yeh", "ye", "woh", "wo", "is type ka",
+      "یہ", "وہ", "یہی", "وہی", "اسی"
     ].freeze
 
     def initialize(current_state:, classification:, latest_message:, batch:)
@@ -30,6 +31,8 @@ module Workflow
       state["conversation_kind"] = resolved_conversation_kind(facts: facts)
       state["product_reference_type"] = resolved_reference_type(facts: facts)
       state["product_reference_value"] = resolved_reference_value(facts: facts)
+      state["uk_link_request_count"] = uk_link_request_count
+      state["uk_link_request_count"] += 1 if reply_objective == "request_uk_link_for_custom_order"
 
       details = state["customer_details"].deep_dup
       %w[phone city size variation].each do |field|
@@ -53,7 +56,8 @@ module Workflow
     attr_reader :batch, :classification, :current_state, :latest_message
 
     def reply_objective
-      return "soft_close" if low_intent?
+      return "soft_close" if low_intent? && soft_close_only?
+      return "answer_faq_and_intake" if mixed_faq_and_product?
       return weak_reference_objective if weak_or_missing_reference?
       return external_link_objective if link_present?
       return instagram_objective if instagram_context_present?
@@ -147,6 +151,32 @@ module Workflow
       classification.dig("signals", "low_intent") == true
     end
 
+    def faq_signal?
+      classification.dig("signals", "faq_signal") == true
+    end
+
+    def soft_close_only?
+      return false if faq_signal?
+      return false if question_like?
+
+      # Still allow soft-close only when the message is truly a pause/thanks/browsing
+      # and not a real request for help.
+      true
+    end
+
+    def question_like?
+      text = latest_message&.content.to_s.downcase
+      return false if text.blank?
+      return true if text.include?("?")
+
+      # Keep this deterministic and lightweight: treat common interrogatives/FAQ prompts as questions.
+      text.match?(
+        /\b(what|which|how|when|where|delivery|deliver|shipping|ship|dc|charges|cities|city|provide|services|service|process|order|refund|return|exchange)\b/ ||
+        /\b(kya|kaise|kaisay|kese|kesy|kahan|kidhar|kab|kyun|kis|kitna|kitni|kitne|shehar|shehr)\b/ ||
+        /(کیا|کیسے|کہاں|کب|کیوں|کس|کتنا|کتنی|کتنے|شہر)/
+      )
+    end
+
     def buyer_intent?
       classification.dig("signals", "buyer_intent") == true
     end
@@ -176,7 +206,7 @@ module Workflow
     end
 
     def link_uk_suitable?
-      classification.dig("signals", "link_uk_suitable") == true
+      sanitize_signal(classification.dig("signals", "link_uk_suitable")) == "true"
     end
 
     def instagram_context_present?
@@ -188,11 +218,13 @@ module Workflow
     end
 
     def reference_clarity
-      value = classification.dig("signals", "reference_clarity").to_s
+      value = sanitize_signal(classification.dig("signals", "reference_clarity"))
       %w[usable weak none].include?(value) ? value : "none"
     end
 
     def weak_or_missing_reference?
+      return false if usable_product_reference?(state: current_state)
+
       reference_clarity != "usable" || product_reference_type == "image_only"
     end
 
@@ -204,7 +236,7 @@ module Workflow
     end
 
     def external_link_objective
-      return "request_uk_link_for_custom_order" unless link_uk_suitable?
+      return "request_uk_link_for_custom_order" if !link_uk_suitable? && uk_link_request_count.zero?
       return "answer_faq_and_intake" if mixed_faq_and_product?
       return buyer_intent_followup_objective if buyer_intent_strength == "strong" && usable_product_reference_for_planning?
 
@@ -252,7 +284,7 @@ module Workflow
     def usable_product_reference_for_planning?
       return true if usable_product_reference?(state: current_state)
 
-      reference_clarity == "usable"
+      reference_clarity == "usable" || (!link_uk_suitable? && uk_link_request_count.positive? && link_present?)
     end
 
     def conversation_kind
@@ -266,6 +298,14 @@ module Workflow
     def normalize_enum(value, allowed:, fallback:)
       item = value.to_s
       allowed.include?(item) ? item : fallback
+    end
+
+    def uk_link_request_count
+      current_state["uk_link_request_count"].to_i
+    end
+
+    def sanitize_signal(value)
+      value.to_s.gsub(/\e\[[\d;]*m/, "").strip.downcase
     end
 
     def product_or_custom_order_ask?
@@ -292,7 +332,7 @@ module Workflow
     def candidate_usable?(type:, facts:)
       case type.to_s
       when "external_link"
-        link_uk_suitable? && batch.external_product_links.any?
+        batch.external_product_links.any? && (link_uk_suitable? || uk_link_request_count.positive?)
       when "instagram_reference"
         batch.shared_content.any? || facts["product_reference_value"].present?
       when "text_reference"
