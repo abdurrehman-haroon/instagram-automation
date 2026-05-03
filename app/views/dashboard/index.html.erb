@@ -4,6 +4,7 @@
 <div class="metrics">
   <%= render "shared/ui/metric_card", label: "Total Conversations", value: @metrics[:total_conversations] %>
   <%= render "shared/ui/metric_card", label: "Active Handoffs", value: @metrics[:active_handoffs] %>
+  <%= render "shared/ui/metric_card", label: "Total Comments", value: @metrics[:total_comments] %>
   <%= render "shared/ui/metric_card", label: "Inbound Today", value: @metrics[:inbound_customer_today] %>
   <%= render "shared/ui/metric_card", label: "Assistant Replies Today", value: @metrics[:assistant_replies_today] %>
   <%= render "shared/ui/metric_card", label: "Human Replies Today", value: @metrics[:human_replies_today] %>

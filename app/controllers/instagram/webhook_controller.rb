@@ -93,9 +93,15 @@ module Instagram
     end
 
     def enqueue_message_event!(webhook:, event_type:)
-      return unless event_type == MESSAGE_EVENT_TYPE
+      case event_type
+      when MESSAGE_EVENT_TYPE
+        Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
+      when "comment"
+        Instagram::ProcessIncomingCommentJob.perform_later(webhook.id)
+      else
+        return
+      end
 
-      Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
       Rails.logger.info("instagram_webhook.enqueued webhook_id=#{webhook.id} event_type=#{event_type} message_id=#{webhook.message_id}")
     end
 

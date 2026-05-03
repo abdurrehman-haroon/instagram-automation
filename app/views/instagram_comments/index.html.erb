@@ -1,0 +1,58 @@
+<% content_for :page_title, "Instagram Comments" %>
+<% content_for :page_description, "Monitor incoming comment events and automated comment replies." %>
+
+<div class="card">
+  <%= form_with url: instagram_comments_path, method: :get, local: true do %>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;">
+      <%= text_field_tag :q, params[:q], class: "input", placeholder: "Search comment ID, comment text, or reply text" %>
+      <%= text_field_tag :sender_id, params[:sender_id], class: "input", placeholder: "Sender ID" %>
+      <%= select_tag :role, options_for_select([["All roles", ""]] + @roles.map { |r| [r.titleize, r] }, params[:role]), class: "select" %>
+      <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
+    </div>
+    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+  <% end %>
+</div>
+
+<div style="height:1rem"></div>
+<div class="card table-wrap">
+  <%= render "shared/ui/section_header", title: "Comments" %>
+  <% if @instagram_comments.any? %>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Comment ID</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Disposition</th>
+          <th>Sender</th>
+          <th>Comment Text</th>
+          <th>Reply Text</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @instagram_comments.each do |comment| %>
+          <tr>
+            <td><%= comment.id %></td>
+            <td><%= comment.comment_id %></td>
+            <td><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
+            <td><%= comment.status&.name || "-" %></td>
+            <td><%= comment.disposition&.name || "-" %></td>
+            <td>
+              <%= comment.commenter_id || "-" %>
+              <% if comment.commenter_username.present? %><br><small>@<%= comment.commenter_username %></small><% end %>
+            </td>
+            <td><%= truncate(comment.comment_text.presence || "-", length: 100) %></td>
+            <td><%= truncate(comment.reply_text.presence || "-", length: 90) %></td>
+            <td><%= comment.created_at.to_fs(:long) %></td>
+            <td><%= link_to "View", instagram_comment_path(comment), class: "button" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <%= render "shared/ui/empty_state", title: "No comments found", description: "No comment events match the current filters." %>
+  <% end %>
+</div>

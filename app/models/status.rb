@@ -90,6 +90,44 @@ class Status < ApplicationRecord
     received
   end
 
+  def self.ensure_comment_reply_defaults_for!
+    sent = upsert_status!(
+      model_name: "InstagramComment",
+      slug: "comment_reply_sent",
+      name: "Comment Reply Sent",
+      position: 210,
+      requires_disposition: false
+    )
+    failed = upsert_status!(
+      model_name: "InstagramComment",
+      slug: "comment_reply_failed",
+      name: "Comment Reply Failed",
+      position: 220,
+      requires_disposition: true
+    )
+    skipped = upsert_status!(
+      model_name: "InstagramComment",
+      slug: "comment_reply_skipped",
+      name: "Comment Reply Skipped",
+      position: 230,
+      requires_disposition: false
+    )
+
+    failed_rows = [
+      ["Permission Error", "permission_error", 10],
+      ["Token Error", "token_error", 20],
+      ["Rate Limit", "rate_limit", 30],
+      ["Network Error", "network_error", 40],
+      ["Unknown Error", "unknown_error", 50]
+    ]
+    ensure_dispositions!(failed, failed_rows)
+    disable_missing_dispositions!(failed, failed_rows)
+    disable_missing_dispositions!(sent, [])
+    disable_missing_dispositions!(skipped, [])
+
+    sent
+  end
+
   def self.ensure_dispositions!(status, rows)
     rows.each do |name, slug, position|
       disposition = Disposition.find_or_initialize_by(status: status, slug: slug)

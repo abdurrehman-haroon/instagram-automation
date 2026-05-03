@@ -29,6 +29,7 @@ Rails.application.routes.draw do
     patch :update_contact, on: :member
   end
   resources :instagram_messages, only: %i[index show]
+  resources :instagram_comments, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]
   resources :external_logs, only: %i[index show]
   resources :handoffs, only: %i[index show]

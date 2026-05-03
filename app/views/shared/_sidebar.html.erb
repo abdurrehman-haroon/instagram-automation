@@ -1,6 +1,7 @@
 <nav class="space-y-1">
   <%= link_to "Dashboard", root_path, class: (request.path == root_path ? "nav-link active" : "nav-link") %>
   <%= link_to "Conversations", instagram_conversations_path, class: active_nav_class(["/instagram_conversations"]) %>
+  <%= link_to "Comments", instagram_comments_path, class: active_nav_class(["/instagram_comments"]) %>
   <%= link_to "Contacts", instagram_contacts_path, class: active_nav_class(["/instagram_contacts"]) %>
   <%= link_to "Handoffs", handoffs_path, class: active_nav_class(["/handoffs"]) %>
   <%= link_to "Knowledge", config_knowledge_chunks_path, class: active_nav_class(["/config/knowledge_chunks", "/config/business_content"]) %>

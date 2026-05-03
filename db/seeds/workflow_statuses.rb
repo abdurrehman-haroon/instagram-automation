@@ -1,2 +1,3 @@
 Status.ensure_conversation_defaults_for!
 Status.ensure_message_defaults_for!
+Status.ensure_comment_reply_defaults_for!

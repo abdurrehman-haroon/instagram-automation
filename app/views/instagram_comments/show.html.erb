@@ -1,0 +1,35 @@
+<% content_for :page_title, "Comment ##{@instagram_comment.id}" %>
+<% content_for :page_description, "Comment event details, reply status, and provider payload." %>
+
+<div class="card">
+  <p><strong>Comment ID:</strong> <%= @instagram_comment.comment_id %></p>
+  <p><strong>Comment text:</strong> <%= @instagram_comment.comment_text.presence || "-" %></p>
+  <p><strong>Commenter ID:</strong> <%= @instagram_comment.commenter_id || "-" %></p>
+  <p><strong>Commenter username:</strong> <%= @instagram_comment.commenter_username.present? ? "@#{@instagram_comment.commenter_username}" : "-" %></p>
+  <p><strong>Media ID:</strong> <%= @instagram_comment.media_id || "-" %></p>
+  <p><strong>Parent comment ID:</strong> <%= @instagram_comment.parent_comment_id || "-" %></p>
+  <p><strong>Provider action:</strong> <%= @instagram_comment.provider_action || "-" %></p>
+  <p><strong>Event timestamp:</strong> <%= @instagram_comment.event_timestamp&.to_fs(:long) || "-" %></p>
+  <p><strong>Role:</strong> <span class="<%= badge_class(@instagram_comment.role == "assistant" ? :info : (@instagram_comment.role == "human" ? :warning : :muted)) %>"><%= @instagram_comment.role %></span></p>
+  <p><strong>Status:</strong> <%= @instagram_comment.status&.name || "-" %></p>
+  <p><strong>Disposition:</strong> <%= @instagram_comment.disposition&.name || "-" %></p>
+  <p><strong>Reply text:</strong> <%= @instagram_comment.reply_text.presence || "-" %></p>
+  <p><strong>Incoming webhook:</strong>
+    <% if @instagram_comment.incoming_webhook.present? %>
+      <%= link_to "##{@instagram_comment.incoming_webhook_id}", incoming_webhook_path(@instagram_comment.incoming_webhook) %>
+      (sender: <%= @instagram_comment.incoming_webhook.sender_id || "-" %>)
+    <% else %>
+      -
+    <% end %>
+  </p>
+  <p><strong>External log:</strong>
+    <% if @instagram_comment.external_log_id.present? %>
+      <%= link_to "##{@instagram_comment.external_log_id}", external_log_path(@instagram_comment.external_log_id) %>
+    <% else %>
+      -
+    <% end %>
+  </p>
+</div>
+
+<div style="height:1rem"></div>
+<%= render "shared/ui/json_panel", title: "Comment payload", value: @instagram_comment.payload %>

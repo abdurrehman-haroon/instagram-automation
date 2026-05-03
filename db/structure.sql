@@ -257,6 +257,43 @@ ALTER SEQUENCE public.instagram_accounts_id_seq OWNED BY public.instagram_accoun
 
 
 --
+-- Name: instagram_comments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.instagram_comments (
+    id bigint NOT NULL,
+    comment_id character varying NOT NULL,
+    incoming_webhook_id bigint,
+    status_id bigint NOT NULL,
+    disposition_id bigint,
+    external_log_id bigint,
+    reply_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    role character varying DEFAULT 'customer'::character varying NOT NULL
+);
+
+
+--
+-- Name: instagram_comments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.instagram_comments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: instagram_comments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.instagram_comments_id_seq OWNED BY public.instagram_comments.id;
+
+
+--
 -- Name: instagram_contacts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -612,6 +649,13 @@ ALTER TABLE ONLY public.instagram_accounts ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: instagram_comments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments ALTER COLUMN id SET DEFAULT nextval('public.instagram_comments_id_seq'::regclass);
+
+
+--
 -- Name: instagram_contacts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -721,6 +765,14 @@ ALTER TABLE ONLY public.instagram_account_knowledge_chunks
 
 ALTER TABLE ONLY public.instagram_accounts
     ADD CONSTRAINT instagram_accounts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: instagram_comments instagram_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT instagram_comments_pkey PRIMARY KEY (id);
 
 
 --
@@ -926,6 +978,48 @@ CREATE INDEX index_incoming_webhooks_on_source_and_event_type ON public.incoming
 --
 
 CREATE INDEX index_instagram_accounts_on_facebook_page_id ON public.instagram_accounts USING btree (facebook_page_id);
+
+
+--
+-- Name: index_instagram_comments_on_comment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_instagram_comments_on_comment_id ON public.instagram_comments USING btree (comment_id);
+
+
+--
+-- Name: index_instagram_comments_on_disposition_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_disposition_id ON public.instagram_comments USING btree (disposition_id);
+
+
+--
+-- Name: index_instagram_comments_on_external_log_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_external_log_id ON public.instagram_comments USING btree (external_log_id);
+
+
+--
+-- Name: index_instagram_comments_on_incoming_webhook_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_incoming_webhook_id ON public.instagram_comments USING btree (incoming_webhook_id);
+
+
+--
+-- Name: index_instagram_comments_on_role; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_role ON public.instagram_comments USING btree (role);
+
+
+--
+-- Name: index_instagram_comments_on_status_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_status_id ON public.instagram_comments USING btree (status_id);
 
 
 --
@@ -1175,6 +1269,14 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
+-- Name: instagram_comments fk_rails_0b6144d386; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT fk_rails_0b6144d386 FOREIGN KEY (incoming_webhook_id) REFERENCES public.incoming_webhooks(id);
+
+
+--
 -- Name: instagram_account_knowledge_chunks fk_rails_0cc2b9fd4a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1188,6 +1290,14 @@ ALTER TABLE ONLY public.instagram_account_knowledge_chunks
 
 ALTER TABLE ONLY public.instagram_messages
     ADD CONSTRAINT fk_rails_2d7a771489 FOREIGN KEY (instagram_contact_id) REFERENCES public.instagram_contacts(id);
+
+
+--
+-- Name: instagram_comments fk_rails_33a5a314f1; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT fk_rails_33a5a314f1 FOREIGN KEY (disposition_id) REFERENCES public.dispositions(id);
 
 
 --
@@ -1279,6 +1389,14 @@ ALTER TABLE ONLY public.instagram_conversations
 
 
 --
+-- Name: instagram_comments fk_rails_9f531829fc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT fk_rails_9f531829fc FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
+
+
+--
 -- Name: instagram_messages fk_rails_b3d575b6f1; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1308,6 +1426,14 @@ ALTER TABLE ONLY public.dispositions
 
 ALTER TABLE ONLY public.incoming_webhooks
     ADD CONSTRAINT fk_rails_df95531668 FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
+
+
+--
+-- Name: instagram_comments fk_rails_e26b1597a5; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT fk_rails_e26b1597a5 FOREIGN KEY (status_id) REFERENCES public.statuses(id);
 
 
 --
@@ -1342,6 +1468,8 @@ SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
 ('20260503230000'),
+('20260503161000'),
+('20260503160000'),
 ('20260419223000'),
 ('20260419190000'),
 ('20260419120000'),
