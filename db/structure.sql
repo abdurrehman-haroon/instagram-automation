@@ -270,7 +270,16 @@ CREATE TABLE public.instagram_comments (
     reply_text text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    role character varying DEFAULT 'customer'::character varying NOT NULL
+    role character varying DEFAULT 'customer'::character varying NOT NULL,
+    skip_reason character varying,
+    error_message text,
+    handoff_email_sent_at timestamp(6) without time zone,
+    platform_comment_id character varying,
+    media_id character varying,
+    parent_comment_id character varying,
+    commenter_id character varying,
+    commenter_username character varying,
+    comment_text text
 );
 
 
@@ -428,6 +437,7 @@ CREATE TABLE public.instagram_messages (
     disposition_id bigint,
     external_log_id bigint,
     in_reply_to_platform_message_id character varying,
+    error_message text,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
@@ -988,6 +998,20 @@ CREATE UNIQUE INDEX index_instagram_comments_on_comment_id ON public.instagram_c
 
 
 --
+-- Name: index_instagram_comments_on_commenter_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_commenter_id ON public.instagram_comments USING btree (commenter_id);
+
+
+--
+-- Name: index_instagram_comments_on_commenter_username; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_commenter_username ON public.instagram_comments USING btree (commenter_username);
+
+
+--
 -- Name: index_instagram_comments_on_disposition_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1002,6 +1026,13 @@ CREATE INDEX index_instagram_comments_on_external_log_id ON public.instagram_com
 
 
 --
+-- Name: index_instagram_comments_on_handoff_email_sent_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_handoff_email_sent_at ON public.instagram_comments USING btree (handoff_email_sent_at);
+
+
+--
 -- Name: index_instagram_comments_on_incoming_webhook_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1009,10 +1040,38 @@ CREATE INDEX index_instagram_comments_on_incoming_webhook_id ON public.instagram
 
 
 --
+-- Name: index_instagram_comments_on_media_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_media_id ON public.instagram_comments USING btree (media_id);
+
+
+--
+-- Name: index_instagram_comments_on_parent_comment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_parent_comment_id ON public.instagram_comments USING btree (parent_comment_id);
+
+
+--
+-- Name: index_instagram_comments_on_platform_comment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_platform_comment_id ON public.instagram_comments USING btree (platform_comment_id);
+
+
+--
 -- Name: index_instagram_comments_on_role; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_instagram_comments_on_role ON public.instagram_comments USING btree (role);
+
+
+--
+-- Name: index_instagram_comments_on_skip_reason; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_skip_reason ON public.instagram_comments USING btree (skip_reason);
 
 
 --
@@ -1467,6 +1526,8 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260511120000'),
+('20260510120000'),
 ('20260503230000'),
 ('20260503161000'),
 ('20260503160000'),

@@ -1,12 +1,11 @@
 module Config
   class MessagingPoliciesController < ApplicationController
-    before_action :set_messaging_policy, only: %i[show edit update activate duplicate]
+    include Config::JsonParsing
+
+    before_action :set_messaging_policy, only: %i[edit update activate duplicate]
 
     def index
       @messaging_policies = MessagingPolicy.order(key: :asc, version: :desc, id: :desc)
-    end
-
-    def show
     end
 
     def new
@@ -19,7 +18,7 @@ module Config
 
     def create
       @messaging_policy = MessagingPolicy.new(messaging_policy_params)
-      @messaging_policy.policy = parsed_json_object(params[:messaging_policy][:policy_json], field: :policy, fallback: {})
+      @messaging_policy.policy = parse_json_object!(params[:messaging_policy][:policy_json], field_name: :policy, fallback: {})
       return render :new, status: :unprocessable_entity if @messaging_policy.errors.any?
 
       if @messaging_policy.save
@@ -34,7 +33,7 @@ module Config
 
     def update
       @messaging_policy.assign_attributes(messaging_policy_params)
-      @messaging_policy.policy = parsed_json_object(params[:messaging_policy][:policy_json], field: :policy, fallback: @messaging_policy.policy)
+      @messaging_policy.policy = parse_json_object!(params[:messaging_policy][:policy_json], field_name: :policy, fallback: @messaging_policy.policy)
       return render :edit, status: :unprocessable_entity if @messaging_policy.errors.any?
 
       if @messaging_policy.save
@@ -76,16 +75,8 @@ module Config
       (MessagingPolicy.where(key: key).maximum(:version) || 0) + 1
     end
 
-    def parsed_json_object(raw, field:, fallback:)
-      parsed = raw.present? ? JSON.parse(raw) : fallback
-      unless parsed.is_a?(Hash)
-        @messaging_policy.errors.add(field, "must be a JSON object")
-        return fallback
-      end
-      parsed
-    rescue JSON::ParserError => e
-      @messaging_policy.errors.add(field, "contains invalid JSON: #{e.message}")
-      fallback
+    def json_parse_target
+      @messaging_policy
     end
   end
 end

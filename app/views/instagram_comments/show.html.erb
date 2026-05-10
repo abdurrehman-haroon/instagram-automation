@@ -13,18 +13,14 @@
   <p><strong>Role:</strong> <span class="<%= badge_class(@instagram_comment.role == "assistant" ? :info : (@instagram_comment.role == "human" ? :warning : :muted)) %>"><%= @instagram_comment.role %></span></p>
   <p><strong>Status:</strong> <%= @instagram_comment.status&.name || "-" %></p>
   <p><strong>Disposition:</strong> <%= @instagram_comment.disposition&.name || "-" %></p>
+  <p><strong>Skip reason:</strong> <%= @instagram_comment.try(:skip_reason).presence || "-" %></p>
+  <p><strong>Error message:</strong> <%= @instagram_comment.try(:error_message).presence || "-" %></p>
+  <p><strong>Handoff email sent:</strong> <%= @instagram_comment.try(:handoff_email_sent_at)&.to_fs(:long) || "-" %></p>
   <p><strong>Reply text:</strong> <%= @instagram_comment.reply_text.presence || "-" %></p>
   <p><strong>Incoming webhook:</strong>
     <% if @instagram_comment.incoming_webhook.present? %>
       <%= link_to "##{@instagram_comment.incoming_webhook_id}", incoming_webhook_path(@instagram_comment.incoming_webhook) %>
       (sender: <%= @instagram_comment.incoming_webhook.sender_id || "-" %>)
-    <% else %>
-      -
-    <% end %>
-  </p>
-  <p><strong>External log:</strong>
-    <% if @instagram_comment.external_log_id.present? %>
-      <%= link_to "##{@instagram_comment.external_log_id}", external_log_path(@instagram_comment.external_log_id) %>
     <% else %>
       -
     <% end %>

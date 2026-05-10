@@ -1,7 +1,0 @@
-<% content_for :page_title, "Statuses" %>
-<% content_for :page_actions do %><%= link_to "New Status", new_status_path, class: "button primary" %><% end %>
-<div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th>Slug</th><th>Model</th><th>Position</th><th>Requires Disposition</th><th></th></tr></thead><tbody>
-<% @statuses.each do |status| %>
-<tr><td><%= status.name %></td><td><%= status.slug %></td><td><%= status.statusable_type %></td><td><%= status.position %></td><td><%= status.requires_disposition %></td><td><%= link_to "Edit", edit_status_path(status), class: "button" %></td></tr>
-<% end %>
-</tbody></table></div>

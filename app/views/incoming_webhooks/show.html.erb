@@ -8,8 +8,6 @@
   <p><strong>Recipient:</strong> <%= @incoming_webhook.recipient_id %></p>
   <p><strong>Message ID:</strong> <%= @incoming_webhook.message_id %></p>
   <p><strong>Signature:</strong> <%= @incoming_webhook.signature_valid %></p>
-  <% if @incoming_webhook.external_log_id.present? %><p><%= link_to "Open external log", external_log_path(@incoming_webhook.external_log_id), class: "button" %></p><% end %>
-  <% if @related_message.present? %><p><%= link_to "Open related message", instagram_message_path(@related_message), class: "button" %></p><% end %>
 </div>
 <div style="height:1rem"></div>
 <%= render "shared/ui/json_panel", title: "Webhook payload", value: @incoming_webhook.payload %>

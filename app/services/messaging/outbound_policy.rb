@@ -90,9 +90,7 @@ module Messaging
     end
 
     def assistant_reply_recorded?
-      InstagramComment.where(role: "assistant").find_each.any? do |assistant_comment|
-        assistant_comment.parent_comment_id.to_s == resolved_parent_comment_id
-      end
+      InstagramComment.assistant_reply_recorded_for?(resolved_parent_comment_id)
     end
   end
 end

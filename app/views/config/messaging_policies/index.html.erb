@@ -13,7 +13,6 @@
     <td><%= policy.description %></td>
     <td><%= policy.updated_at.to_fs(:long) %></td>
     <td>
-      <%= link_to "Show", config_messaging_policy_path(policy), class: "button" %>
       <%= link_to "Edit", edit_config_messaging_policy_path(policy), class: "button" %>
       <%= button_to "Activate", activate_config_messaging_policy_path(policy), method: :post, class: "button" %>
       <%= button_to "Duplicate", duplicate_config_messaging_policy_path(policy), method: :post, class: "button" %>

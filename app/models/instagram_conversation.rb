@@ -91,6 +91,49 @@ class InstagramConversation < ApplicationRecord
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
   end
 
+  def handoff?
+    handoff_active?
+  end
+
+  def active_status!
+    self.class.status_by_slug!("active")
+  end
+
+  def closed_status!
+    self.class.status_by_slug!("closed")
+  end
+
+  def activate_handoff!(reason: nil)
+    attrs = { handoff_active: true, ai_batch_until: nil }
+    attrs[:handoff_at] = Time.current if handoff_at.blank?
+
+    if (closed = self.class.statuses.find_by(slug: "closed"))
+      attrs[:status] = closed
+      attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
+    end
+    update!(attrs)
+  end
+
+  def resolve_handoff!
+    update!(handoff_active: false)
+  end
+
+  def latest_customer_message
+    instagram_messages.customer_scope.inbound_scope.recent_first.first
+  end
+
+  def recent_messages_for_ai(limit:)
+    instagram_messages.ordered_chronologically.limit(limit)
+  end
+
+  def mark_ai_batch_until!(timestamp)
+    update!(ai_batch_until: timestamp)
+  end
+
+  def clear_ai_batch!
+    update!(ai_batch_until: nil) if ai_batch_until.present?
+  end
+
   def conversation_state
     self.class.normalize_conversation_state(self[:conversation_state])
   end

@@ -1,2 +1,2 @@
 <% content_for :page_title, "Edit Messaging Policy" %>
-<%= render "form" %>
+<%= render "config/shared/json_record_form", record: @messaging_policy, json_attribute: :policy, json_param: :policy_json, json_label: "Policy JSON", rows: 20 %>

@@ -12,7 +12,7 @@ module Instagram
         { "id" => "assistant-comment-1" }
       end
 
-      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
         ProcessIncomingCommentJob.perform_now(webhook.id)
       end
 
@@ -26,7 +26,7 @@ module Instagram
       fake_replier = Object.new
       fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
 
-      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
         ProcessIncomingCommentJob.perform_now(webhook.id)
       end
 
@@ -42,7 +42,7 @@ module Instagram
       fake_replier = Object.new
       fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
 
-      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
         ProcessIncomingCommentJob.perform_now(webhook.id)
       end
 
@@ -57,7 +57,7 @@ module Instagram
       fake_replier = Object.new
       fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
 
-      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
         ProcessIncomingCommentJob.perform_now(webhook.id)
       end
 
@@ -77,12 +77,34 @@ module Instagram
       fake_replier = Object.new
       fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
 
-      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
         ProcessIncomingCommentJob.perform_now(webhook.id)
       end
 
       comment = InstagramComment.find_by!(comment_id: "comment-duplicate")
       assert_equal "comment_reply_sent", comment.status.slug
+      assert_equal "duplicate_comment_reply", comment.payload["reason"]
+    end
+
+    test "assistant child comment prevents duplicate graph reply through direct parent id" do
+      connected_account
+      InstagramComment.create!(
+        comment_id: "assistant-direct-duplicate",
+        platform_comment_id: "assistant-direct-duplicate",
+        parent_comment_id: "comment-direct-duplicate",
+        role: "assistant",
+        status: InstagramComment.status_by_slug!("comment_reply_sent")
+      )
+      webhook = comment_webhook(text: "price?", comment_id: "comment-direct-duplicate")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-direct-duplicate")
+      assert_equal "comment_reply_skipped", comment.status.slug
       assert_equal "duplicate_comment_reply", comment.payload["reason"]
     end
 

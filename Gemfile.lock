@@ -194,9 +194,7 @@ GEM
     marcel (1.1.0)
     matrix (0.4.3)
     mini_mime (1.1.5)
-    minitest (6.0.2)
-      drb (~> 2.0)
-      prism (~> 1.5)
+    minitest (5.27.0)
     msgpack (1.8.0)
     multi_xml (0.8.1)
       bigdecimal (>= 3.1, < 5)
@@ -458,6 +456,7 @@ DEPENDENCIES
   json-schema
   kamal
   langchainrb
+  minitest (~> 5.25)
   pg (~> 1.1)
   pgvector (~> 0.3.3)
   propshaft

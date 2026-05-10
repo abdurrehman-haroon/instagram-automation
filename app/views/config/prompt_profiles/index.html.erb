@@ -13,7 +13,6 @@
     <td><%= profile.description %></td>
     <td><%= profile.updated_at.to_fs(:long) %></td>
     <td>
-      <%= link_to "Show", config_prompt_profile_path(profile), class: "button" %>
       <%= link_to "Edit", edit_config_prompt_profile_path(profile), class: "button" %>
       <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, class: "button" %>
       <%= button_to "Duplicate", duplicate_config_prompt_profile_path(profile), method: :post, class: "button" %>

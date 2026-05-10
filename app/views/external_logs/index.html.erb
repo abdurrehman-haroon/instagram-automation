@@ -1,6 +1,0 @@
-<% content_for :page_title, "External Logs" %>
-<div class="card table-wrap"><table class="table"><thead><tr><th>Loggable Type</th><th>Loggable ID</th><th>Created</th><th>Payload</th><th></th></tr></thead><tbody>
-<% @external_logs.each do |log| %>
-<tr><td><%= log.loggable_type %></td><td><%= log.loggable_id %></td><td><%= log.created_at.to_fs(:long) %></td><td><%= json_preview(log.payload) %></td><td><%= link_to "View", external_log_path(log), class: "button" %></td></tr>
-<% end %>
-</tbody></table></div>

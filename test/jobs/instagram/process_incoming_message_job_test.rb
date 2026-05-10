@@ -17,8 +17,8 @@ module Instagram
       fake_turn = Object.new
       fake_turn.define_singleton_method(:call) { raise "AI turn should not run" }
 
-      Messaging::Delivery::SendReply.stub(:new, fake_sender) do
-        Workflow::ProcessTurn.stub(:new, fake_turn) do
+      Dms::Sender.stub(:new, ->(**) { fake_sender }) do
+        Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
           ProcessIncomingMessageJob.perform_now(webhook.id)
         end
       end
@@ -26,7 +26,7 @@ module Instagram
       conversation = InstagramContact.find_by!(ig_scoped_user_id: "customer-1").instagram_conversations.first
       assert conversation.handoff_active?
       assert_equal 1, sent_replies.length
-      assert_equal ProcessIncomingMessageJob::HUMAN_HANDOFF_ACKNOWLEDGEMENT, sent_replies.first.fetch(:reply_text)
+      assert_equal Dms::ProcessInbound::HUMAN_HANDOFF_ACKNOWLEDGEMENT, sent_replies.first.fetch(:reply_text)
       assert_equal true, sent_replies.first.fetch(:metadata).fetch("handoff_acknowledgement")
       assert_equal 1, ActionMailer::Base.deliveries.length
     end
@@ -46,16 +46,34 @@ module Instagram
         fake_result
       end
 
-      Workflow::ProcessTurn.stub(:new, fake_turn) do
+      Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
         ProcessIncomingMessageJob.perform_now(webhook.id)
       end
 
       assert called
+      assert InstagramMessage.find_by(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
+    end
+
+    test "echo message records a human outbound message and skips ai turn" do
+      connected_account
+      webhook = incoming_message_webhook(text: "manual reply", echo: true)
+      fake_turn = Object.new
+      fake_turn.define_singleton_method(:call) { raise "AI turn should not run" }
+
+      Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
+        ProcessIncomingMessageJob.perform_now(webhook.id)
+      end
+
+      message = InstagramMessage.find_by!(platform_message_id: webhook.message_payload.fetch("mid"))
+      assert_equal "outbound", message.direction
+      assert_equal "human", message.role
+      assert_equal "message_sent", message.status.slug
     end
 
     private
 
-    def incoming_message_webhook(text:)
+    def incoming_message_webhook(text:, echo: false)
+      mid = "mid-#{SecureRandom.hex(4)}"
       IncomingWebhook.create!(
         source: "meta_instagram",
         object_type: "instagram",
@@ -63,7 +81,7 @@ module Instagram
         entry_id: "entry-1",
         sender_id: "customer-1",
         recipient_id: "business-1",
-        message_id: "mid-#{SecureRandom.hex(4)}",
+        message_id: mid,
         signature_valid: true,
         received_at: Time.current,
         payload: {
@@ -72,7 +90,7 @@ module Instagram
             "sender" => { "id" => "customer-1" },
             "recipient" => { "id" => "business-1" },
             "timestamp" => (Time.current.to_f * 1000).to_i,
-            "message" => { "mid" => "mid-#{SecureRandom.hex(4)}", "text" => text }
+            "message" => { "mid" => mid, "text" => text, "is_echo" => echo }
           }
         }
       )

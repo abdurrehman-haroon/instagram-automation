@@ -1,12 +1,11 @@
 module Config
   class PromptProfilesController < ApplicationController
-    before_action :set_prompt_profile, only: %i[show edit update activate duplicate]
+    include Config::JsonParsing
+
+    before_action :set_prompt_profile, only: %i[edit update activate duplicate]
 
     def index
       @prompt_profiles = PromptProfile.order(key: :asc, version: :desc, id: :desc)
-    end
-
-    def show
     end
 
     def new
@@ -19,7 +18,7 @@ module Config
 
     def create
       @prompt_profile = PromptProfile.new(prompt_profile_params)
-      @prompt_profile.profile = parsed_json_object(params[:prompt_profile][:profile_json], field: :profile, fallback: {})
+      @prompt_profile.profile = parse_json_object!(params[:prompt_profile][:profile_json], field_name: :profile, fallback: {})
       return render :new, status: :unprocessable_entity if @prompt_profile.errors.any?
 
       if @prompt_profile.save
@@ -34,7 +33,7 @@ module Config
 
     def update
       @prompt_profile.assign_attributes(prompt_profile_params)
-      @prompt_profile.profile = parsed_json_object(params[:prompt_profile][:profile_json], field: :profile, fallback: @prompt_profile.profile)
+      @prompt_profile.profile = parse_json_object!(params[:prompt_profile][:profile_json], field_name: :profile, fallback: @prompt_profile.profile)
       return render :edit, status: :unprocessable_entity if @prompt_profile.errors.any?
 
       if @prompt_profile.save
@@ -76,16 +75,8 @@ module Config
       (PromptProfile.where(key: key).maximum(:version) || 0) + 1
     end
 
-    def parsed_json_object(raw, field:, fallback:)
-      parsed = raw.present? ? JSON.parse(raw) : fallback
-      unless parsed.is_a?(Hash)
-        @prompt_profile.errors.add(field, "must be a JSON object")
-        return fallback
-      end
-      parsed
-    rescue JSON::ParserError => e
-      @prompt_profile.errors.add(field, "contains invalid JSON: #{e.message}")
-      fallback
+    def json_parse_target
+      @prompt_profile
     end
   end
 end

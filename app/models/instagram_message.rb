@@ -43,8 +43,50 @@ class InstagramMessage < ApplicationRecord
     "message"
   end
 
-  def timestamp
+  def best_timestamp
     received_at || sent_at || created_at
+  end
+
+  def timestamp
+    best_timestamp
+  end
+
+  def inbound_customer?
+    inbound? && customer?
+  end
+
+  def outbound_assistant?
+    outbound? && assistant?
+  end
+
+  def provider_payload
+    payload
+  end
+
+  def mark_received!
+    assign_status_without_disposition!("message_received")
+    save!
+  end
+
+  def mark_sent!(response_payload:)
+    assign_status_without_disposition!("message_sent")
+    self.payload = response_payload
+    self.error_message = nil if has_attribute?(:error_message)
+    save!
+  end
+
+  def mark_draft!(response_payload:)
+    assign_status_without_disposition!("message_draft")
+    self.payload = response_payload
+    save!
+  end
+
+  def mark_failed!(error:, response_payload: nil)
+    self.status = self.class.status_by_slug!("message_failed")
+    self.disposition = failure_disposition_for(error)
+    self.payload = response_payload if response_payload
+    self.error_message = error.to_s if has_attribute?(:error_message)
+    save!
   end
 
   def llm_metadata
@@ -56,7 +98,30 @@ class InstagramMessage < ApplicationRecord
     record.payload = value || {}
   end
 
+  def record_llm_metadata!(payload)
+    return if payload.blank?
+
+    record = instagram_message_llm_metadata || build_instagram_message_llm_metadata
+    record.payload = payload
+    record.save!
+  end
+
+  def failure_disposition_for(error)
+    failed_status = status || self.class.status_by_slug!("message_failed")
+    return unless failed_status.requires_disposition?
+
+    failed_status.dispositions.active.find_by(
+      slug: Messaging::FailureDisposition.slug_for(error_message: error.to_s)
+    )
+  end
+
   private
+
+  def assign_status_without_disposition!(slug)
+    self.status = self.class.status_by_slug!(slug)
+    self.disposition = status.dispositions.active.first if status.requires_disposition?
+    self.disposition = nil unless status.requires_disposition?
+  end
 
   def assign_default_status_and_disposition
     return if status.present?

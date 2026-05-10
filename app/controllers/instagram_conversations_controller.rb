@@ -40,9 +40,7 @@ class InstagramConversationsController < ApplicationController
   end
 
   def activate_handoff
-    attrs = { handoff_active: true }
-    attrs[:handoff_at] = Time.current if @instagram_conversation.handoff_at.blank?
-    if @instagram_conversation.update(attrs)
+    if @instagram_conversation.activate_handoff!
       redirect_to instagram_conversation_path(@instagram_conversation), notice: "Handoff activated."
     else
       redirect_to instagram_conversation_path(@instagram_conversation), alert: @instagram_conversation.errors.full_messages.to_sentence
@@ -50,7 +48,7 @@ class InstagramConversationsController < ApplicationController
   end
 
   def resolve_handoff
-    if @instagram_conversation.update(handoff_active: false)
+    if @instagram_conversation.resolve_handoff!
       redirect_to instagram_conversation_path(@instagram_conversation), notice: "Handoff resolved."
     else
       redirect_to instagram_conversation_path(@instagram_conversation), alert: @instagram_conversation.errors.full_messages.to_sentence

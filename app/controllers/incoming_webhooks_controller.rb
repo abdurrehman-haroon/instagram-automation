@@ -17,7 +17,6 @@ class IncomingWebhooksController < ApplicationController
 
   def show
     @incoming_webhook = IncomingWebhook.find(params[:id])
-    @related_message = InstagramMessage.find_by(platform_message_id: @incoming_webhook.message_id)
   end
 
   private

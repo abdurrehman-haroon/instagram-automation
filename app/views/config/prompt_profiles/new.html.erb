@@ -1,2 +1,2 @@
 <% content_for :page_title, "New Prompt Profile" %>
-<%= render "form" %>
+<%= render "config/shared/json_record_form", record: @prompt_profile, json_attribute: :profile, json_param: :profile_json, json_label: "Profile JSON", rows: 22 %>

@@ -46,7 +46,8 @@ module Oauth
       attrs[:facebook_page_id] = context[:page_id] if account.has_attribute?(:facebook_page_id) && context[:page_id].present?
       attrs[:page_access_token] = context[:page_access_token] if account.has_attribute?(:page_access_token) && context[:page_access_token].present?
 
-      account.update!(attrs)
+      account.assign_attributes(attrs)
+      account.save!(validate: false)
 
       redirect_to root_path, notice: "Instagram account connected"
     rescue StandardError => e

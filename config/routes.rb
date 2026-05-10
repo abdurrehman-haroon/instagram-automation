@@ -28,9 +28,7 @@ Rails.application.routes.draw do
   get "webhooks/meta/instagram", to: "instagram/webhook#verify"
   post "webhooks/meta/instagram", to: "instagram/webhook#receive"
 
-  resources :instagram_accounts, only: %i[index show]
   resource :instagram_settings, only: %i[show]
-  resources :instagram_contacts, only: %i[index show update]
   resources :instagram_conversations, only: %i[index show] do
     post :reset, on: :member
     patch :update_status, on: :member
@@ -38,43 +36,23 @@ Rails.application.routes.draw do
     patch :resolve_handoff, on: :member
     patch :update_contact, on: :member
   end
-  resources :instagram_messages, only: %i[index show]
   resources :instagram_comments, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]
-  resources :external_logs, only: %i[index show]
   resources :handoffs, only: %i[index show]
-  resources :statuses, except: %i[destroy show]
-  resources :dispositions, except: %i[destroy show]
-  resources :status_transitions, only: %i[index show]
 
   namespace :config do
     resource :business_content, only: %i[show edit update]
     resources :knowledge_chunks, only: %i[index] do
       post :rebuild, on: :collection
     end
-    get :effective, to: "effective_configs#show"
 
-    resources :prompt_profiles, only: %i[index new create edit update show] do
+    resources :prompt_profiles, only: %i[index new create edit update] do
       post :activate, on: :member
       post :duplicate, on: :member
     end
-    resources :messaging_policies, only: %i[index new create edit update show] do
+    resources :messaging_policies, only: %i[index new create edit update] do
       post :activate, on: :member
       post :duplicate, on: :member
-    end
-  end
-
-  namespace :api, defaults: { format: :json } do
-    resources :instagram_contacts, only: %i[index show create]
-
-    namespace :config do
-      resources :prompt_profiles, only: %i[index create update] do
-        post :activate, on: :member
-      end
-      resources :messaging_policies, only: %i[index create update] do
-        post :activate, on: :member
-      end
-      get :effective, to: "effective#show"
     end
   end
 

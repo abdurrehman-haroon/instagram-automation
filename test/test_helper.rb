@@ -1,6 +1,7 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+require "minitest/mock"
 
 ActiveJob::Base.queue_adapter = :test
 
@@ -26,6 +27,12 @@ class ActiveSupport::TestCase
         password_confirmation: "password123"
       )
     end
+  end
+
+  def sign_in_account(account = connected_account)
+    post "/login", params: { email: account.email, password: "password123" }
+    assert_redirected_to root_path
+    account
   end
 
   def with_env(values)

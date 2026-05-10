@@ -25,6 +25,7 @@
           <th>Role</th>
           <th>Status</th>
           <th>Disposition</th>
+          <th>Skip/Error</th>
           <th>Sender</th>
           <th>Comment Text</th>
           <th>Reply Text</th>
@@ -40,6 +41,7 @@
             <td><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
             <td><%= comment.status&.name || "-" %></td>
             <td><%= comment.disposition&.name || "-" %></td>
+            <td><%= truncate(comment.try(:skip_reason).presence || comment.try(:error_message).presence || "-", length: 80) %></td>
             <td>
               <%= comment.commenter_id || "-" %>
               <% if comment.commenter_username.present? %><br><small>@<%= comment.commenter_username %></small><% end %>

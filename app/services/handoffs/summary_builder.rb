@@ -1,0 +1,108 @@
+module Handoffs
+  class SummaryBuilder
+    RECENT_MESSAGES_LIMIT = 5
+
+    def initialize(conversation: nil, batch: nil, conversation_state: nil, inbound_message: nil, comment: nil, reason: nil)
+      @conversation = conversation
+      @batch = batch
+      @conversation_state = (conversation_state || conversation&.conversation_state || {}).deep_stringify_keys
+      @inbound_message = inbound_message
+      @comment = comment
+      @reason = reason
+    end
+
+    def call
+      comment ? comment_summary : conversation_summary
+    end
+
+    private
+
+    attr_reader :batch, :comment, :conversation, :conversation_state, :inbound_message, :reason
+
+    def conversation_summary
+      {
+        "customer" => customer_payload,
+        "conversation" => { "id" => conversation.id },
+        "product" => product_of_interest,
+        "handoff_reason" => conversation_handoff_reason,
+        "latest_customer_message" => latest_customer_message,
+        "collected_info" => collected_info,
+        "missing_info" => missing_info,
+        "recent_messages" => recent_messages
+      }
+    end
+
+    def comment_summary
+      {
+        "reason" => "Commenter requested human support",
+        "comment_text" => comment.comment_text,
+        "comment_id" => comment.comment_id,
+        "media_id" => comment.media_id,
+        "incoming_webhook_id" => comment.incoming_webhook_id,
+        "commenter_username" => comment.commenter_username,
+        "commenter_id" => comment.commenter_id
+      }.compact
+    end
+
+    def recent_messages
+      conversation.instagram_messages.recent_first.limit(RECENT_MESSAGES_LIMIT).map do |message|
+        {
+          "role" => message.role,
+          "direction" => message.direction,
+          "summary" => message.summary,
+          "timestamp" => message.timestamp
+        }.compact
+      end.reverse
+    end
+
+    def customer_payload
+      {
+        "display_name" => conversation.instagram_contact&.display_name,
+        "username" => conversation.instagram_contact&.username,
+        "ig_scoped_user_id" => conversation.instagram_contact&.ig_scoped_user_id
+      }.compact
+    end
+
+    def product_of_interest
+      value = conversation_state["product_reference_value"].to_s.strip
+      value.presence || "Not identified"
+    end
+
+    def conversation_handoff_reason
+      return "Customer asked to speak with a human." if reason.to_s == "user_requested_human"
+      return "Interested buyer with required contact details collected for human follow-up." if ready_for_followup?
+
+      "Customer inquiry needs human follow-up."
+    end
+
+    def latest_customer_message
+      text = batch&.latest_message&.content.to_s.strip
+      return text if text.present?
+
+      text = inbound_message&.content.to_s.strip
+      return text if text.present?
+
+      batch&.latest_message&.summary.to_s.strip.presence ||
+        inbound_message&.summary.to_s.strip.presence ||
+        "No text provided"
+    end
+
+    def collected_info
+      details = conversation_state.fetch("customer_details", {})
+      contact = conversation.instagram_contact
+      {
+        "phone" => details["phone"].to_s.strip.presence || contact&.phone_number,
+        "city" => details["city"].to_s.strip.presence || contact&.city
+      }.compact
+    end
+
+    def missing_info
+      details = collected_info
+      %w[phone city].select { |field| details[field].to_s.strip.blank? }
+    end
+
+    def ready_for_followup?
+      conversation_state["ready_for_human_followup"] == true
+    end
+  end
+end
