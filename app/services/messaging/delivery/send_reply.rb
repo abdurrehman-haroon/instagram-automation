@@ -11,14 +11,26 @@ module Messaging
         recipient_id = conversation.instagram_contact&.ig_scoped_user_id
         raise ArgumentError, "Conversation missing Instagram contact recipient id" if recipient_id.blank?
 
+        policy = Messaging::OutboundPolicy.new(
+          channel: "instagram_dm",
+          conversation: conversation,
+          instagram_account: account,
+          recipient_id: recipient_id,
+          reply_text: reply_text
+        )
+        if policy.blocked?
+          Rails.logger.warn("instagram_dm.outbound_blocked conversation_id=#{conversation.id} reason=#{policy.blocking_reason}")
+          raise Messaging::OutboundPolicy::BlockedError, policy.blocking_reason
+        end
+
         response = if quick_replies.present?
-          Messaging::Delivery::DirectMessenger.new(account: account).send_quick_reply_message!(
+          Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_quick_reply_message!(
             recipient_id: recipient_id,
             text: reply_text,
             quick_replies: quick_replies
           )
         else
-          Messaging::Delivery::DirectMessenger.new(account: account).send_text_message!(
+          Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_text_message!(
             recipient_id: recipient_id,
             text: reply_text
           )

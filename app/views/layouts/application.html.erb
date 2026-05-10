@@ -34,7 +34,7 @@
       </main>
     </div>
     <% else %>
-      <div style="max-width:420px;margin:48px auto;padding:0 16px;">
+      <div style="max-width:<%= controller_name == "legal" ? "880px" : "420px" %>;margin:48px auto;padding:0 16px;">
         <%= render "shared/flash" %>
         <%= yield %>
       </div>

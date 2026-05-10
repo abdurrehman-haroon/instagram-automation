@@ -7,6 +7,11 @@ Rails.application.routes.draw do
   post "login", to: "sessions#create"
   delete "logout", to: "sessions#destroy"
   resource :setup, only: %i[new create], controller: :setup
+  get "privacy", to: "legal#privacy"
+  get "terms", to: "legal#terms"
+  get "data-deletion", to: "legal#data_deletion"
+  post "meta/data_deletion", to: "meta/data_deletion#create"
+  get "permission-usage", to: "permission_usage#index"
 
   root "dashboard#index"
 

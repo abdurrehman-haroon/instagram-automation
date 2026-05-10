@@ -1,8 +1,9 @@
 module Messaging
   module Delivery
     class DirectMessenger
-      def initialize(account: InstagramAccount.singleton)
+      def initialize(account: InstagramAccount.singleton, conversation: nil)
         @account = account
+        @conversation = conversation
       end
 
       def send_text_message!(recipient_id:, text:)
@@ -22,12 +23,24 @@ module Messaging
       def send_message!(recipient_id:, message:)
         raise ArgumentError, "Instagram account is not connected" unless account.connected?
 
+        policy = Messaging::OutboundPolicy.new(
+          channel: "instagram_dm",
+          conversation: conversation,
+          instagram_account: account,
+          recipient_id: recipient_id,
+          reply_text: message[:text] || message["text"]
+        )
+        if policy.blocked?
+          Rails.logger.warn("instagram_dm.direct_send_blocked conversation_id=#{conversation&.id || '-'} reason=#{policy.blocking_reason}")
+          raise Messaging::OutboundPolicy::BlockedError, policy.blocking_reason
+        end
+
         client.post_json("/me/messages", body: request_body(recipient_id: recipient_id, message: message))
       end
 
       private
 
-      attr_reader :account
+      attr_reader :account, :conversation
 
       def client
         @client ||= MetaGraph::Client.new(access_token: messaging_access_token)

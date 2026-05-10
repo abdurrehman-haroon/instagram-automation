@@ -63,6 +63,7 @@ class ApplicationController < ActionController::Base
     return true if request.path.start_with?("/oauth/meta/")
     return true if request.path == login_path
     return true if request.path == setup_path || request.path == new_setup_path
+    return true if request.path.in?(["/privacy", "/terms", "/data-deletion", "/meta/data_deletion"])
 
     false
   rescue ActionController::UrlGenerationError

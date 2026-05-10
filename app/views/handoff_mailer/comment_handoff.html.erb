@@ -1,0 +1,12 @@
+<div style="font-family:Arial,Helvetica,sans-serif;color:#14233c;">
+  <h2>Faradini Comment Handoff</h2>
+  <p><strong>Reason:</strong> <%= @summary["reason"] || "Commenter requested human support" %></p>
+  <h3>Comment</h3>
+  <p><strong>Text:</strong> <%= @summary["comment_text"] || "-" %></p>
+  <p><strong>Comment ID:</strong> <%= @summary["comment_id"] || "-" %></p>
+  <p><strong>Media ID:</strong> <%= @summary["media_id"] || "-" %></p>
+  <p><strong>Incoming Webhook ID:</strong> <%= @summary["incoming_webhook_id"] || "-" %></p>
+  <h3>Commenter</h3>
+  <p><strong>Username:</strong> <%= @summary["commenter_username"] || "-" %></p>
+  <p><strong>ID:</strong> <%= @summary["commenter_id"] || "-" %></p>
+</div>

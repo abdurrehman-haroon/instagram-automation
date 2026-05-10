@@ -5,7 +5,20 @@ module Messaging
         @account = account
       end
 
-      def call(comment_id:, reply_text:)
+      def call(comment_id:, reply_text:, comment: nil, media_id: nil, parent_comment_id: nil)
+        policy = Messaging::OutboundPolicy.new(
+          channel: "instagram_comment",
+          comment: comment,
+          instagram_account: account,
+          media_id: media_id,
+          parent_comment_id: parent_comment_id || comment_id,
+          reply_text: reply_text
+        )
+        if policy.blocked?
+          Rails.logger.warn("instagram_comment.outbound_blocked comment_id=#{comment_id} reason=#{policy.blocking_reason}")
+          raise Messaging::OutboundPolicy::BlockedError, policy.blocking_reason
+        end
+
         client.post("/#{comment_id}/replies", body: { message: reply_text.to_s })
       end
 
@@ -19,4 +32,3 @@ module Messaging
     end
   end
 end
-

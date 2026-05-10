@@ -1,0 +1,14 @@
+Faradini Comment Handoff
+
+Reason
+- <%= @summary["reason"] || "Commenter requested human support" %>
+
+Comment
+- Text: <%= @summary["comment_text"] || "-" %>
+- Comment ID: <%= @summary["comment_id"] || "-" %>
+- Media ID: <%= @summary["media_id"] || "-" %>
+- Incoming Webhook ID: <%= @summary["incoming_webhook_id"] || "-" %>
+
+Commenter
+- Username: <%= @summary["commenter_username"] || "-" %>
+- ID: <%= @summary["commenter_id"] || "-" %>

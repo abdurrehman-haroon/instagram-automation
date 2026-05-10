@@ -1,0 +1,115 @@
+require "test_helper"
+
+module Instagram
+  class ProcessIncomingCommentJobTest < ActiveJob::TestCase
+    test "sample comment payload can send a reply" do
+      connected_account
+      webhook = comment_webhook(text: "price?", comment_id: "comment-send-1")
+      sent = false
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+        sent = true
+        { "id" => "assistant-comment-1" }
+      end
+
+      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      assert sent
+      assert_equal "comment_reply_sent", InstagramComment.find_by!(comment_id: "comment-send-1").status.slug
+    end
+
+    test "human keyword comment is skipped and emails handoff" do
+      connected_account
+      webhook = comment_webhook(text: "admin se baat karni hai", comment_id: "comment-human-1")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-human-1")
+      assert_equal "comment_reply_skipped", comment.status.slug
+      assert_equal "commenter_requested_human", comment.payload["reason"]
+      assert_equal 1, ActionMailer::Base.deliveries.length
+    end
+
+    test "missing media context skips and does not call graph" do
+      connected_account
+      webhook = comment_webhook(text: "price?", comment_id: "comment-no-media", media_id: nil)
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-no-media")
+      assert_equal "comment_reply_skipped", comment.status.slug
+      assert_equal "missing_owned_media_context", comment.payload["reason"]
+    end
+
+    test "business echo skips and does not call graph" do
+      account = connected_account
+      webhook = comment_webhook(text: "price?", comment_id: "comment-echo", from_id: account.ig_user_id)
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-echo")
+      assert_equal "comment_reply_skipped", comment.status.slug
+      assert_equal "self_authored_comment", comment.payload["reason"]
+    end
+
+    test "duplicate sent comment skips and does not call graph" do
+      connected_account
+      InstagramComment.create!(
+        comment_id: "comment-duplicate",
+        role: "customer",
+        status: InstagramComment.status_by_slug!("comment_reply_sent")
+      )
+      webhook = comment_webhook(text: "price?", comment_id: "comment-duplicate")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Messaging::Delivery::CommentReplier.stub(:new, fake_replier) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-duplicate")
+      assert_equal "comment_reply_sent", comment.status.slug
+      assert_equal "duplicate_comment_reply", comment.payload["reason"]
+    end
+
+    private
+
+    def comment_webhook(text:, comment_id:, from_id: "commenter-1", media_id: "media-1")
+      event = {
+        "from" => { "id" => from_id, "username" => "example_commenter" },
+        "comment" => { "id" => comment_id, "text" => text, "from" => { "id" => from_id, "username" => "example_commenter" } }
+      }
+      event["media"] = { "id" => media_id, "media_product_type" => "FEED" } if media_id
+
+      IncomingWebhook.create!(
+        source: "meta_instagram",
+        object_type: "instagram",
+        event_type: "comment",
+        entry_id: "17841400000000000",
+        sender_id: from_id,
+        message_id: comment_id,
+        signature_valid: true,
+        received_at: Time.current,
+        payload: {
+          "entry" => { "id" => "17841400000000000" },
+          "field" => "comments",
+          "event" => event
+        }
+      )
+    end
+  end
+end

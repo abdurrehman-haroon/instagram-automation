@@ -35,4 +35,14 @@ module ApplicationHelper
     }
     map.fetch(tone, map[:default])
   end
+
+  def permission_usage_location(permission)
+    {
+      "instagram_basic" => "Meta OAuth account connection",
+      "instagram_manage_messages" => "Instagram DM webhooks and DM replies",
+      "instagram_manage_comments" => "Instagram comment webhooks and owned-media comment replies",
+      "pages_show_list" => "Facebook Page lookup during Meta OAuth",
+      "pages_read_engagement" => "Facebook Page and Instagram account linkage lookup"
+    }.fetch(permission.to_s, "Meta integration")
+  end
 end

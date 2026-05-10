@@ -214,20 +214,42 @@ module Instagram
     end
 
     def valid_signature?(raw_body)
+      if signature_verification_disabled?
+        Rails.logger.warn("instagram_webhook.signature_verification_disabled")
+        return true
+      end
+
       app_secret = ENV["META_APP_SECRET"].to_s
       signature = request.headers["X-Hub-Signature-256"].to_s
-      return true if app_secret.blank? || signature.blank?
+      if app_secret.blank?
+        Rails.logger.warn("instagram_webhook.signature_missing_app_secret")
+        return false
+      end
+      if signature.blank?
+        Rails.logger.warn("instagram_webhook.signature_missing_header")
+        return false
+      end
 
       expected = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", app_secret, raw_body)
-      return false unless expected.bytesize == signature.bytesize
+      unless expected.bytesize == signature.bytesize
+        Rails.logger.warn("instagram_webhook.signature_invalid")
+        return false
+      end
 
-      ActiveSupport::SecurityUtils.secure_compare(expected, signature)
+      valid = ActiveSupport::SecurityUtils.secure_compare(expected, signature)
+      Rails.logger.public_send(valid ? :info : :warn, "instagram_webhook.signature_#{valid ? 'valid' : 'invalid'}")
+      valid
     end
 
     def enforce_signature?
+      return false if signature_verification_disabled?
       return ActiveModel::Type::Boolean.new.cast(ENV["META_ENFORCE_WEBHOOK_SIGNATURE"]) if ENV.key?("META_ENFORCE_WEBHOOK_SIGNATURE")
 
       Rails.env.production?
+    end
+
+    def signature_verification_disabled?
+      ActiveModel::Type::Boolean.new.cast(ENV["META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION"])
     end
   end
 end

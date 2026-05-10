@@ -10,4 +10,15 @@ class HandoffMailer < ApplicationMailer
       subject: "Buyer handoff ##{conversation_id}: #{customer_name}"
     )
   end
+
+  def comment_handoff
+    @comment = params.fetch(:comment)
+    @summary = params.fetch(:summary)
+
+    label = @summary["commenter_username"].presence || @summary["commenter_id"].presence || @comment.comment_id
+    mail(
+      to: params.fetch(:recipient),
+      subject: "Comment handoff: #{label.to_s.start_with?('@') ? label : "@#{label}"}"
+    )
+  end
 end
