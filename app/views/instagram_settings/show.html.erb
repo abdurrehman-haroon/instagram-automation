@@ -1,22 +1,29 @@
 <% content_for :page_title, "Instagram Settings" %>
-<div class="card">
-  <p><strong>IG User ID:</strong> <%= @instagram_account.ig_user_id || "-" %></p>
-  <p><strong>Facebook Page ID:</strong> <%= @instagram_account.facebook_page_id || "-" %></p>
-  <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
+
+<%= render "shared/ui/card" do %>
+  <div class="key-value-grid">
+    <p><strong>IG User ID:</strong> <%= @instagram_account.ig_user_id || "-" %></p>
+    <p><strong>Facebook Page ID:</strong> <%= @instagram_account.facebook_page_id || "-" %></p>
+    <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
+    <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || "-" %></p>
+    <p><strong>Access token present:</strong> <span class="<%= badge_class(@instagram_account.access_token.present? ? :success : :danger) %>"><%= @instagram_account.access_token.present? ? "Yes" : "No" %></span></p>
+    <p><strong>Page token present:</strong> <span class="<%= badge_class(@instagram_account.page_access_token.present? ? :success : :danger) %>"><%= @instagram_account.page_access_token.present? ? "Yes" : "No" %></span></p>
+  </div>
+
   <% if @instagram_account.email.blank? %>
     <p><span class="<%= badge_class(:warning) %>">Handoff emails cannot be sent until an email is configured.</span></p>
   <% end %>
-  <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || "-" %></p>
-  <p><strong>Access token present:</strong> <span class="<%= badge_class(@instagram_account.access_token.present? ? :success : :danger) %>"><%= @instagram_account.access_token.present? ? "Yes" : "No" %></span></p>
-  <p><strong>Page token present:</strong> <span class="<%= badge_class(@instagram_account.page_access_token.present? ? :success : :danger) %>"><%= @instagram_account.page_access_token.present? ? "Yes" : "No" %></span></p>
-  <p><%= link_to "Reconnect Instagram", oauth_meta_start_path, class: "button" %></p>
-</div>
 
-<div class="card">
-  <h2 style="margin-top:0;">Meta Review Links</h2>
-  <p style="color:#64748b;margin-top:.25rem;">Use these public URLs in Meta App Review and business verification materials.</p>
+  <div class="actions-row">
+    <%= link_to "Reconnect Instagram", oauth_meta_start_path, class: button_class(:secondary) %>
+  </div>
+<% end %>
 
-  <div class="table-wrap">
+<%= render "shared/ui/card" do %>
+  <h2>Meta Review Links</h2>
+  <p class="meta">Use these public URLs in Meta App Review and business verification materials.</p>
+
+  <%= render "shared/ui/table_shell" do %>
     <table class="table">
       <thead>
         <tr>
@@ -29,24 +36,24 @@
         <tr>
           <td>Privacy Policy</td>
           <td><code><%= privacy_url %></code></td>
-          <td><%= link_to "Open", privacy_path, class: "button" %></td>
+          <td><%= link_to "Open", privacy_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
           <td>Terms</td>
           <td><code><%= terms_url %></code></td>
-          <td><%= link_to "Open", terms_path, class: "button" %></td>
+          <td><%= link_to "Open", terms_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
           <td>Data Deletion</td>
           <td><code><%= data_deletion_url %></code></td>
-          <td><%= link_to "Open", data_deletion_path, class: "button" %></td>
+          <td><%= link_to "Open", data_deletion_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
           <td>Permission Usage</td>
           <td><code><%= permission_usage_url %></code></td>
-          <td><%= link_to "Open", permission_usage_path, class: "button" %></td>
+          <td><%= link_to "Open", permission_usage_path, class: button_class(:ghost) %></td>
         </tr>
       </tbody>
     </table>
-  </div>
-</div>
+  <% end %>
+<% end %>

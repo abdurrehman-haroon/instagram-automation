@@ -1,6 +1,6 @@
 <% content_for :page_title, "Incoming Webhooks" %>
 
-<div class="card">
+<%= render "shared/ui/card" do %>
   <%= form_with url: incoming_webhooks_path, method: :get, local: true do %>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;">
       <%= text_field_tag :source, params[:source], class: "input", placeholder: "Source" %>
@@ -13,11 +13,10 @@
     </div>
     <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
-</div>
+<% end %>
 
-<div style="height:1rem"></div>
-<div class="card table-wrap">
-  <%= render "shared/ui/section_header", title: "Webhook Events" %>
+<div class="divider"></div>
+<%= render "shared/ui/table_shell", title: "Webhook Events" do %>
   <% if @incoming_webhooks.any? %>
     <table class="table"><thead><tr><th>Source</th><th>Event</th><th>Sender</th><th>Recipient</th><th>Message ID</th><th>Signature</th><th>Received</th><th></th></tr></thead><tbody>
     <% @incoming_webhooks.each do |webhook| %>
@@ -27,4 +26,4 @@
   <% else %>
     <%= render "shared/ui/empty_state", title: "No webhook events", description: "Check your Meta webhook setup and retry." %>
   <% end %>
-</div>
+<% end %>

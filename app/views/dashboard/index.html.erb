@@ -13,16 +13,15 @@
   <%= render "shared/ui/metric_card", label: "Latest Webhook", value: (@metrics[:latest_webhook_at]&.to_fs(:long) || "None") %>
 </div>
 
-<div style="height: 1rem;"></div>
-<div class="card">
+<div class="divider"></div>
+<%= render "shared/ui/card" do %>
   <%= render "shared/ui/section_header", title: "Active Runtime Config" %>
   <p>Policy: <%= @metrics[:active_policy]&.key || "None" %> <%= @metrics[:active_policy]&.version ? "v#{@metrics[:active_policy].version}" : "" %></p>
   <p>Prompt profile: <%= @metrics[:active_profile]&.key || "None" %> <%= @metrics[:active_profile]&.version ? "v#{@metrics[:active_profile].version}" : "" %></p>
-</div>
+<% end %>
 
-<div style="height: 1rem;"></div>
-<div class="card table-wrap">
-  <%= render "shared/ui/section_header", title: "Recent Conversations" %>
+<div class="divider"></div>
+<%= render "shared/ui/table_shell", title: "Recent Conversations" do %>
   <% if @recent_conversations.any? %>
     <table class="table"><thead><tr><th>Customer</th><th>Username</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message At</th><th></th></tr></thead><tbody>
     <% @recent_conversations.each do |conversation| %>
@@ -32,4 +31,4 @@
   <% else %>
     <%= render "shared/ui/empty_state", title: "No conversations yet", description: "New conversations will appear here." %>
   <% end %>
-</div>
+<% end %>

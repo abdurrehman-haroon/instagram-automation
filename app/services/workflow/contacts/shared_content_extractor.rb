@@ -1,7 +1,7 @@
 module Workflow
   module Contacts
     class SharedContentExtractor
-      SUPPORTED_ATTACHMENT_TYPES = %w[share ig_post].freeze
+      SUPPORTED_ATTACHMENT_TYPES = %w[share ig_post template].freeze
 
       def call(message_payload:)
         grouped = {}
@@ -23,6 +23,29 @@ module Workflow
           item["title"] ||= payload["title"].presence
           item["asset_url"] ||= payload["url"].presence
           item["source_attachment_types"] << attachment["type"].to_s
+        end
+
+        if message_payload["story"].is_a?(Hash)
+          story = message_payload["story"]
+          story_id = story["id"].presence || story["url"].presence
+          grouped["story_#{story_id || grouped.length + 1}"] = {
+            "content_type" => "story",
+            "media_id" => story["id"].presence,
+            "title" => story["title"].presence || "Instagram story",
+            "asset_url" => story["url"].presence,
+            "source_attachment_types" => [ "story" ]
+          }.compact
+        end
+
+        if message_payload["reply_to"].is_a?(Hash)
+          reply_to = message_payload["reply_to"]
+          reply_id = reply_to["mid"].presence || reply_to["id"].presence
+          grouped["reply_to_#{reply_id || grouped.length + 1}"] = {
+            "content_type" => "reply",
+            "media_id" => reply_id,
+            "title" => "Instagram reply context",
+            "source_attachment_types" => [ "reply_to" ]
+          }.compact
         end
 
         grouped.values.map do |item|

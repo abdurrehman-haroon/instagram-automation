@@ -1,23 +1,23 @@
 <% content_for :page_title, "Conversations" %>
 <% content_for :page_description, "Monitor customer intent, handoff status, and data completeness." %>
 
-<div class="card">
+<%= render "shared/ui/card" do %>
   <%= form_with url: instagram_conversations_path, method: :get, local: true do %>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;">
       <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, IG ID", class: "input" %>
       <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
       <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, params[:disposition_id]), include_blank: "All dispositions", class: "select" %>
       <%= select_tag :handoff_active, options_for_select([["Any handoff", ""], ["Active", "true"], ["Inactive", "false"]], params[:handoff_active]), class: "select" %>
-      <label><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
-      <label><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
-      <label><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
+      <label class="meta"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
+      <label class="meta"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
+      <label class="meta"><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
     </div>
     <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
-</div>
+<% end %>
 
-<div style="height:1rem"></div>
-<div class="card table-wrap">
+<div class="divider"></div>
+<%= render "shared/ui/table_shell", title: "Conversations" do %>
   <table class="table">
     <thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th>City</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message</th><th>State Summary</th><th></th></tr></thead>
     <tbody>
@@ -38,4 +38,4 @@
       <% end %>
     </tbody>
   </table>
-</div>
+<% end %>

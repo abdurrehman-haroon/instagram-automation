@@ -344,9 +344,17 @@ module Workflow
 
     def reference_value_for(type:, facts:)
       return batch.external_product_links.first if type == "external_link" && batch.external_product_links.any?
-      return batch.shared_content.first&.dig("media_id") if type == "instagram_reference" && batch.shared_content.any?
+      return instagram_reference_value if type == "instagram_reference" && batch.shared_content.any?
 
       facts["product_reference_value"]
+    end
+
+    def instagram_reference_value
+      item = batch.shared_content.first || {}
+      item["media_id"].presence ||
+        item["asset_url"].presence ||
+        item["title"].presence ||
+        item["content_type"].presence
     end
   end
 end

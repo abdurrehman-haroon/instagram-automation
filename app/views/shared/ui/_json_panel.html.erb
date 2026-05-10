@@ -1,4 +1,4 @@
 <details class="card" data-controller="collapse">
-  <summary><strong><%= title %></strong></summary>
-  <pre class="json"><%= pretty_json(value) %></pre>
+  <summary><strong><%= local_assigns[:title] || "JSON" %></strong></summary>
+  <pre class="json"><%= pretty_json(local_assigns[:value]) %></pre>
 </details>

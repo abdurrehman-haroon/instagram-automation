@@ -8,11 +8,14 @@
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body>
+  <body data-controller="theme">
     <% if logged_in? %>
     <div class="app-shell">
       <aside class="sidebar">
-        <div style="font-weight:700; margin-bottom: 1rem;">IG DM Admin</div>
+        <div class="row" style="margin-bottom: 1rem;">
+          <div style="font-weight:700;">IG DM Admin</div>
+          <button class="button" type="button" data-theme-target="toggle" data-action="theme#toggle">Dark</button>
+        </div>
         <%= render "shared/sidebar" %>
       </aside>
       <main class="main">
@@ -20,10 +23,10 @@
           <div>
             <h1 style="margin:0;"><%= content_for?(:page_title) ? yield(:page_title) : "Dashboard" %></h1>
             <% if content_for?(:page_description) %>
-              <p style="margin:.2rem 0 0;color:#64748b;"><%= yield(:page_description) %></p>
+              <p class="page-subtitle"><%= yield(:page_description) %></p>
             <% end %>
           </div>
-          <div style="display:flex; gap:.6rem; align-items:center;">
+          <div class="row" style="justify-content:flex-end;">
             <%= yield(:page_actions) if content_for?(:page_actions) %>
             <%= button_to "Logout", logout_path, method: :delete, class: "button" %>
           </div>

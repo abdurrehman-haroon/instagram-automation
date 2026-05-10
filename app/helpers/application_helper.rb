@@ -45,4 +45,14 @@ module ApplicationHelper
       "pages_read_engagement" => "Facebook Page and Instagram account linkage lookup"
     }.fetch(permission.to_s, "Meta integration")
   end
+
+  def button_class(variant = :default)
+    map = {
+      default: "button",
+      primary: "button primary",
+      subtle: "button",
+      danger: "button"
+    }
+    map.fetch(variant, map[:default])
+  end
 end

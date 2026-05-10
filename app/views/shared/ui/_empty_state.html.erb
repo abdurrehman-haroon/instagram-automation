@@ -1,4 +1,4 @@
 <div class="card" style="text-align:center;padding:1.5rem;">
-  <h3 style="margin:0 0 .35rem;"><%= title %></h3>
-  <p style="margin:0;color:#64748b;"><%= description %></p>
+  <h3 style="margin:0 0 .35rem;"><%= local_assigns[:title] || "Nothing here yet" %></h3>
+  <p class="meta" style="margin:0;"><%= local_assigns[:description] || "No records to display." %></p>
 </div>

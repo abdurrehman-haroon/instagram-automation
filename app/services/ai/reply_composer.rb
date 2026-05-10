@@ -101,6 +101,9 @@ module Ai
         latest_customer_message:
         #{batch.latest_message&.content.to_s.presence || "[no text]"}
 
+        inbound_batch_context:
+        #{batch.assistant_input.to_s.presence || "- none"}
+
         recent_history:
         #{recent_history_text}
 
@@ -112,6 +115,7 @@ module Ai
         - For request_product_reference: if reference is image-only or unclear, explicitly say you cannot identify products from images; ask for a usable product reference (custom-order link or exact Instagram post/story/highlight/item reference).
         - For request_custom_order_link: ask only for the product link needed for custom-order review; do not ask for phone/city in this turn.
         - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item) and optional size/variation if needed; do not ask for a UK website link.
+        - For collect_product_context: the Instagram reference in inbound_batch_context is already usable; do not ask which product/post it is. Ask at most one missing detail such as size, variation, phone, or city.
         - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
         - For answer_faq: answer from provided business_context only.
         - For soft_close: brief polite close without pushing contact collection.
@@ -160,6 +164,8 @@ module Ai
         "routing_status" => state_summary["routing_status"],
         "product_reference_type" => state_summary["product_reference_type"],
         "has_product_reference" => state_summary["product_reference_value"].to_s.strip.present?,
+        "current_product_reference_value" => state_summary["product_reference_value"].to_s.strip.presence,
+        "batch_product_references" => batch_product_references,
         "missing_details" => {
           "phone" => state_summary.dig("customer_details", "phone").to_s.strip.blank?,
           "city" => state_summary.dig("customer_details", "city").to_s.strip.blank?,
@@ -180,6 +186,17 @@ module Ai
             "low_intent" => classification.dig("signals", "low_intent")
           }
         }
+      }
+    end
+
+    def batch_product_references
+      {
+        "instagram" => Array(batch.shared_content).map do |item|
+          next unless item.is_a?(Hash)
+
+          item.slice("content_type", "media_id", "title", "asset_url").compact
+        end.compact,
+        "external_links" => Array(batch.external_product_links).map(&:to_s).reject(&:blank?)
       }
     end
   end

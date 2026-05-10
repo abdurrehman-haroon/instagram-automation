@@ -1,5 +1,5 @@
 <div class="card">
-  <div style="color:#64748b;font-size:.85rem;"><%= label %></div>
-  <strong><%= value %></strong>
-  <% if local_assigns[:hint].present? %><div style="color:#64748b;font-size:.8rem;margin-top:.2rem;"><%= hint %></div><% end %>
+  <div class="meta"><%= local_assigns[:label] || "Metric" %></div>
+  <strong><%= local_assigns.key?(:value) ? local_assigns[:value] : "-" %></strong>
+  <% if local_assigns[:hint].present? %><div class="meta" style="margin-top:.2rem;"><%= local_assigns[:hint] %></div><% end %>
 </div>

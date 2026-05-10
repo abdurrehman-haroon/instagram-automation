@@ -1,13 +1,16 @@
 <% content_for :page_title, "Webhook ##{@incoming_webhook.id}" %>
-<div class="card">
-  <p><strong>Source:</strong> <%= @incoming_webhook.source %></p>
-  <p><strong>Object:</strong> <%= @incoming_webhook.object_type %></p>
-  <p><strong>Event:</strong> <%= @incoming_webhook.event_type %></p>
-  <p><strong>Entry:</strong> <%= @incoming_webhook.entry_id %></p>
-  <p><strong>Sender:</strong> <%= @incoming_webhook.sender_id %></p>
-  <p><strong>Recipient:</strong> <%= @incoming_webhook.recipient_id %></p>
-  <p><strong>Message ID:</strong> <%= @incoming_webhook.message_id %></p>
-  <p><strong>Signature:</strong> <%= @incoming_webhook.signature_valid %></p>
-</div>
-<div style="height:1rem"></div>
+
+<%= render "shared/ui/card" do %>
+  <div class="key-value-grid">
+    <p><strong>Source:</strong> <%= @incoming_webhook.source %></p>
+    <p><strong>Object:</strong> <%= @incoming_webhook.object_type %></p>
+    <p><strong>Event:</strong> <%= @incoming_webhook.event_type %></p>
+    <p><strong>Entry:</strong> <%= @incoming_webhook.entry_id %></p>
+    <p><strong>Sender:</strong> <%= @incoming_webhook.sender_id %></p>
+    <p><strong>Recipient:</strong> <%= @incoming_webhook.recipient_id %></p>
+    <p><strong>Message ID:</strong> <%= @incoming_webhook.message_id %></p>
+    <p><strong>Signature:</strong> <span class="<%= badge_class(@incoming_webhook.signature_valid ? :success : :danger) %>"><%= @incoming_webhook.signature_valid %></span></p>
+  </div>
+<% end %>
+
 <%= render "shared/ui/json_panel", title: "Webhook payload", value: @incoming_webhook.payload %>

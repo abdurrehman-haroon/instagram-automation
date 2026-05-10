@@ -1,22 +1,41 @@
 <% content_for :page_title, "Prompt Profiles" %>
 <% content_for :page_actions do %>
-  <%= link_to "New Profile", new_config_prompt_profile_path, class: "button primary" %>
+  <%= link_to "New Profile", new_config_prompt_profile_path, class: button_class(:primary) %>
 <% end %>
 
-<div class="card table-wrap"><table class="table"><thead><tr><th>Key</th><th>Version</th><th>Active</th><th>Name</th><th>Description</th><th>Updated</th><th></th></tr></thead><tbody>
-<% @prompt_profiles.each do |profile| %>
-  <tr>
-    <td><%= profile.key %></td>
-    <td><%= profile.version %></td>
-    <td><span class="<%= badge_class(profile.is_active ? :success : :muted) %>"><%= profile.is_active ? "Active" : "Inactive" %></span></td>
-    <td><%= profile.name %></td>
-    <td><%= profile.description %></td>
-    <td><%= profile.updated_at.to_fs(:long) %></td>
-    <td>
-      <%= link_to "Edit", edit_config_prompt_profile_path(profile), class: "button" %>
-      <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, class: "button" %>
-      <%= button_to "Duplicate", duplicate_config_prompt_profile_path(profile), method: :post, class: "button" %>
-    </td>
-  </tr>
+<%= render "shared/ui/card" do %>
+  <%= render "shared/ui/table_shell" do %>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Key</th>
+          <th>Version</th>
+          <th>Active</th>
+          <th>Name</th>
+          <th>Description</th>
+          <th>Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @prompt_profiles.each do |profile| %>
+          <tr>
+            <td><%= profile.key %></td>
+            <td><%= profile.version %></td>
+            <td><span class="<%= badge_class(profile.is_active ? :success : :muted) %>"><%= profile.is_active ? "Active" : "Inactive" %></span></td>
+            <td><%= profile.name %></td>
+            <td><%= profile.description %></td>
+            <td><%= profile.updated_at.to_fs(:long) %></td>
+            <td>
+              <div class="actions-row">
+                <%= link_to "Edit", edit_config_prompt_profile_path(profile), class: button_class(:ghost) %>
+                <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, class: button_class(:secondary) %>
+                <%= button_to "Duplicate", duplicate_config_prompt_profile_path(profile), method: :post, class: button_class(:secondary) %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
 <% end %>
-</tbody></table></div>

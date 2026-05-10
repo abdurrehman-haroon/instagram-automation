@@ -1,0 +1,4 @@
+<% classes = ["card", local_assigns[:class]].compact.join(" ") %>
+<div class="<%= classes %>">
+  <%= yield %>
+</div>

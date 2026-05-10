@@ -1,0 +1,10 @@
+<div class="modal-backdrop" data-controller="modal" data-modal-target="backdrop" data-action="click->modal#closeOnBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head row">
+      <h3 id="modal-title" style="margin:0;"><%= local_assigns[:title] || "Dialog" %></h3>
+      <button type="button" class="button" data-action="click->modal#close">Close</button>
+    </div>
+    <div class="modal-body"><%= local_assigns[:body] %></div>
+    <div class="modal-foot"><%= local_assigns[:footer] %></div>
+  </div>
+</div>

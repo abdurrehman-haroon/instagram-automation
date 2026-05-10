@@ -1,7 +1,7 @@
 <% content_for :page_title, "Instagram Comments" %>
 <% content_for :page_description, "Monitor incoming comment events and automated comment replies." %>
 
-<div class="card">
+<%= render "shared/ui/card" do %>
   <%= form_with url: instagram_comments_path, method: :get, local: true do %>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;">
       <%= text_field_tag :q, params[:q], class: "input", placeholder: "Search comment ID, comment text, or reply text" %>
@@ -11,11 +11,10 @@
     </div>
     <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
-</div>
+<% end %>
 
-<div style="height:1rem"></div>
-<div class="card table-wrap">
-  <%= render "shared/ui/section_header", title: "Comments" %>
+<div class="divider"></div>
+<%= render "shared/ui/table_shell", title: "Comments" do %>
   <% if @instagram_comments.any? %>
     <table class="table">
       <thead>
@@ -25,7 +24,6 @@
           <th>Role</th>
           <th>Status</th>
           <th>Disposition</th>
-          <th>Skip/Error</th>
           <th>Sender</th>
           <th>Comment Text</th>
           <th>Reply Text</th>
@@ -41,11 +39,7 @@
             <td><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
             <td><%= comment.status&.name || "-" %></td>
             <td><%= comment.disposition&.name || "-" %></td>
-            <td><%= truncate(comment.try(:skip_reason).presence || comment.try(:error_message).presence || "-", length: 80) %></td>
-            <td>
-              <%= comment.commenter_id || "-" %>
-              <% if comment.commenter_username.present? %><br><small>@<%= comment.commenter_username %></small><% end %>
-            </td>
+            <td><%= comment.commenter_id || "-" %><% if comment.commenter_username.present? %><br><span class="meta">@<%= comment.commenter_username %></span><% end %></td>
             <td><%= truncate(comment.comment_text.presence || "-", length: 100) %></td>
             <td><%= truncate(comment.reply_text.presence || "-", length: 90) %></td>
             <td><%= comment.created_at.to_fs(:long) %></td>
@@ -57,4 +51,4 @@
   <% else %>
     <%= render "shared/ui/empty_state", title: "No comments found", description: "No comment events match the current filters." %>
   <% end %>
-</div>
+<% end %>

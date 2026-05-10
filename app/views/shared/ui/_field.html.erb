@@ -1,0 +1,10 @@
+<div>
+  <% field_id = local_assigns[:id] %>
+  <% if field_id.present? %>
+    <label for="<%= field_id %>" class="meta" style="display:block;margin-bottom:.35rem;"><%= local_assigns[:label] || "Field" %></label>
+  <% else %>
+    <label class="meta" style="display:block;margin-bottom:.35rem;"><%= local_assigns[:label] || "Field" %></label>
+  <% end %>
+  <%= yield %>
+  <% if local_assigns[:hint].present? %><p class="meta" style="margin:.35rem 0 0;"><%= local_assigns[:hint] %></p><% end %>
+</div>

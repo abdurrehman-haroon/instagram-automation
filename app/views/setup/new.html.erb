@@ -1,11 +1,22 @@
 <% content_for :title, "Initial Setup" %>
-<div class="card">
-  <h2 style="margin-top:0;">Set up admin account</h2>
-  <p style="color:#64748b;">Create the single admin login for this app.</p>
+
+<%= render "shared/ui/card" do %>
+  <h2>Set Up Admin Account</h2>
+  <p class="meta">Create the single admin login for this app.</p>
+
   <%= form_with model: @account, url: setup_path, method: :post, local: true do |f| %>
-    <p><%= f.label :email %><%= f.email_field :email, class: "input", required: true, autofocus: true %></p>
-    <p><%= f.label :password %><%= f.password_field :password, class: "input", required: true %></p>
-    <p><%= f.label :password_confirmation %><%= f.password_field :password_confirmation, class: "input", required: true %></p>
-    <p><%= f.submit "Create admin account", class: "button primary" %></p>
+    <%= render "shared/ui/field", label: "Email" do %>
+      <%= f.email_field :email, class: "input", required: true, autofocus: true %>
+    <% end %>
+
+    <%= render "shared/ui/field", label: "Password" do %>
+      <%= f.password_field :password, class: "input", required: true %>
+    <% end %>
+
+    <%= render "shared/ui/field", label: "Password confirmation" do %>
+      <%= f.password_field :password_confirmation, class: "input", required: true %>
+    <% end %>
+
+    <%= f.submit "Create admin account", class: button_class(:primary) %>
   <% end %>
-</div>
+<% end %>
