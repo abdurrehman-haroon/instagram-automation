@@ -35,12 +35,7 @@ module Ai
     def call
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       validator = Ai::OutputValidator.new(llm: llm)
-      raw_response = llm.chat(
-        messages: chat_messages,
-        system: prompt_instructions(validator: validator),
-        model: model_name,
-        **chat_options
-      ).chat_completion.to_s
+      raw_response = chat_completion(validator: validator)
 
       result = validator.call(raw_text: raw_response)
       result["llm_metadata"] = {
@@ -65,6 +60,26 @@ module Ai
       return [ { role: "user", parts: [ { text: prompt_body } ] } ] if provider_name == "gemini"
 
       [ { role: "user", content: prompt_body } ]
+    end
+
+    def chat_completion(validator:)
+      if provider_name == "gemini"
+        return llm.chat(
+          messages: chat_messages,
+          system: prompt_instructions(validator: validator),
+          model: model_name,
+          **chat_options
+        ).chat_completion.to_s
+      end
+
+      llm.chat(
+        messages: [
+          { role: "system", content: prompt_instructions(validator: validator) },
+          *chat_messages
+        ],
+        model: model_name,
+        **chat_options
+      ).chat_completion.to_s
     end
 
     def prompt_instructions(validator:)

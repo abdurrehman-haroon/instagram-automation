@@ -1,8 +1,6 @@
 require "json"
 
 module MetaGraph
-  class Error < StandardError; end
-
   class Client
     include HTTParty
 

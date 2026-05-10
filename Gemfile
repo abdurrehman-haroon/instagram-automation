@@ -14,6 +14,7 @@ gem "httparty"
 gem "faraday"
 gem "json-schema"
 gem "langchainrb"
+gem "ruby-openai", "~> 6.3"
 # Media uploads
 gem "cloudinary"
 # Use the Puma web server [https://github.com/puma/puma]

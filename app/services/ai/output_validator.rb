@@ -54,7 +54,6 @@ module Ai
 
     def normalize_text(text)
       body = text.to_s.squish
-      return fallback_payload["reply_text"] if body.blank?
 
       body.truncate(320)
     end
@@ -88,6 +87,5 @@ module Ai
     def normalize_boolean(value)
       ActiveModel::Type::Boolean.new.cast(value)
     end
-
   end
 end

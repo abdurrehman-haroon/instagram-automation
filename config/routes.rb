@@ -1,6 +1,11 @@
 require "sidekiq/web"
 
 Rails.application.routes.draw do
+  sidekiq_authenticated = lambda do |request|
+    account_id = request.session[:instagram_account_id] || request.session["instagram_account_id"]
+    account_id.present? && InstagramAccount.exists?(id: account_id)
+  end
+
   get "up" => "rails/health#show", as: :rails_health_check
 
   get "login", to: "sessions#new"
@@ -73,7 +78,10 @@ Rails.application.routes.draw do
     end
   end
 
-  constraints(lambda { |request| request.session[:instagram_account_id].present? }) do
+  constraints(sidekiq_authenticated) do
     mount Sidekiq::Web => "/sidekiq"
   end
+
+  get "/sidekiq", to: redirect("/login")
+  get "/sidekiq/*path", to: redirect("/login")
 end
