@@ -4,7 +4,7 @@ module MetaGraph
   class Client
     include HTTParty
 
-    base_uri "#{ENV.fetch("META_GRAPH_BASE", "https://graph.facebook.com").delete_suffix("/")}/#{ENV.fetch("GRAPH_API_VERSION", "v19.0")}"
+    base_uri "#{ENV.fetch("META_GRAPH_BASE", "https://graph.facebook.com").delete_suffix("/")}/#{ENV.fetch("GRAPH_API_VERSION", "v25.0")}"
 
     def initialize(access_token:)
       @access_token = access_token

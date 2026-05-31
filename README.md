@@ -50,28 +50,30 @@ Core Meta:
 
 - `META_APP_ID`
 - `META_APP_SECRET`
+- `META_WEBHOOK_APP_SECRET`
 - `META_REDIRECT_URI`
 - `META_WEBHOOK_VERIFY_TOKEN`
 
 Graph:
 
 - `META_GRAPH_BASE` (default: `https://graph.facebook.com`)
-- `GRAPH_API_VERSION` (default: `v19.0`)
+- `GRAPH_API_VERSION` (default: `v25.0`)
 
 Messaging:
 
 - `INSTAGRAM_SEND_REPLIES` (`true`/`false`)
 - `FACEBOOK_PAGE_ID` (optional page selection hint)
 
-Webhook:
+AI:
 
-- `META_ENFORCE_WEBHOOK_SIGNATURE` (`true`/`false`, default production true)
-
-Ollama:
-
-- `OLLAMA_BASE_URL` (example: `http://192.168.56.1:11434`)
-- `OLLAMA_MODEL` (example: `qwen2.5:0.5b`)
-- `OLLAMA_NUM_PREDICT` (default: `60`)
+- `GROQ_API_KEY`
+- `GROQ_BASE_URL` (default: `https://api.groq.com/openai`)
+- `GROQ_MODEL`
+- `GROQ_MAX_TOKENS` (default: `700`)
+- `AI_TEMPERATURE` (default: `0.2`)
+- `GEMINI_API_KEY` (embeddings only)
+- `GEMINI_EMBEDDING_MODEL` (default: `gemini-embedding-001`)
+- `AI_EMBEDDING_DIMENSIONS` (default: `768`)
 
 Business content:
 

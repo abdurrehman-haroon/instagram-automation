@@ -199,10 +199,10 @@ show_status() {
   echo "  ngrok API: $NGROK_API_URL"
   echo
   echo "Useful commands:"
-  echo "  docker-compose logs -f web"
-  echo "  docker-compose logs -f sidekiq"
-  echo "  docker-compose logs -f ngrok"
-  echo "  docker-compose down"
+  echo "  docker compose logs -f web"
+  echo "  docker compose logs -f sidekiq"
+  echo "  docker compose logs -f ngrok"
+  echo "  docker compose down"
 }
 
 ensure_ngrok_authtoken
@@ -218,7 +218,7 @@ if NGROK_BASE_URL="$(wait_for_ngrok_url)"; then
 else
   echo "Warning: Could not detect ngrok URL from $NGROK_API_URL"
   echo "Check the ngrok container logs:"
-  echo "  docker-compose logs -f ngrok"
+  echo "  docker compose logs -f ngrok"
   exit 1
 fi
 

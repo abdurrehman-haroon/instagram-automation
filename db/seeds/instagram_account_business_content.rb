@@ -1,4 +1,9 @@
 account = InstagramAccount.singleton
+if account.password_digest.blank?
+  account.email = "admin@example.com"
+  account.password = "example-password"
+  account.password_confirmation = account.password
+end
 account.save! unless account.persisted?
 
 business_content = account.business_content || account.build_business_content

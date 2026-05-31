@@ -142,7 +142,7 @@ module Oauth
     end
 
     def graph_version
-      ENV.fetch("GRAPH_API_VERSION", "v19.0")
+      ENV.fetch("GRAPH_API_VERSION", "v25.0")
     end
 
     def build_graph_url(*segments)

@@ -42,7 +42,6 @@ services:
       RAILS_ENV: development
       APP_HOST: localhost
       APP_PORT: 3000
-      ASSISTANT_LOCAL_EMBEDDINGS_ONLY: ${ASSISTANT_LOCAL_EMBEDDINGS_ONLY:-false}
     ports:
       - "3000:3000"
     volumes:
@@ -74,7 +73,6 @@ services:
       RAILS_ENV: development
       APP_HOST: localhost
       APP_PORT: 3000
-      ASSISTANT_LOCAL_EMBEDDINGS_ONLY: ${ASSISTANT_LOCAL_EMBEDDINGS_ONLY:-false}
     volumes:
       - .:/rails
       - bundle-cache:/usr/local/bundle

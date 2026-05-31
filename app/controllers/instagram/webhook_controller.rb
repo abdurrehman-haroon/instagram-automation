@@ -18,9 +18,9 @@ module Instagram
     end
 
     def receive
-      raw_body = request.raw_post
+      raw_body = raw_request_body
       signature_valid = valid_signature?(raw_body)
-      unless signature_valid || !enforce_signature?
+      unless signature_valid
         Rails.logger.warn("Instagram webhook rejected due to invalid signature")
         render plain: "Invalid signature", status: :unauthorized and return
       end
@@ -37,6 +37,14 @@ module Instagram
     end
 
     private
+
+    def raw_request_body
+      input = request.env["rack.input"]
+      input.rewind if input.respond_to?(:rewind)
+      body = input.read.to_s
+      input.rewind if input.respond_to?(:rewind)
+      body.b
+    end
 
     def persist_payload_and_enqueue!(payload:, signature_valid:)
       Array(payload["entry"]).each do |entry|
@@ -214,42 +222,59 @@ module Instagram
     end
 
     def valid_signature?(raw_body)
-      if signature_verification_disabled?
-        Rails.logger.warn("instagram_webhook.signature_verification_disabled")
-        return true
-      end
-
-      app_secret = ENV["META_APP_SECRET"].to_s
-      signature = request.headers["X-Hub-Signature-256"].to_s
-      if app_secret.blank?
-        Rails.logger.warn("instagram_webhook.signature_missing_app_secret")
-        return false
-      end
-      if signature.blank?
+      signatures = webhook_signatures
+      if signatures.empty?
         Rails.logger.warn("instagram_webhook.signature_missing_header")
         return false
       end
 
-      expected = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", app_secret, raw_body)
-      unless expected.bytesize == signature.bytesize
-        Rails.logger.warn("instagram_webhook.signature_invalid")
+      secrets = webhook_signature_secrets
+      if secrets.empty?
+        Rails.logger.warn("instagram_webhook.signature_missing_app_secrets")
         return false
       end
 
-      valid = ActiveSupport::SecurityUtils.secure_compare(expected, signature)
-      Rails.logger.public_send(valid ? :info : :warn, "instagram_webhook.signature_#{valid ? 'valid' : 'invalid'}")
+      valid_signature = signatures.find do |signature|
+        secrets.any? { |secret| signature_matches_secret?(signature: signature, secret: secret, raw_body: raw_body) }
+      end
+
+      valid = valid_signature.present?
+      Rails.logger.public_send(
+        valid ? :info : :warn,
+        "instagram_webhook.signature_#{valid ? 'valid' : 'invalid'} " \
+        "algorithm=#{valid_signature&.fetch(:algorithm, 'none') || 'none'} " \
+        "secret_count=#{secrets.size} raw_body_bytes=#{raw_body.bytesize}"
+      )
       valid
     end
 
-    def enforce_signature?
-      return false if signature_verification_disabled?
-      return ActiveModel::Type::Boolean.new.cast(ENV["META_ENFORCE_WEBHOOK_SIGNATURE"]) if ENV.key?("META_ENFORCE_WEBHOOK_SIGNATURE")
-
-      Rails.env.production?
+    def webhook_signatures
+      [
+        signature_from_header("X-Hub-Signature-256", "sha256", OpenSSL::Digest.new("SHA256")),
+        signature_from_header("X-Hub-Signature", "sha1", OpenSSL::Digest.new("SHA1"))
+      ].compact
     end
 
-    def signature_verification_disabled?
-      ActiveModel::Type::Boolean.new.cast(ENV["META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION"])
+    def signature_from_header(header_name, prefix, digest)
+      value = request.get_header("HTTP_#{header_name.upcase.tr('-', '_')}").to_s.strip
+      return nil if value.blank?
+
+      { value: value, prefix: prefix, digest: digest, algorithm: prefix }
+    end
+
+    def webhook_signature_secrets
+      [
+        ENV["META_WEBHOOK_APP_SECRET"],
+        ENV["META_APP_SECRET"]
+      ].filter_map { |secret| secret.to_s.strip.presence }.uniq
+    end
+
+    def signature_matches_secret?(signature:, secret:, raw_body:)
+      expected = "#{signature.fetch(:prefix)}=" + OpenSSL::HMAC.hexdigest(signature.fetch(:digest), secret.b, raw_body.b)
+      value = signature.fetch(:value)
+      return false unless expected.bytesize == value.bytesize
+
+      ActiveSupport::SecurityUtils.secure_compare(expected, value)
     end
   end
 end

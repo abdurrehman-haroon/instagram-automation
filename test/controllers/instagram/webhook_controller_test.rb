@@ -34,15 +34,15 @@ module Instagram
     end
 
     test "rejects missing signature when enforced" do
-      with_env("META_ENFORCE_WEBHOOK_SIGNATURE" => "true", "META_APP_SECRET" => "secret", "META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => nil) do
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
         post_webhook(payload)
       end
 
       assert_response :unauthorized
     end
 
-    test "rejects blank app secret when enforced" do
-      with_env("META_ENFORCE_WEBHOOK_SIGNATURE" => "true", "META_APP_SECRET" => nil, "META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => nil) do
+    test "rejects blank app secrets when enforced" do
+      with_env("META_WEBHOOK_APP_SECRET" => nil, "META_APP_SECRET" => nil) do
         post_webhook(payload, signature: "sha256=abc")
       end
 
@@ -50,18 +50,18 @@ module Instagram
     end
 
     test "rejects invalid signature when enforced" do
-      with_env("META_ENFORCE_WEBHOOK_SIGNATURE" => "true", "META_APP_SECRET" => "secret", "META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => nil) do
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
         post_webhook(payload, signature: "sha256=bad")
       end
 
       assert_response :unauthorized
     end
 
-    test "accepts valid signature when enforced" do
+    test "accepts oauth app secret for webhook signatures" do
       body = JSON.generate(payload)
-      signature = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", "secret", body)
+      signature = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", "oauth-secret", body)
 
-      with_env("META_ENFORCE_WEBHOOK_SIGNATURE" => "true", "META_APP_SECRET" => "secret", "META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => nil) do
+      with_env("META_APP_SECRET" => "oauth-secret", "META_WEBHOOK_APP_SECRET" => "webhook-secret") do
         post "/webhooks/meta/instagram", params: body, headers: json_headers.merge("X-Hub-Signature-256" => signature)
       end
 
@@ -69,12 +69,28 @@ module Instagram
       assert_equal "EVENT_RECEIVED", response.body
     end
 
-    test "explicit bypass accepts missing signature" do
-      with_env("META_ENFORCE_WEBHOOK_SIGNATURE" => "true", "META_APP_SECRET" => nil, "META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => "true") do
-        post_webhook(payload)
+    test "accepts webhook app secret for webhook signatures" do
+      body = JSON.generate(payload)
+      signature = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", "secret", body)
+
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
+        post "/webhooks/meta/instagram", params: body, headers: json_headers.merge("X-Hub-Signature-256" => signature)
       end
 
       assert_response :success
+      assert_equal "EVENT_RECEIVED", response.body
+    end
+
+    test "accepts legacy sha1 webhook signature" do
+      body = JSON.generate(payload)
+      signature = "sha1=" + OpenSSL::HMAC.hexdigest("SHA1", "secret", body)
+
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
+        post "/webhooks/meta/instagram", params: body, headers: json_headers.merge("X-Hub-Signature" => signature)
+      end
+
+      assert_response :success
+      assert_equal "EVENT_RECEIVED", response.body
     end
 
     test "normalizes dm webhook and enqueues message job" do
@@ -95,9 +111,9 @@ module Instagram
         ]
       }
 
-      with_env("META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => "true") do
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
         assert_enqueued_with(job: Instagram::ProcessIncomingMessageJob) do
-          post_webhook(data)
+          post_signed_webhook(data, secret: "secret")
         end
       end
 
@@ -128,9 +144,9 @@ module Instagram
         ]
       }
 
-      with_env("META_DISABLE_WEBHOOK_SIGNATURE_VERIFICATION" => "true") do
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
         assert_enqueued_with(job: Instagram::ProcessIncomingCommentJob) do
-          post_webhook(data)
+          post_signed_webhook(data, secret: "secret")
         end
       end
 
@@ -150,6 +166,12 @@ module Instagram
       headers = json_headers
       headers["X-Hub-Signature-256"] = signature if signature
       post "/webhooks/meta/instagram", params: JSON.generate(data), headers: headers
+    end
+
+    def post_signed_webhook(data, secret:)
+      body = JSON.generate(data)
+      signature = "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", secret, body)
+      post "/webhooks/meta/instagram", params: body, headers: json_headers.merge("X-Hub-Signature-256" => signature)
     end
 
     def json_headers

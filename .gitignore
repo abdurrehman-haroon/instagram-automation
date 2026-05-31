@@ -7,6 +7,10 @@
 # Ignore bundler config.
 /.bundle
 
+# Ignore local IDE and debugger state.
+/.idea
+/.byebug_history
+
 # Ignore all environment files.
 /.env*
 
