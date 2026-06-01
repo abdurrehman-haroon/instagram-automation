@@ -1,0 +1,98 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    env_file:
+      - .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg15
+    env_file:
+      - .env.production
+    environment:
+      POSTGRES_USER: ig_scheduler
+      POSTGRES_PASSWORD: ${IG_SCHEDULER_DATABASE_PASSWORD}
+      POSTGRES_DB: ig_scheduler_production
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ig_scheduler -d ig_scheduler_production"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: production
+    env_file:
+      - .env.production
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: production
+      RAILS_SERVE_STATIC_FILES: "true"
+      RAILS_LOG_TO_STDOUT: "true"
+      WEB_CONCURRENCY: 1
+      RAILS_MAX_THREADS: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - app-storage:/rails/storage
+    restart: unless-stopped
+
+  sidekiq:
+    build:
+      context: .
+      target: production
+    env_file:
+      - .env.production
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: production
+      RAILS_LOG_TO_STDOUT: "true"
+      SIDEKIQ_CONCURRENCY: 2
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - app-storage:/rails/storage
+    restart: unless-stopped
+
+volumes:
+  app-storage:
+  caddy-config:
+  caddy-data:
+  postgres-data:
+  redis-data:
