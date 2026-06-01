@@ -56,8 +56,12 @@ module Comments
       return true if text.include?("?")
 
       lowered = text.downcase
-      return false if close_only?(lowered)
+      return true if question_keyword?(lowered)
 
+      !close_only?(lowered)
+    end
+
+    def question_keyword?(lowered)
       QUESTION_KEYWORDS.any? { |keyword| lowered.include?(keyword.downcase) }
     end
 

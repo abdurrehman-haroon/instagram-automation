@@ -20,6 +20,59 @@ module Instagram
       assert_equal "comment_reply_sent", InstagramComment.find_by!(comment_id: "comment-send-1").status.slug
     end
 
+    test "short price shorthand comment can send a reply" do
+      connected_account
+      webhook = comment_webhook(text: "pp", comment_id: "comment-pp-1")
+      sent_reply_text = nil
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+        sent_reply_text = reply_text
+        { "id" => "assistant-comment-pp-1" }
+      end
+
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-pp-1")
+      assert_equal "comment_reply_sent", comment.status.slug
+      assert_match "product link", sent_reply_text
+    end
+
+    test "short delivery shorthand comment can send a reply" do
+      connected_account
+      webhook = comment_webhook(text: "dc", comment_id: "comment-dc-1")
+      sent_reply_text = nil
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+        sent_reply_text = reply_text
+        { "id" => "assistant-comment-dc-1" }
+      end
+
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-dc-1")
+      assert_equal "comment_reply_sent", comment.status.slug
+      assert_match "city", sent_reply_text
+    end
+
+    test "short non-question comment still skips" do
+      connected_account
+      webhook = comment_webhook(text: "wow", comment_id: "comment-wow-1")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) { raise "comment reply should not send" }
+
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-wow-1")
+      assert_equal "comment_reply_skipped", comment.status.slug
+      assert_equal "non_question_comment", comment.payload["reason"]
+    end
+
     test "human keyword comment is skipped and emails handoff" do
       connected_account
       webhook = comment_webhook(text: "admin se baat karni hai", comment_id: "comment-human-1")

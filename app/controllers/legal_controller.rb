@@ -14,9 +14,7 @@ class LegalController < ApplicationController
   private
 
   def set_contact_email
-    @contact_email = ENV["APP_CONTACT_EMAIL"].presence ||
-      ENV["SUPPORT_EMAIL"].presence ||
-      InstagramAccount.first&.email.presence ||
+    @contact_email = InstagramAccount.first&.email.presence ||
       "support@example.com"
   end
 end
