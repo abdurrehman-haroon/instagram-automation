@@ -47,7 +47,13 @@ RUN bundle install && \
 
 COPY . .
 RUN bundle exec bootsnap precompile app/ lib/
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+RUN SECRET_KEY_BASE_DUMMY=1 \
+    APP_HOST=example.com \
+    SMTP_ADDRESS=localhost \
+    SMTP_DOMAIN=example.com \
+    SMTP_USERNAME=build \
+    SMTP_PASSWORD=build \
+    ./bin/rails assets:precompile
 
 FROM base AS production
 
