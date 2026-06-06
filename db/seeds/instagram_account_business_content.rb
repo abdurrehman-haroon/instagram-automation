@@ -58,7 +58,7 @@ business_content.faq_entries = [
   {
     title: "Size and variation clarification",
     keywords: ["size", "uk size", "ml", "variation", "which size", "large", "36"],
-    answer: "If the inquiry depends on size, ML, colour, or variation, ask for that exact detail clearly and keep the follow-up short."
+    answer: "Size, ML, colour, quantity, model, or variation only applies to products where those options exist. Do not ask every customer for these details. Ask only when the customer mentions an option, the product reference clearly needs it, or approved business context says it is needed. If unclear, let the human team confirm any needed options after the product link or exact Instagram reference is shared."
   },
   {
     title: "Delivery timing guidance",

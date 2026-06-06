@@ -12,6 +12,8 @@ module Ai
       - product link for custom orders, or
       - exact post/highlight/item reference from Faradini Instagram for in-page items.
       External product links are valid for custom-order intake. Do not reject a link just because it is not a Faradini website URL.
+      Size, colour, ML, quantity, model, and variation are optional product-specific details. Ask for them only when the customer mentions them, the product reference clearly needs them, or business context says they are needed.
+      If it is unclear whether size or variation applies, do not ask the customer for it; let the human team confirm any needed options after the product reference is shared.
       Keep replies short, clear, and natural.
     TEXT
 
@@ -114,8 +116,8 @@ module Ai
         - For request_uk_link_for_custom_order: explain that a UK website link is needed for custom-order quoting; do not ask for size, phone, or city in this turn.
         - For request_product_reference: if reference is image-only or unclear, explicitly say you cannot identify products from images; ask for a usable product reference (custom-order link or exact Instagram post/story/highlight/item reference).
         - For request_custom_order_link: ask only for the product link needed for custom-order review; do not ask for phone/city in this turn.
-        - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item) and optional size/variation if needed; do not ask for a UK website link.
-        - For collect_product_context: the Instagram reference in inbound_batch_context is already usable; do not ask which product/post it is. Ask at most one missing detail such as size, variation, phone, or city.
+        - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item). Do not ask for a UK website link. Do not ask for size/variation unless clearly applicable.
+        - For collect_product_context: the Instagram reference in inbound_batch_context is already usable; do not ask which product/post it is. Ask at most one useful follow-up. Prefer phone/city only when the customer wants to proceed. Do not ask for size/variation unless clearly applicable.
         - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
         - For answer_faq: answer from provided business_context only.
         - For soft_close: brief polite close without pushing contact collection.
@@ -168,9 +170,7 @@ module Ai
         "batch_product_references" => batch_product_references,
         "missing_details" => {
           "phone" => state_summary.dig("customer_details", "phone").to_s.strip.blank?,
-          "city" => state_summary.dig("customer_details", "city").to_s.strip.blank?,
-          "size" => state_summary.dig("customer_details", "size").to_s.strip.blank?,
-          "variation" => state_summary.dig("customer_details", "variation").to_s.strip.blank?
+          "city" => state_summary.dig("customer_details", "city").to_s.strip.blank?
         },
         "classifier" => {
           "primary_kind" => classification["primary_kind"],

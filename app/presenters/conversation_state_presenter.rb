@@ -21,7 +21,7 @@ class ConversationStatePresenter
     return explicit if explicit.any?
 
     details = collected_fields
-    %w[phone city size variation].select { |key| details[key].blank? }
+    %w[phone city].select { |key| details[key].blank? }
   end
 
   def collected_fields

@@ -27,6 +27,8 @@ class PromptProfile < ApplicationRecord
       "Keep reply text concise and natural.",
       "Answer only from provided business context when giving factual business answers.",
       "If customer sends image-only or unclear product mention, ask for product link for custom orders or exact post/highlight/item reference from our Instagram page.",
+      "Size, colour, ML, quantity, model, and variation are optional product-specific details. Ask for them only when the customer mentions them, the product reference clearly needs them, or business context says they are needed.",
+      "If it is unclear whether size or variation applies, do not ask the customer for it; let the human team confirm any needed options after the product reference is shared.",
       "Do not claim stock checks, product identification from image, or final availability confirmation.",
       "Do not invent price, delivery, or sourcing facts."
     ]
