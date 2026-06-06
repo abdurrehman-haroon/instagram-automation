@@ -102,7 +102,9 @@ module Oauth
       pages = prioritize_pages(Array(pages_response["data"]))
 
       pages.each do |page|
-        result = client.get("/#{page['id']}", query: { fields: "instagram_business_account,connected_instagram_account" })
+        page_access_token = page["access_token"].to_s
+        page_client = page_access_token.present? ? MetaGraph::Client.new(access_token: page_access_token) : client
+        result = page_client.get("/#{page['id']}", query: { fields: "instagram_business_account,connected_instagram_account" })
         business_ig_id = result.dig("instagram_business_account", "id").to_s
         connected_ig_id = result.dig("connected_instagram_account", "id").to_s
         ig_id = business_ig_id.presence || connected_ig_id.presence
@@ -112,14 +114,17 @@ module Oauth
         return {
           ig_user_id: ig_id,
           page_id: page["id"].to_s,
-          page_access_token: page["access_token"].to_s
+          page_access_token: page_access_token
         }
-      rescue StandardError
+      rescue StandardError => e
+        Rails.logger.warn("meta_oauth.page_lookup_failed page_id=#{page['id']} error=#{e.class}: #{e.message}")
         next
       end
 
+      Rails.logger.warn("meta_oauth.no_linked_instagram_page pages=#{pages.map { |page| page.slice('id', 'name') }.inspect}")
       {}
-    rescue StandardError
+    rescue StandardError => e
+      Rails.logger.warn("meta_oauth.accounts_lookup_failed error=#{e.class}: #{e.message}")
       {}
     end
 
