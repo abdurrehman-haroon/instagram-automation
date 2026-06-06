@@ -20,13 +20,13 @@
       <tbody>
         <% @prompt_profiles.each do |profile| %>
           <tr>
-            <td><%= profile.key %></td>
-            <td><%= profile.version %></td>
-            <td><span class="<%= badge_class(profile.is_active ? :success : :muted) %>"><%= profile.is_active ? "Active" : "Inactive" %></span></td>
-            <td><%= profile.name %></td>
-            <td><%= profile.description %></td>
-            <td><%= profile.updated_at.to_fs(:long) %></td>
-            <td>
+            <td data-label="Key"><%= profile.key %></td>
+            <td data-label="Version"><%= profile.version %></td>
+            <td data-label="Active"><span class="<%= badge_class(profile.is_active ? :success : :muted) %>"><%= profile.is_active ? "Active" : "Inactive" %></span></td>
+            <td data-label="Name"><%= profile.name %></td>
+            <td data-label="Description"><%= profile.description %></td>
+            <td data-label="Updated"><%= profile.updated_at.to_fs(:long) %></td>
+            <td data-label="Actions">
               <div class="actions-row">
                 <%= link_to "Edit", edit_config_prompt_profile_path(profile), class: button_class(:ghost) %>
                 <%= button_to "Activate", activate_config_prompt_profile_path(profile), method: :post, class: button_class(:secondary) %>

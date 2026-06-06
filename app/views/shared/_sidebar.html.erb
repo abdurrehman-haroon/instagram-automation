@@ -1,4 +1,4 @@
-<nav class="stack" style="gap:.25rem;">
+<nav class="sidebar-nav">
   <%= link_to "Dashboard", root_path, class: (request.path == root_path ? "nav-link active" : "nav-link") %>
   <%= link_to "Conversations", instagram_conversations_path, class: active_nav_class(["/instagram_conversations"]) %>
   <%= link_to "Comments", instagram_comments_path, class: active_nav_class(["/instagram_comments"]) %>
@@ -6,9 +6,9 @@
   <%= link_to "Knowledge", config_knowledge_chunks_path, class: active_nav_class(["/config/knowledge_chunks", "/config/business_content"]) %>
   <%= link_to "Settings", instagram_settings_path, class: active_nav_class(["/instagram_settings"]) %>
 
-  <div class="divider" style="margin:.85rem 0;"></div>
-  <div>
-    <p class="meta" style="padding:0 .7rem .35rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; font-size:.7rem;">Debug</p>
+  <div class="divider"></div>
+  <div class="sidebar-nav-group">
+    <p class="meta nav-section-title">Debug</p>
     <%= link_to "Webhooks", incoming_webhooks_path, class: active_nav_class(["/incoming_webhooks"]) %>
     <%= link_to "Messaging Policies", config_messaging_policies_path, class: active_nav_class(["/config/messaging_policies"]) %>
     <%= link_to "Prompt Profiles", config_prompt_profiles_path, class: active_nav_class(["/config/prompt_profiles"]) %>

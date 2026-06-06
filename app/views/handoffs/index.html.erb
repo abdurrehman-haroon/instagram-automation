@@ -1,13 +1,13 @@
 <% content_for :page_title, "Handoffs" %>
 <% content_for :page_description, "Conversations currently routed to humans." %>
 
-<div class="card table-wrap">
+<div class="card table-wrap responsive-table">
   <%= render "shared/ui/section_header", title: "Active Handoffs" %>
   <% if @handoffs.any? %>
     <table class="table"><thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th>City</th><th>Handoff At</th><th>Last Message</th><th>Status</th><th></th></tr></thead><tbody>
       <% @handoffs.each do |conversation| %>
         <% state = ::ConversationStatePresenter.new(conversation.conversation_state) %>
-        <tr><td><%= conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td><%= conversation.instagram_contact&.phone_number.presence || "-" %></td><td><%= conversation.instagram_contact&.city.presence || "-" %></td><td><%= conversation.handoff_at&.to_fs(:long) || "-" %></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= conversation.status&.name %></td><td><%= link_to "Open", instagram_conversation_path(conversation), class: "button" %><br><small><%= state.handoff_reason || "" %></small></td></tr>
+        <tr><td data-label="Customer"><%= conversation.instagram_contact&.display_name %></td><td data-label="Username"><%= conversation.instagram_contact&.username %></td><td data-label="Phone"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td><td data-label="City"><%= conversation.instagram_contact&.city.presence || "-" %></td><td data-label="Handoff At"><%= conversation.handoff_at&.to_fs(:long) || "-" %></td><td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td data-label="Status"><%= conversation.status&.name %></td><td data-label="Action"><%= link_to "Open", instagram_conversation_path(conversation), class: "button" %><br><small><%= state.handoff_reason || "" %></small></td></tr>
       <% end %>
     </tbody></table>
   <% else %>

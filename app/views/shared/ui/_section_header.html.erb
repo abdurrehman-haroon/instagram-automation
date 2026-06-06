@@ -1,7 +1,7 @@
-<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.6rem;">
+<div class="section-header">
   <div>
-    <h3 style="margin:0;"><%= local_assigns[:title] || "Section" %></h3>
-    <% if local_assigns[:description].present? %><p class="meta" style="margin:.2rem 0 0;"><%= local_assigns[:description] %></p><% end %>
+    <h3><%= local_assigns[:title] || "Section" %></h3>
+    <% if local_assigns[:description].present? %><p class="meta"><%= local_assigns[:description] %></p><% end %>
   </div>
   <div><%= local_assigns[:action] if local_assigns[:action].present? %></div>
 </div>

@@ -7,8 +7,7 @@ class InstagramComment < ApplicationRecord
   enum :role, {
     customer: "customer",
     assistant: "assistant",
-    human: "human",
-    system: "system"
+    human: "human"
   }, validate: true
 
   validates :comment_id, presence: true, uniqueness: true
@@ -110,7 +109,7 @@ class InstagramComment < ApplicationRecord
   def mark_skipped!(reason:, role: "customer", incoming_webhook: nil)
     self.incoming_webhook = incoming_webhook if incoming_webhook && incoming_webhook_id.blank?
     self.status = self.class.status_by_slug!("comment_reply_skipped") unless status&.slug.to_s == "comment_reply_sent"
-    self.role = role.to_s.presence || "system"
+    self.role = role.to_s.presence || "customer"
     self.skip_reason = reason if has_attribute?(:skip_reason)
     assign_platform_comment_id_if_supported
     save! if new_record? || changed?

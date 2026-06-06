@@ -3,16 +3,16 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with url: instagram_conversations_path, method: :get, local: true do %>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;">
+    <div class="filter-grid">
       <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, IG ID", class: "input" %>
       <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
       <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, params[:disposition_id]), include_blank: "All dispositions", class: "select" %>
       <%= select_tag :handoff_active, options_for_select([["Any handoff", ""], ["Active", "true"], ["Inactive", "false"]], params[:handoff_active]), class: "select" %>
-      <label class="meta"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
-      <label class="meta"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
-      <label class="meta"><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
+      <label class="meta check-row"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
+      <label class="meta check-row"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
+      <label class="meta check-row"><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
     </div>
-    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
 <% end %>
 
@@ -24,16 +24,16 @@
       <% @instagram_conversations.each do |conversation| %>
         <% state = ::ConversationStatePresenter.new(conversation.conversation_state) %>
         <tr>
-          <td><%= conversation.instagram_contact&.display_name %></td>
-          <td><%= conversation.instagram_contact&.username %></td>
-          <td><%= conversation.instagram_contact&.phone_number.presence || "-" %></td>
-          <td><%= conversation.instagram_contact&.city.presence || "-" %></td>
-          <td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td>
-          <td><%= conversation.disposition&.name || "-" %></td>
-          <td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
-          <td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
-          <td><%= [state.intent, state.next_action, state.product_reference].compact.join(" | ").presence || "-" %></td>
-          <td><%= link_to "View", instagram_conversation_path(conversation), class: "button" %></td>
+          <td data-label="Customer"><%= conversation.instagram_contact&.display_name %></td>
+          <td data-label="Username"><%= conversation.instagram_contact&.username %></td>
+          <td data-label="Phone"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td>
+          <td data-label="City"><%= conversation.instagram_contact&.city.presence || "-" %></td>
+          <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td>
+          <td data-label="Disposition"><%= conversation.disposition&.name || "-" %></td>
+          <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
+          <td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
+          <td data-label="Summary"><%= [state.intent, state.next_action, state.product_reference].compact.join(" | ").presence || "-" %></td>
+          <td data-label="Action"><%= link_to "View", instagram_conversation_path(conversation), class: "button" %></td>
         </tr>
       <% end %>
     </tbody>

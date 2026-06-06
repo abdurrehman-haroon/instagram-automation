@@ -1,4 +1,4 @@
-<div class="card">
+<div class="card metric-card">
   <div class="meta"><%= local_assigns[:label] || "Metric" %></div>
   <strong><%= local_assigns.key?(:value) ? local_assigns[:value] : "-" %></strong>
   <% if local_assigns[:hint].present? %><div class="meta" style="margin-top:.2rem;"><%= local_assigns[:hint] %></div><% end %>

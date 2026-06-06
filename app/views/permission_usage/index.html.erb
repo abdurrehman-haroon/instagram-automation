@@ -1,7 +1,7 @@
 <% content_for :page_title, "Permission Usage" %>
 <% content_for :page_description, "Meta review notes for the permissions requested during Instagram connection." %>
 
-<div class="card table-wrap">
+<div class="card table-wrap responsive-table">
   <table class="table">
     <thead>
       <tr>
@@ -11,11 +11,11 @@
       </tr>
     </thead>
     <tbody>
-      <% @permission_usage_notes.each do |permission, purpose| %>
+        <% @permission_usage_notes.each do |permission, purpose| %>
         <tr>
-          <td><code><%= permission %></code></td>
-          <td><%= purpose %></td>
-          <td><%= permission_usage_location(permission) %></td>
+          <td data-label="Permission"><code><%= permission %></code></td>
+          <td data-label="Purpose"><%= purpose %></td>
+          <td data-label="Used In"><%= permission_usage_location(permission) %></td>
         </tr>
       <% end %>
     </tbody>

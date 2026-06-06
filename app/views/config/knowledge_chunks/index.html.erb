@@ -20,13 +20,13 @@
       <tbody>
         <% @knowledge_chunks.each do |chunk| %>
           <tr>
-            <td><%= chunk.source_kind %></td>
-            <td><%= chunk.source_key %></td>
-            <td><%= chunk.title %></td>
-            <td><%= truncate(chunk.content, length: 120) %></td>
-            <td><%= json_preview(chunk.metadata) %></td>
-            <td><%= chunk.position %></td>
-            <td><%= chunk.updated_at.to_fs(:long) %></td>
+            <td data-label="Source Kind"><%= chunk.source_kind %></td>
+            <td data-label="Source Key"><%= chunk.source_key %></td>
+            <td data-label="Title"><%= chunk.title %></td>
+            <td data-label="Content"><%= truncate(chunk.content, length: 120) %></td>
+            <td data-label="Metadata"><%= json_preview(chunk.metadata) %></td>
+            <td data-label="Position"><%= chunk.position %></td>
+            <td data-label="Updated"><%= chunk.updated_at.to_fs(:long) %></td>
           </tr>
         <% end %>
       </tbody>

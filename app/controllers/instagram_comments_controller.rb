@@ -4,7 +4,7 @@ class InstagramCommentsController < ApplicationController
     @statuses = InstagramComment.all_statuses
 
     @instagram_comments = InstagramComment.with_relations
-    @instagram_comments = @instagram_comments.where(role: params[:role]) if params[:role].present?
+    @instagram_comments = @instagram_comments.by_role(params[:role]) if @roles.include?(params[:role])
     @instagram_comments = @instagram_comments.where(status_id: params[:status_id]) if params[:status_id].present?
 
     if params[:q].present?

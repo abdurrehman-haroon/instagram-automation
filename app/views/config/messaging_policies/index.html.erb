@@ -20,13 +20,13 @@
       <tbody>
         <% @messaging_policies.each do |policy| %>
           <tr>
-            <td><%= policy.key %></td>
-            <td><%= policy.version %></td>
-            <td><span class="<%= badge_class(policy.is_active ? :success : :muted) %>"><%= policy.is_active ? "Active" : "Inactive" %></span></td>
-            <td><%= policy.name %></td>
-            <td><%= policy.description %></td>
-            <td><%= policy.updated_at.to_fs(:long) %></td>
-            <td>
+            <td data-label="Key"><%= policy.key %></td>
+            <td data-label="Version"><%= policy.version %></td>
+            <td data-label="Active"><span class="<%= badge_class(policy.is_active ? :success : :muted) %>"><%= policy.is_active ? "Active" : "Inactive" %></span></td>
+            <td data-label="Name"><%= policy.name %></td>
+            <td data-label="Description"><%= policy.description %></td>
+            <td data-label="Updated"><%= policy.updated_at.to_fs(:long) %></td>
+            <td data-label="Actions">
               <div class="actions-row">
                 <%= link_to "Edit", edit_config_messaging_policy_path(policy), class: button_class(:ghost) %>
                 <%= button_to "Activate", activate_config_messaging_policy_path(policy), method: :post, class: button_class(:secondary) %>

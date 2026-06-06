@@ -40,6 +40,25 @@ class InstagramCommentsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "comment-filter-2"
   end
 
+  test "index does not expose unsupported system role filter" do
+    create_comment!(comment_id: "comment-visible-1")
+
+    get instagram_comments_path
+
+    assert_response :success
+    assert_select "select[name=role] option[value=system]", count: 0
+    assert_includes response.body, "comment-visible-1"
+  end
+
+  test "index ignores unsupported role filter values" do
+    create_comment!(comment_id: "comment-visible-2")
+
+    get instagram_comments_path(role: "system")
+
+    assert_response :success
+    assert_includes response.body, "comment-visible-2"
+  end
+
   private
 
   def create_comment!(attributes)

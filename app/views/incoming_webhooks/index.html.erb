@@ -2,7 +2,7 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with url: incoming_webhooks_path, method: :get, local: true do %>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;">
+    <div class="filter-grid">
       <%= text_field_tag :source, params[:source], class: "input", placeholder: "Source" %>
       <%= text_field_tag :event_type, params[:event_type], class: "input", placeholder: "Event type" %>
       <%= select_tag :signature_valid, options_for_select([["Any signature", ""], ["Valid", "true"], ["Invalid", "false"]], params[:signature_valid]), class: "select" %>
@@ -11,7 +11,7 @@
       <%= date_field_tag :from, params[:from], class: "input" %>
       <%= date_field_tag :to, params[:to], class: "input" %>
     </div>
-    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
 <% end %>
 
@@ -20,7 +20,7 @@
   <% if @incoming_webhooks.any? %>
     <table class="table"><thead><tr><th>Source</th><th>Event</th><th>Sender</th><th>Recipient</th><th>Message ID</th><th>Signature</th><th>Received</th><th></th></tr></thead><tbody>
     <% @incoming_webhooks.each do |webhook| %>
-      <tr><td><%= webhook.source %></td><td><%= webhook.event_type %></td><td><%= webhook.sender_id %></td><td><%= webhook.recipient_id %></td><td><%= webhook.message_id %></td><td><span class="<%= badge_class(webhook.signature_valid ? :success : :danger) %>"><%= webhook.signature_valid ? "Valid" : "Invalid" %></span></td><td><%= webhook.received_at&.to_fs(:long) %></td><td><%= link_to "View", incoming_webhook_path(webhook), class: "button" %></td></tr>
+      <tr><td data-label="Source"><%= webhook.source %></td><td data-label="Event"><%= webhook.event_type %></td><td data-label="Sender"><%= webhook.sender_id %></td><td data-label="Recipient"><%= webhook.recipient_id %></td><td data-label="Message ID"><%= webhook.message_id %></td><td data-label="Signature"><span class="<%= badge_class(webhook.signature_valid ? :success : :danger) %>"><%= webhook.signature_valid ? "Valid" : "Invalid" %></span></td><td data-label="Received"><%= webhook.received_at&.to_fs(:long) %></td><td data-label="Action"><%= link_to "View", incoming_webhook_path(webhook), class: "button" %></td></tr>
     <% end %>
     </tbody></table>
   <% else %>

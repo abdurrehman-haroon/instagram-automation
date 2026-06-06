@@ -3,13 +3,13 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with url: instagram_comments_path, method: :get, local: true do %>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;">
+    <div class="filter-grid">
       <%= text_field_tag :q, params[:q], class: "input", placeholder: "Search comment ID, comment text, or reply text" %>
       <%= text_field_tag :sender_id, params[:sender_id], class: "input", placeholder: "Sender ID" %>
       <%= select_tag :role, options_for_select([["All roles", ""]] + @roles.map { |r| [r.titleize, r] }, params[:role]), class: "select" %>
       <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
     </div>
-    <div style="margin-top:.6rem;"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
   <% end %>
 <% end %>
 
@@ -34,16 +34,16 @@
       <tbody>
         <% @instagram_comments.each do |comment| %>
           <tr>
-            <td><%= comment.id %></td>
-            <td><%= comment.comment_id %></td>
-            <td><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
-            <td><%= comment.status&.name || "-" %></td>
-            <td><%= comment.disposition&.name || "-" %></td>
-            <td><%= comment.commenter_id || "-" %><% if comment.commenter_username.present? %><br><span class="meta">@<%= comment.commenter_username %></span><% end %></td>
-            <td><%= truncate(comment.comment_text.presence || "-", length: 100) %></td>
-            <td><%= truncate(comment.reply_text.presence || "-", length: 90) %></td>
-            <td><%= comment.created_at.to_fs(:long) %></td>
-            <td><%= link_to "View", instagram_comment_path(comment), class: "button" %></td>
+            <td data-label="ID"><%= comment.id %></td>
+            <td data-label="Comment ID"><%= comment.comment_id %></td>
+            <td data-label="Role"><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
+            <td data-label="Status"><%= comment.status&.name || "-" %></td>
+            <td data-label="Disposition"><%= comment.disposition&.name || "-" %></td>
+            <td data-label="Sender"><%= comment.commenter_id || "-" %><% if comment.commenter_username.present? %><br><span class="meta">@<%= comment.commenter_username %></span><% end %></td>
+            <td data-label="Comment"><%= truncate(comment.comment_text.presence || "-", length: 100) %></td>
+            <td data-label="Reply"><%= truncate(comment.reply_text.presence || "-", length: 90) %></td>
+            <td data-label="Created"><%= comment.created_at.to_fs(:long) %></td>
+            <td data-label="Action"><%= link_to "View", instagram_comment_path(comment), class: "button" %></td>
           </tr>
         <% end %>
       </tbody>
