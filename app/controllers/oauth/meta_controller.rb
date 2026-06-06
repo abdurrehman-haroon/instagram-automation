@@ -98,6 +98,9 @@ module Oauth
     end
 
     def lookup_instagram_context_via_pages(client)
+      configured_context = lookup_configured_instagram_context(client)
+      return configured_context if configured_context.present?
+
       pages_response = client.get("/me/accounts")
       pages = prioritize_pages(Array(pages_response["data"]))
 
@@ -116,15 +119,32 @@ module Oauth
           page_id: page["id"].to_s,
           page_access_token: page_access_token
         }
-      rescue StandardError => e
-        Rails.logger.warn("meta_oauth.page_lookup_failed page_id=#{page['id']} error=#{e.class}: #{e.message}")
+      rescue StandardError
         next
       end
 
-      Rails.logger.warn("meta_oauth.no_linked_instagram_page pages=#{pages.map { |page| page.slice('id', 'name') }.inspect}")
       {}
-    rescue StandardError => e
-      Rails.logger.warn("meta_oauth.accounts_lookup_failed error=#{e.class}: #{e.message}")
+    rescue StandardError
+      {}
+    end
+
+    def lookup_configured_instagram_context(client)
+      configured_id = ENV["FACEBOOK_PAGE_ID"].to_s.strip
+      return {} if configured_id.blank?
+
+      result = client.get("/#{configured_id}", query: { fields: "name,access_token,instagram_business_account,connected_instagram_account" })
+      business_ig_id = result.dig("instagram_business_account", "id").to_s
+      connected_ig_id = result.dig("connected_instagram_account", "id").to_s
+      ig_id = business_ig_id.presence || connected_ig_id.presence
+
+      return {} if ig_id.blank?
+
+      {
+        ig_user_id: ig_id,
+        page_id: configured_id,
+        page_access_token: result["access_token"].to_s
+      }
+    rescue StandardError
       {}
     end
 
