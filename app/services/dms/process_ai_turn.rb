@@ -1,5 +1,7 @@
 module Dms
   class ProcessAiTurn
+    FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
+
     Result = Struct.new(:status, :reenqueue_at, keyword_init: true) do
       def reenqueue?
         status == :reenqueue
@@ -39,7 +41,8 @@ module Dms
           state_summary: conversation.conversation_state,
           reply_objective: plan["reply_objective"],
           business_context: retrieved_chunks,
-          classification: classification
+          classification: classification,
+          reply_plan: plan
         ).call
         deterministic_details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
 
@@ -48,9 +51,11 @@ module Dms
         extracted_facts["city"] ||= deterministic_details["city_value"]
         new_state = resolver.apply(extracted_facts: extracted_facts)
         conversation.update!(conversation_state: new_state)
+        conversation.apply_workflow_status!(state: new_state)
         route_to_human_if_ready!(batch: preflight.batch, state: new_state)
 
         reply_text = Workflow::ReplyGuardrails.new(reply_text: composer_result["reply_text"]).call
+        reply_text = append_first_ai_message_disclaimer(reply_text)
         llm_result = {
           "llm_metadata" => (composer_result["llm_metadata"] || {}).merge(
             "classification" => classification,
@@ -98,6 +103,16 @@ module Dms
 
     def retrieve_context(query:)
       Knowledge::Retriever.new(account: account).call(query: query.to_s)
+    end
+
+    def append_first_ai_message_disclaimer(reply_text)
+      return reply_text unless first_ai_reply?
+
+      [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n")
+    end
+
+    def first_ai_reply?
+      !conversation.instagram_messages.where(direction: "outbound", role: "assistant").exists?
     end
 
     def route_to_human_if_ready!(batch:, state:)

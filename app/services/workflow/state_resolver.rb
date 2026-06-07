@@ -16,11 +16,18 @@ module Workflow
     end
 
     def plan
+      objective = reply_objective
+      required_detail = next_required_detail_for_objective(objective)
       {
-        "reply_objective" => reply_objective,
+        "reply_objective" => objective,
         "conversation_kind" => conversation_kind,
-        "needs_business_context" => needs_business_context?,
-        "intake_path" => intake_path
+        "needs_business_context" => needs_business_context?(objective: objective),
+        "intake_path" => intake_path,
+        "stage" => planned_stage_for(objective: objective),
+        "next_required_detail" => required_detail,
+        "allowed_question_topic" => allowed_question_topic_for(objective: objective, required_detail: required_detail),
+        "max_questions" => max_questions_for(objective: objective),
+        "plan_reason" => plan_reason_for(objective: objective)
       }
     end
 
@@ -33,6 +40,12 @@ module Workflow
       state["product_reference_value"] = resolved_reference_value(facts: facts)
       state["uk_link_request_count"] = uk_link_request_count
       state["uk_link_request_count"] += 1 if reply_objective == "request_uk_link_for_custom_order"
+      state["buyer_intent_strength"] = resolved_buyer_intent_strength(facts: facts)
+      state["intake_path"] = intake_path
+      state["language"] = detected_language
+      state["last_objective"] = reply_objective
+      state["last_asked_detail"] = asked_detail_for(objective: reply_objective)
+      state["last_plan_reason"] = plan_reason_for(objective: reply_objective)
 
       details = state["customer_details"].deep_dup
       %w[phone city size variation].each do |field|
@@ -42,10 +55,14 @@ module Workflow
       state["customer_details"] = details
 
       faq_topic = facts["faq_topic"].to_s.strip.presence
-      state["faq_topics_asked"] = (Array(state["faq_topics_asked"]) + [faq_topic]).uniq if faq_topic.present?
+      state["faq_topics_asked"] = (Array(state["faq_topics_asked"]) + [ faq_topic ]).uniq if faq_topic.present?
+      if state["last_asked_detail"].present?
+        state["asked_details"] = (Array(state["asked_details"]) + [ state["last_asked_detail"] ]).uniq
+      end
 
       state["human_review_recommended"] = human_review_recommended?(state: state)
-      state["ready_for_human_followup"] = ready_for_human_followup?(state: state)
+      state["ready_for_human_followup"] = ready_for_human_followup?(state: state, facts: facts)
+      state["stage"] = resolved_stage(state: state, facts: facts)
       state["routing_status"] = resolved_routing_status(state: state)
 
       InstagramConversation.normalize_conversation_state(state)
@@ -56,25 +73,35 @@ module Workflow
     attr_reader :batch, :classification, :current_state, :latest_message
 
     def reply_objective
+      @reply_objective ||= resolve_reply_objective
+    end
+
+    def resolve_reply_objective
       return "soft_close" if low_intent? && soft_close_only?
-      return "answer_faq_and_intake" if mixed_faq_and_product?
-      return weak_reference_objective if weak_or_missing_reference?
+      return "confirm_human_followup" if ready_for_followup_by_state?
+      return buyer_intent_followup_objective if usable_product_reference_for_planning? && buyer_intent_strength == "strong"
+      return "answer_faq" if faq_only?
+      return "answer_faq_and_intake" if mixed_faq_and_product? && usable_product_reference_for_planning?
+      return "answer_faq_then_request_reference" if mixed_faq_and_product?
       return external_link_objective if link_present?
       return instagram_objective if instagram_context_present?
-      return "answer_faq" if faq_only?
+      return "acknowledge_reference_wait_for_intent" if usable_product_reference_for_planning? && product_signal?
+      return weak_reference_objective if product_signal? && weak_or_missing_reference?
 
       "request_product_reference"
     end
 
-    def needs_business_context?
+    def needs_business_context?(objective: reply_objective)
       %w[
         answer_faq
         answer_faq_and_intake
+        answer_faq_then_request_reference
         collect_product_context
+        acknowledge_reference_wait_for_intent
         request_instagram_reference
         custom_order_quote_intake
         request_uk_link_for_custom_order
-      ].include?(reply_objective)
+      ].include?(objective)
     end
 
     def normalize_facts(value)
@@ -115,32 +142,28 @@ module Workflow
       usable_product_reference?(state: state)
     end
 
-    def ready_for_human_followup?(state:)
+    def ready_for_human_followup?(state:, facts:)
       details = state.fetch("customer_details")
-      usable_product_reference?(state: state) && details["phone"].present? && details["city"].present?
+      usable_product_reference?(state: state) &&
+        details["phone"].present? &&
+        details["city"].present? &&
+        ready_for_followup_signal?(facts: facts)
     end
 
     def resolved_routing_status(state:)
       return "ready_for_human_followup" if state["ready_for_human_followup"] == true
-      return "human_review_recommended" if state["human_review_recommended"] == true
+      return "needs_reference" if state["last_asked_detail"] == "product_reference"
       return "needs_reference" if state["conversation_kind"] == "product_intake" && !usable_product_reference?(state: state)
-      return "needs_customer_details" if state["conversation_kind"] == "product_intake" && !state["ready_for_human_followup"]
+      return "needs_customer_details" if should_collect_customer_details_for_state?(state: state)
+      return "human_review_recommended" if state["human_review_recommended"] == true
       return "faq_resolved" if state["conversation_kind"] == "faq"
 
       "awaiting_customer"
     end
 
     def missing_customer_details?
-      details = current_state.fetch("customer_details")
+      details = projected_customer_details
       details["phone"].blank? || details["city"].blank?
-    end
-
-    def product_reference_available?
-      usable_product_reference_for_planning?
-    end
-
-    def needs_reference?
-      classification.dig("signals", "product_signal") && !usable_product_reference_for_planning?
     end
 
     def faq_only?
@@ -153,6 +176,10 @@ module Workflow
 
     def faq_signal?
       classification.dig("signals", "faq_signal") == true
+    end
+
+    def product_signal?
+      classification.dig("signals", "product_signal") == true
     end
 
     def soft_close_only?
@@ -190,7 +217,7 @@ module Workflow
     end
 
     def ready_for_followup_by_state?
-      usable_product_reference?(state: current_state) && !missing_customer_details?
+      usable_product_reference_for_planning? && !missing_customer_details? && current_state["buyer_intent_strength"].to_s == "strong"
     end
 
     def intake_path
@@ -230,7 +257,6 @@ module Workflow
 
     def weak_reference_objective
       return "request_instagram_reference" if instagram_context_present?
-      return "request_custom_order_link" if product_or_custom_order_ask?
 
       "request_product_reference"
     end
@@ -248,15 +274,18 @@ module Workflow
       return "answer_faq_and_intake" if mixed_faq_and_product?
       return buyer_intent_followup_objective if buyer_intent_strength == "strong" && usable_product_reference_for_planning?
 
-      "collect_product_context"
+      "acknowledge_reference_wait_for_intent"
     end
 
     def buyer_intent_followup_objective
-      missing_customer_details? ? "collect_customer_details" : "confirm_human_followup"
-    end
-
-    def instagram_reference_unclear?
-      %w[none image_only text_reference].include?(product_reference_type)
+      case next_required_detail_for(state: current_state)
+      when "phone"
+        "collect_phone"
+      when "city"
+        "collect_city"
+      else
+        "confirm_human_followup"
+      end
     end
 
     def usable_product_reference?(state:)
@@ -308,10 +337,6 @@ module Workflow
       value.to_s.gsub(/\e\[[\d;]*m/, "").strip.downcase
     end
 
-    def product_or_custom_order_ask?
-      classification.dig("signals", "product_signal") == true || link_present?
-    end
-
     def candidate_reference_type(facts:)
       return "external_link" if batch.external_product_links.any?
       return "instagram_reference" if batch.shared_content.any?
@@ -355,6 +380,152 @@ module Workflow
         item["asset_url"].presence ||
         item["title"].presence ||
         item["content_type"].presence
+    end
+
+    def next_required_detail_for(state:)
+      details = state.fetch("customer_details", {}).deep_stringify_keys
+      details["phone"] = projected_customer_details["phone"] if state.equal?(current_state)
+      details["city"] = projected_customer_details["city"] if state.equal?(current_state)
+
+      return "phone" if details["phone"].blank?
+      return "city" if details["city"].blank?
+
+      nil
+    end
+
+    def next_required_detail_for_objective(objective)
+      case objective
+      when "collect_phone"
+        "phone"
+      when "collect_city"
+        "city"
+      when "request_product_reference", "request_custom_order_link", "request_instagram_reference", "request_uk_link_for_custom_order", "answer_faq_then_request_reference"
+        "product_reference"
+      else
+        nil
+      end
+    end
+
+    def allowed_question_topic_for(objective:, required_detail:)
+      return required_detail if required_detail.present?
+      return "none" if %w[confirm_human_followup soft_close acknowledge_reference_wait_for_intent].include?(objective)
+
+      nil
+    end
+
+    def max_questions_for(objective:)
+      %w[confirm_human_followup soft_close acknowledge_reference_wait_for_intent].include?(objective) ? 0 : 1
+    end
+
+    def planned_stage_for(objective:)
+      case objective
+      when "soft_close"
+        "soft_closed"
+      when "collect_phone"
+        "needs_phone"
+      when "collect_city"
+        "needs_city"
+      when "confirm_human_followup"
+        "ready_for_human"
+      when "answer_faq"
+        "faq_only"
+      when "answer_faq_and_intake", "acknowledge_reference_wait_for_intent", "custom_order_quote_intake"
+        "needs_buyer_intent"
+      when "request_product_reference", "request_custom_order_link", "request_instagram_reference", "request_uk_link_for_custom_order", "answer_faq_then_request_reference"
+        "needs_product_reference"
+      else
+        "new_or_unclear"
+      end
+    end
+
+    def plan_reason_for(objective:)
+      case objective
+      when "collect_phone", "collect_city"
+        "usable_reference_and_strong_buyer_intent_missing_#{next_required_detail_for_objective(objective)}"
+      when "confirm_human_followup"
+        "usable_reference_and_required_customer_details_collected"
+      when "request_uk_link_for_custom_order"
+        "external_link_not_uk_suitable_first_request"
+      when "request_product_reference", "request_custom_order_link", "request_instagram_reference"
+        "missing_or_weak_product_reference"
+      when "answer_faq_then_request_reference"
+        "mixed_faq_and_product_without_usable_reference"
+      when "answer_faq_and_intake"
+        "mixed_faq_and_product_with_usable_reference"
+      when "acknowledge_reference_wait_for_intent"
+        "usable_reference_without_strong_buyer_intent"
+      when "soft_close"
+        "low_intent_non_question"
+      else
+        objective
+      end
+    end
+
+    def asked_detail_for(objective:)
+      next_required_detail_for_objective(objective)
+    end
+
+    def resolved_buyer_intent_strength(facts:)
+      return "strong" if facts["customer_ready_for_followup"] == true
+      return "strong" if buyer_intent_strength == "strong" || current_state["buyer_intent_strength"].to_s == "strong"
+      return "weak" if buyer_intent_strength == "weak" || current_state["buyer_intent_strength"].to_s == "weak"
+
+      "none"
+    end
+
+    def ready_for_followup_signal?(facts:)
+      facts["customer_ready_for_followup"] == true ||
+        buyer_intent_strength == "strong" ||
+        current_state["buyer_intent_strength"].to_s == "strong"
+    end
+
+    def should_collect_customer_details_for_state?(state:)
+      usable_product_reference?(state: state) &&
+        state["ready_for_human_followup"] != true &&
+        state["buyer_intent_strength"].to_s == "strong" &&
+        next_required_detail_for(state: state).present?
+    end
+
+    def resolved_stage(state:, facts:)
+      return "soft_closed" if reply_objective == "soft_close"
+      return "ready_for_human" if state["ready_for_human_followup"] == true
+      return "faq_only" if state["conversation_kind"] == "faq" && !product_signal?
+      return "answered_faq" if state["conversation_kind"] == "faq"
+      return "needs_product_reference" if state["last_asked_detail"] == "product_reference"
+      return "needs_product_reference" if state["conversation_kind"] == "product_intake" && !usable_product_reference?(state: state)
+
+      if state["conversation_kind"] == "product_intake" && usable_product_reference?(state: state)
+        return "needs_phone" if state["buyer_intent_strength"].to_s == "strong" && next_required_detail_for(state: state) == "phone"
+        return "needs_city" if state["buyer_intent_strength"].to_s == "strong" && next_required_detail_for(state: state) == "city"
+        return "needs_buyer_intent"
+      end
+
+      facts["intent"] == "faq" ? "answered_faq" : "new_or_unclear"
+    end
+
+    def projected_customer_details
+      @projected_customer_details ||= begin
+        details = current_state.fetch("customer_details", {}).deep_dup
+        details["phone"] ||= deterministic_details["phone_number"]
+        details["city"] ||= deterministic_details["city_value"]
+        details
+      end
+    end
+
+    def deterministic_details
+      @deterministic_details ||= Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
+    rescue StandardError
+      {}
+    end
+
+    def detected_language
+      text = latest_message&.content.to_s.downcase
+      return current_state["language"] if text.blank? && current_state["language"].present?
+      return "urdu" if text.match?(/[\u0600-\u06FF]/)
+      return "roman_urdu" if text.match?(/\b(kya|kaise|kaisay|kese|kesy|chahiye|chahye|hai|hain|kar|kr|bata|kitna|kitni|kitne|shehar|shehr|theek|acha|shukriya)\b/)
+      return "english" if text.match?(/[a-z]/)
+
+      "unknown"
     end
   end
 end

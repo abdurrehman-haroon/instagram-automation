@@ -69,6 +69,7 @@
   <%= render "shared/ui/card" do %>
     <h3>Lead State Summary</h3>
     <p><strong>Intent:</strong> <%= @state_presenter.intent || "-" %></p>
+    <p><strong>Stage:</strong> <%= @state_presenter.stage || "-" %></p>
     <p><strong>Product reference:</strong> <%= @state_presenter.product_reference || "-" %></p>
     <p><strong>Missing fields:</strong> <%= @state_presenter.missing_fields.join(", ").presence || "-" %></p>
     <p><strong>Next action:</strong> <%= @state_presenter.next_action || "-" %></p>

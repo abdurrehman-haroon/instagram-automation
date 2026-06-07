@@ -14,10 +14,12 @@ module Ai
       External product links are valid for custom-order intake. Do not reject a link just because it is not a Faradini website URL.
       Size, colour, ML, quantity, model, and variation are optional product-specific details. Ask for them only when the customer mentions them, the product reference clearly needs them, or business context says they are needed.
       If it is unclear whether size or variation applies, do not ask the customer for it; let the human team confirm any needed options after the product reference is shared.
+      Follow the provided reply_plan exactly. Never ask for a detail outside allowed_question_topic.
+      Match the customer's detected language when intake_context.language is english, roman_urdu, or urdu.
       Keep replies short, clear, and natural.
     TEXT
 
-    def initialize(account:, conversation:, batch:, state_summary:, reply_objective:, business_context:, classification:)
+    def initialize(account:, conversation:, batch:, state_summary:, reply_objective:, business_context:, classification:, reply_plan: {})
       @account = account
       @conversation = conversation
       @batch = batch
@@ -25,6 +27,7 @@ module Ai
       @reply_objective = reply_objective
       @business_context = business_context
       @classification = classification
+      @reply_plan = reply_plan.to_h.deep_stringify_keys
 
       provider_config = Ai::LlmFactory.build
       @llm = provider_config.fetch(:llm)
@@ -56,7 +59,7 @@ module Ai
 
     private
 
-    attr_reader :account, :batch, :business_context, :chat_options, :classification, :conversation, :llm, :model_name, :prompt_profile, :provider_name, :reply_objective, :state_summary
+    attr_reader :account, :batch, :business_context, :chat_options, :classification, :conversation, :llm, :model_name, :prompt_profile, :provider_name, :reply_objective, :reply_plan, :state_summary
 
     def chat_messages
       return [ { role: "user", parts: [ { text: prompt_body } ] } ] if provider_name == "gemini"
@@ -119,8 +122,16 @@ module Ai
         - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item). Do not ask for a UK website link. Do not ask for size/variation unless clearly applicable.
         - For collect_product_context: the Instagram reference in inbound_batch_context is already usable; do not ask which product/post it is. Ask at most one useful follow-up. Prefer phone/city only when the customer wants to proceed. Do not ask for size/variation unless clearly applicable.
         - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
+        - For answer_faq_then_request_reference: answer the FAQ part first from business_context, then ask only for a usable product reference.
         - For answer_faq: answer from provided business_context only.
+        - For acknowledge_reference_wait_for_intent: acknowledge that the product reference was received. Do not ask for phone, city, size, or another reference. Invite the customer to say if they want to proceed.
+        - For collect_phone: the product reference is already usable. Ask only for the customer's phone number. Do not ask for city or product reference in this turn.
+        - For collect_city: the product reference and phone are already known. Ask only for the customer's city. Do not ask for phone or product reference in this turn.
+        - For confirm_human_followup: tell the customer the team has enough details to review/follow up. Do not ask any more questions.
         - For soft_close: brief polite close without pushing contact collection.
+
+        reply_plan:
+        #{JSON.pretty_generate(reply_plan)}
 
         intake_context:
         #{JSON.pretty_generate(compact_context)}
@@ -164,9 +175,15 @@ module Ai
       {
         "conversation_kind" => state_summary["conversation_kind"],
         "routing_status" => state_summary["routing_status"],
+        "stage" => state_summary["stage"],
         "product_reference_type" => state_summary["product_reference_type"],
         "has_product_reference" => state_summary["product_reference_value"].to_s.strip.present?,
         "current_product_reference_value" => state_summary["product_reference_value"].to_s.strip.presence,
+        "buyer_intent_strength" => state_summary["buyer_intent_strength"],
+        "language" => state_summary["language"],
+        "last_objective" => state_summary["last_objective"],
+        "last_asked_detail" => state_summary["last_asked_detail"],
+        "asked_details" => Array(state_summary["asked_details"]),
         "batch_product_references" => batch_product_references,
         "missing_details" => {
           "phone" => state_summary.dig("customer_details", "phone").to_s.strip.blank?,

@@ -178,7 +178,8 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
     conversation.activate_handoff!
 
     assert conversation.reload.handoff_active?
-    assert_equal "closed", conversation.status.slug
+    assert_equal "handoff_active", conversation.status.slug
+    assert_equal "handoff_active", conversation.disposition.slug
     assert_equal initial_count + 1, conversation.status_transitions.count
   end
 
@@ -219,7 +220,7 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
 
     chunks = Knowledge::Retriever.new(account: account).call(query: "")
 
-    assert_equal ["Delivery"], chunks.map(&:title)
+    assert_equal [ "Delivery" ], chunks.map(&:title)
   end
 
   private

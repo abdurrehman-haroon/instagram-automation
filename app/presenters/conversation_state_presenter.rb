@@ -41,12 +41,16 @@ class ConversationStatePresenter
     routing
   end
 
+  def stage
+    fetch("stage")
+  end
+
   def handoff_reason
     fetch("handoff_reason") || fetch("human_review_reason")
   end
 
   def next_action
-    fetch("next_action") || fetch("routing_status")
+    fetch("next_action") || fetch("stage") || fetch("routing_status")
   end
 
   def raw_json

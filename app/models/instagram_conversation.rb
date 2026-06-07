@@ -3,6 +3,7 @@ class InstagramConversation < ApplicationRecord
   include HasExternalLogPayload
 
   DEFAULT_CONVERSATION_STATE = {
+    "stage" => "new_or_unclear",
     "conversation_kind" => "unclear",
     "product_reference_type" => "none",
     "product_reference_value" => nil,
@@ -14,11 +15,32 @@ class InstagramConversation < ApplicationRecord
       "variation" => nil
     },
     "faq_topics_asked" => [],
+    "buyer_intent_strength" => "none",
+    "intake_path" => "unknown",
+    "language" => "unknown",
+    "last_objective" => nil,
+    "last_asked_detail" => nil,
+    "asked_details" => [],
+    "last_plan_reason" => nil,
     "routing_status" => "awaiting_customer",
     "human_review_recommended" => false,
     "ready_for_human_followup" => false
   }.freeze
 
+  STAGES = %w[
+    new_or_unclear
+    needs_product_reference
+    has_product_reference
+    faq_only
+    answered_faq
+    needs_buyer_intent
+    needs_phone
+    needs_city
+    needs_size_or_variation
+    ready_for_human
+    handoff_active
+    soft_closed
+  ].freeze
   CONVERSATION_KINDS = %w[product_intake faq unclear].freeze
   PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
   ROUTING_STATUSES = %w[
@@ -29,6 +51,31 @@ class InstagramConversation < ApplicationRecord
     faq_resolved
     awaiting_customer
   ].freeze
+  BUYER_INTENT_STRENGTHS = %w[none weak strong].freeze
+
+  WORKFLOW_STATUS_BY_ROUTING = {
+    "needs_reference" => "needs_reference",
+    "needs_customer_details" => "needs_customer_details",
+    "human_review_recommended" => "human_review_recommended",
+    "ready_for_human_followup" => "ready_for_human_followup",
+    "faq_resolved" => "faq_resolved",
+    "awaiting_customer" => "awaiting_customer"
+  }.freeze
+
+  WORKFLOW_DISPOSITION_BY_STAGE = {
+    "new_or_unclear" => "new_or_unclear",
+    "needs_product_reference" => "needs_product_reference",
+    "has_product_reference" => "has_product_reference",
+    "faq_only" => "faq_only",
+    "answered_faq" => "answered_faq",
+    "needs_buyer_intent" => "needs_buyer_intent",
+    "needs_phone" => "needs_phone",
+    "needs_city" => "needs_city",
+    "needs_size_or_variation" => "needs_size_or_variation",
+    "ready_for_human" => "ready_for_human",
+    "handoff_active" => "handoff_active",
+    "soft_closed" => "soft_closed"
+  }.freeze
 
   belongs_to :instagram_contact
   has_many :instagram_messages, dependent: :destroy
@@ -59,6 +106,11 @@ class InstagramConversation < ApplicationRecord
       allowed: CONVERSATION_KINDS,
       fallback: "unclear"
     )
+    state["stage"] = normalize_enum(
+      value: state["stage"],
+      allowed: STAGES,
+      fallback: "new_or_unclear"
+    )
     state["product_reference_type"] = normalize_enum(
       value: state["product_reference_type"],
       allowed: PRODUCT_REFERENCE_TYPES_V2,
@@ -72,7 +124,18 @@ class InstagramConversation < ApplicationRecord
 
     state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
     state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
-    state["uk_link_request_count"] = [state["uk_link_request_count"].to_i, 0].max
+    state["asked_details"] = Array(state["asked_details"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
+    state["uk_link_request_count"] = [ state["uk_link_request_count"].to_i, 0 ].max
+    state["buyer_intent_strength"] = normalize_enum(
+      value: state["buyer_intent_strength"],
+      allowed: BUYER_INTENT_STRENGTHS,
+      fallback: "none"
+    )
+    state["intake_path"] = state["intake_path"].to_s.strip.presence || "unknown"
+    state["language"] = state["language"].to_s.strip.presence || "unknown"
+    state["last_objective"] = state["last_objective"].to_s.strip.presence
+    state["last_asked_detail"] = state["last_asked_detail"].to_s.strip.presence
+    state["last_plan_reason"] = state["last_plan_reason"].to_s.strip.presence
 
     details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
     details = default_conversation_state["customer_details"].deep_dup.merge(details)
@@ -107,7 +170,11 @@ class InstagramConversation < ApplicationRecord
     attrs = { handoff_active: true, ai_batch_until: nil }
     attrs[:handoff_at] = Time.current if handoff_at.blank?
 
-    if (closed = self.class.statuses.find_by(slug: "closed"))
+    handoff_status = self.class.statuses.find_by(slug: "handoff_active")
+    if handoff_status.present?
+      attrs[:status] = handoff_status
+      attrs[:disposition] = handoff_disposition_for(status: handoff_status, reason: reason)
+    elsif (closed = self.class.statuses.find_by(slug: "closed"))
       attrs[:status] = closed
       attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
     end
@@ -115,7 +182,12 @@ class InstagramConversation < ApplicationRecord
   end
 
   def resolve_handoff!
-    update!(handoff_active: false)
+    attrs = { handoff_active: false }
+    if (closed = self.class.statuses.find_by(slug: "closed"))
+      attrs[:status] = closed
+      attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
+    end
+    update!(attrs)
   end
 
   def latest_customer_message
@@ -176,6 +248,19 @@ class InstagramConversation < ApplicationRecord
     update!(attributes)
   end
 
+  def apply_workflow_status!(state: conversation_state)
+    normalized = self.class.normalize_conversation_state(state)
+    status_slug = WORKFLOW_STATUS_BY_ROUTING.fetch(normalized["routing_status"], "awaiting_customer")
+    status = self.class.statuses.find_by(slug: status_slug) || self.class.statuses.find_by(slug: "active")
+    return unless status
+
+    disposition_slug = WORKFLOW_DISPOSITION_BY_STAGE[normalized["stage"]]
+    disposition = status.dispositions.active.find_by(slug: disposition_slug) ||
+      status.dispositions.active.first
+
+    update!(status: status, disposition: disposition) if status_id != status.id || disposition_id != disposition&.id
+  end
+
   private
 
   def assign_default_status_and_disposition
@@ -192,5 +277,18 @@ class InstagramConversation < ApplicationRecord
   def self.normalize_enum(value:, allowed:, fallback:)
     enum_value = value.to_s
     allowed.include?(enum_value) ? enum_value : fallback
+  end
+
+  def handoff_disposition_for(status:, reason:)
+    slug = case reason.to_s
+    when "user_requested_human"
+      "user_requested_human"
+    when "ready_for_human_followup"
+      "ready_for_human_followup"
+    else
+      "handoff_active"
+    end
+
+    status.dispositions.active.find_by(slug: slug) || status.dispositions.active.first
   end
 end
