@@ -13,7 +13,7 @@ class LeadsControllerTest < ActionDispatch::IntegrationTest
       city: "Lahore"
     )
     conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)
-    create_comment!(instagram_contact: contact, comment_id: "lead-comment-1")
+    create_comment!(instagram_contact: contact, comment_id: "lead-comment-1", comment_text: "lead row comment")
 
     get leads_path
 
@@ -22,7 +22,24 @@ class LeadsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "@lead_user"
     assert_includes response.body, "Lahore"
     assert_select "a[href=?]", instagram_conversation_path(conversation), text: "Open"
-    assert_includes response.body, "1"
+    assert_select "label[for=?]", "lead-comments-modal-#{conversation.id}", text: "1 comment"
+    assert_select ".static-modal", minimum: 1
+    assert_includes response.body, "Recent Comments"
+    assert_includes response.body, "Latest comments linked to this lead."
+    assert_includes response.body, "lead row comment"
+    assert_includes response.body, "Open full comment"
+  end
+
+  test "comments modal shows empty state for lead with no comments" do
+    contact = InstagramContact.create!(ig_scoped_user_id: "empty-lead", username: "empty_user")
+    conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)
+
+    get leads_path
+
+    assert_response :success
+    assert_select "label[for=?]", "lead-comments-modal-#{conversation.id}", text: "0 comments"
+    assert_includes response.body, "No linked comments"
+    assert_includes response.body, "Comments from this lead will appear here once received."
   end
 
   private

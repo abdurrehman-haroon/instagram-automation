@@ -205,6 +205,11 @@ a { color: inherit; }
 }
 .table tbody tr { transition: background var(--transition-fast); }
 .table tbody tr:hover { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.table-modal-row > td {
+  padding: 0 !important;
+  border: 0 !important;
+  height: 0;
+}
 
 .input, .select, .textarea {
   width: 100%;
@@ -544,8 +549,19 @@ pre.json {
     text-transform: uppercase;
     letter-spacing: .04em;
   }
-  .responsive-table .table td:empty::after {
+.responsive-table .table td:empty::after {
     content: "-";
+  }
+  .responsive-table .table .table-modal-row {
+    display: contents;
+  }
+  .responsive-table .table .table-modal-row td {
+    display: contents;
+    padding: 0;
+    border: 0;
+  }
+  .responsive-table .table .table-modal-row td::before {
+    content: none;
   }
   .responsive-table .table td .button {
     width: 100%;

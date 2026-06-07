@@ -20,6 +20,8 @@
       <tbody>
         <% @leads.each do |conversation| %>
           <% contact = conversation.instagram_contact %>
+          <% recent_comments = @recent_comments_by_contact_id.fetch(contact&.id, []) %>
+          <% comments_modal_id = "lead-comments-modal-#{conversation.id}" %>
           <tr>
             <td data-label="Customer"><%= contact&.display_name || "-" %></td>
             <td data-label="Username"><%= contact&.username.present? ? "@#{contact.username}" : "-" %></td>
@@ -27,9 +29,58 @@
             <td data-label="City" class="mobile-low"><%= contact&.city.presence || "-" %></td>
             <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name || "-" %></span></td>
             <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
-            <td data-label="Comments"><%= conversation.try(:linked_comments_count).to_i %></td>
+            <td data-label="Comments"><label class="button" for="<%= comments_modal_id %>"><%= pluralize(conversation.try(:linked_comments_count).to_i, "comment") %></label></td>
             <td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
             <td data-label="Action"><%= link_to "Open", instagram_conversation_path(conversation), class: "button primary" %></td>
+          </tr>
+          <tr class="table-modal-row">
+            <td colspan="9">
+              <input class="modal-toggle" type="checkbox" id="<%= comments_modal_id %>">
+              <div class="modal-backdrop static-modal">
+                <div class="modal" role="dialog" aria-modal="true" aria-labelledby="<%= comments_modal_id %>-title">
+                  <div class="modal-head row">
+                    <div>
+                      <h3 id="<%= comments_modal_id %>-title">Recent Comments</h3>
+                      <p class="meta">Latest comments linked to this lead.</p>
+                    </div>
+                    <label class="button" for="<%= comments_modal_id %>">Close</label>
+                  </div>
+                  <div class="modal-body">
+                    <div class="row" style="margin-bottom:.75rem;">
+                      <strong><%= contact&.display_name || "Lead" %></strong>
+                      <span class="badge muted"><%= pluralize(conversation.try(:linked_comments_count).to_i, "comment") %></span>
+                    </div>
+
+                    <% if recent_comments.any? %>
+                      <div class="comment-list">
+                        <% recent_comments.each do |comment| %>
+                          <article class="comment-item">
+                            <div class="row">
+                              <div class="comment-item-main">
+                                <span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span>
+                                <span class="meta"><%= comment.event_timestamp&.to_fs(:long) || comment.created_at.to_fs(:long) %></span>
+                              </div>
+                              <%= link_to "Open full comment", instagram_comment_path(comment), class: "button" %>
+                            </div>
+                            <p><%= comment.comment_text.presence || comment.summary %></p>
+                            <% if comment.reply_text.present? %>
+                              <p class="meta"><strong>Reply:</strong> <%= truncate(comment.reply_text, length: 140) %></p>
+                            <% end %>
+                            <div class="comment-item-meta">
+                              <span><strong>Status:</strong> <%= comment.status&.name || "-" %></span>
+                              <span><strong>Media:</strong> <%= comment.media_id || "-" %></span>
+                            </div>
+                          </article>
+                        <% end %>
+                      </div>
+                    <% else %>
+                      <%= render "shared/ui/empty_state", title: "No linked comments", description: "Comments from this lead will appear here once received." %>
+                    <% end %>
+                  </div>
+                </div>
+                <label class="modal-click-catcher" for="<%= comments_modal_id %>" aria-label="Close lead comments modal"></label>
+              </div>
+            </td>
           </tr>
         <% end %>
       </tbody>
