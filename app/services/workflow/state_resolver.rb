@@ -86,6 +86,7 @@ module Workflow
     def resolve_reply_objective
       return "soft_close" if explicit_negative_buyer_intent?
       return "answer_faq_and_intake" if buyer_intent_checkpoint_faq?
+      return "answer_faq_and_intake" if customer_detail_checkpoint_faq?
       return buyer_intent_followup_objective if advance_from_buyer_intent_checkpoint?
       return "soft_close" if low_intent? && soft_close_only?
       return "confirm_human_followup" if ready_for_followup_by_state?
@@ -484,6 +485,8 @@ module Workflow
         "phone"
       when "collect_city"
         "city"
+      when "answer_faq_and_intake"
+        next_required_detail_for(state: current_state) if customer_detail_collection_active?
       when "request_product_reference", "request_custom_order_link", "request_instagram_reference", "request_uk_link_for_custom_order", "answer_faq_then_request_reference"
         "product_reference"
       else
@@ -510,11 +513,20 @@ module Workflow
         "needs_phone"
       when "collect_city"
         "needs_city"
+      when "answer_faq_and_intake"
+        case next_required_detail_for_objective(objective)
+        when "phone"
+          "needs_phone"
+        when "city"
+          "needs_city"
+        else
+          "needs_buyer_intent"
+        end
       when "confirm_human_followup"
         "ready_for_human"
       when "answer_faq"
         "faq_only"
-      when "answer_faq_and_intake", "acknowledge_reference_wait_for_intent", "custom_order_quote_intake"
+      when "acknowledge_reference_wait_for_intent", "custom_order_quote_intake"
         "needs_buyer_intent"
       when "request_product_reference", "request_custom_order_link", "request_instagram_reference", "request_uk_link_for_custom_order", "answer_faq_then_request_reference"
         "needs_product_reference"
@@ -536,7 +548,11 @@ module Workflow
       when "answer_faq_then_request_reference"
         "mixed_faq_and_product_without_usable_reference"
       when "answer_faq_and_intake"
-        "mixed_faq_and_product_with_usable_reference"
+        if customer_detail_collection_active?
+          "faq_answered_before_missing_#{next_required_detail_for(state: current_state)}"
+        else
+          "mixed_faq_and_product_with_usable_reference"
+        end
       when "acknowledge_reference_wait_for_intent"
         "usable_reference_without_strong_buyer_intent"
       when "soft_close"
@@ -642,6 +658,16 @@ module Workflow
 
     def buyer_intent_checkpoint_faq?
       usable_product_reference_for_planning? && awaiting_buyer_intent? && faq_signal?
+    end
+
+    def customer_detail_checkpoint_faq?
+      customer_detail_collection_active? && faq_signal?
+    end
+
+    def customer_detail_collection_active?
+      usable_product_reference_for_planning? &&
+        effective_buyer_intent_strength == "strong" &&
+        next_required_detail_for(state: current_state).present?
     end
 
     def awaiting_buyer_intent?

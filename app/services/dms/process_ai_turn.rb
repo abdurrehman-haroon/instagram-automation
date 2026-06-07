@@ -49,7 +49,11 @@ module Dms
 
         extracted_facts = (composer_result["extracted_facts"] || {}).deep_stringify_keys
         extracted_facts["phone"] = deterministic_details["phone_number"] if deterministic_details["phone_number"].present?
-        extracted_facts["city"] ||= deterministic_details["city_value"]
+        extracted_facts["city"] = city_fact_for(
+          extracted_city: extracted_facts["city"],
+          deterministic_city: deterministic_details["city_value"],
+          plan: plan
+        )
         new_state = resolver.apply(extracted_facts: extracted_facts)
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, extracted_facts: extracted_facts)
@@ -148,7 +152,7 @@ module Dms
         contact: contact,
         contact_field: :city,
         extracted_value: extracted_facts["city"],
-        state_value: details["city"]
+        state_value: nil
       )
 
       contact.update!(attrs) if attrs.any?
@@ -162,6 +166,12 @@ module Dms
       return if extracted.blank? && contact.public_send(contact_field).present?
 
       attrs[contact_field] = value if contact.public_send(contact_field) != value
+    end
+
+    def city_fact_for(extracted_city:, deterministic_city:, plan:)
+      return nil unless plan["next_required_detail"].to_s == "city" || plan["reply_objective"].to_s == "collect_city"
+
+      deterministic_city.to_s.strip.presence || extracted_city.to_s.strip.presence
     end
 
     def route_to_human_if_ready!(batch:, state:)

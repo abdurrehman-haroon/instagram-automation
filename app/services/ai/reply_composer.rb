@@ -121,7 +121,7 @@ module Ai
         - For request_custom_order_link: ask only for the product link needed for custom-order review; do not ask for phone/city in this turn.
         - For request_instagram_reference: ask for exact Instagram item reference (post/story/highlight/item). Do not ask for a UK website link. Do not ask for size/variation unless clearly applicable.
         - For collect_product_context: the Instagram reference in inbound_batch_context is already usable; do not ask which product/post it is. Ask at most one useful follow-up. Prefer phone/city only when the customer wants to proceed. Do not ask for size/variation unless clearly applicable.
-        - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
+        - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only. If the customer asks for product-specific price/availability and no exact approved price is in business_context, say the team will confirm the final price after review; do not invent a price. If reply_plan.allowed_question_topic is phone or city, ask only for that detail after answering.
         - For answer_faq_then_request_reference: answer the FAQ part first from business_context, then ask only for a usable product reference.
         - For answer_faq: answer from provided business_context only.
         - For acknowledge_reference_wait_for_intent: acknowledge that the product reference was received. If the reference is an Instagram story/reply/post/highlight context, treat it as usable. Do not ask what product they mean, do not ask for another reference, and do not ask for a UK link. Invite the customer to say if they want to proceed.

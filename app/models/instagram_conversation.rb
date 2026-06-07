@@ -151,9 +151,10 @@ class InstagramConversation < ApplicationRecord
 
     details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
     details = default_conversation_state["customer_details"].deep_dup.merge(details)
-    %w[phone city size variation].each do |field|
-      details[field] = details[field].to_s.strip.presence
-    end
+    details["phone"] = details["phone"].to_s.strip.presence
+    details["city"] = details["city"].to_s.strip.presence
+    details["size"] = details["size"].to_s.strip.presence
+    details["variation"] = details["variation"].to_s.strip.presence
     state["customer_details"] = details
 
     state["human_review_recommended"] = ActiveModel::Type::Boolean.new.cast(state["human_review_recommended"])

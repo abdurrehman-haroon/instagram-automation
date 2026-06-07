@@ -140,6 +140,46 @@ module Dms
       assert_equal "Karachi", hydrated.dig("customer_details", "city")
     end
 
+    test "does not accept hallucinated city before city collection step" do
+      conversation = create_conversation!
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "i want this"
+      )
+      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
+
+      city = turn.send(
+        :city_fact_for,
+        extracted_city: "this",
+        deterministic_city: nil,
+        plan: { "reply_objective" => "acknowledge_reference_wait_for_intent", "next_required_detail" => nil }
+      )
+
+      assert_nil city
+    end
+
+    test "accepts any city text at city collection step" do
+      conversation = create_conversation!
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "Mardan"
+      )
+      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
+
+      city = turn.send(
+        :city_fact_for,
+        extracted_city: "Mardan",
+        deterministic_city: nil,
+        plan: { "reply_objective" => "collect_city", "next_required_detail" => "city" }
+      )
+
+      assert_equal "Mardan", city
+    end
+
     private
 
     def create_conversation!

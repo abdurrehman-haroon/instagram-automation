@@ -16,6 +16,7 @@ module Workflow
       سائز رنگ
     ].freeze
     FAQ_KEYWORDS = %w[
+      price pricing quote quoted cost rate rs rupees pkr pp
       delivery deliver shipping ship courier timeline time days weeks
       dc charges charge shippingcharges deliverycharges
       city cities area areas
@@ -230,7 +231,7 @@ module Workflow
     def strong_buyer_intent?
       text = latest_text.downcase
       return true if STRONG_BUYER_INTENT_PHRASES.any? { |phrase| text.include?(phrase) }
-      return true if includes_phone?(text) || includes_city?(text)
+      return true if includes_phone?(text)
 
       false
     end
@@ -255,10 +256,6 @@ module Workflow
 
     def includes_phone?(text)
       text.gsub(/\D/, "").match?(/(?:^|[^0-9])(92)?3\d{9}(?:$|[^0-9])/)
-    end
-
-    def includes_city?(text)
-      %w[karachi lahore islamabad rawalpindi faisalabad multan peshawar gujranwala sialkot hyderabad quetta].any? { |city| text.include?(city) }
     end
 
     def looks_like_phone_number?(text)

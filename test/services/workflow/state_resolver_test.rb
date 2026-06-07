@@ -371,6 +371,66 @@ module Workflow
       assert_equal "needs_buyer_intent", plan.fetch("stage")
     end
 
+    test "price faq at phone checkpoint is answered before phone is requested again" do
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_phone",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "instagram_reference",
+        "product_reference_value" => "18100000000000001",
+        "buyer_intent_strength" => "strong",
+        "intake_path" => "instagram_item"
+      )
+      message = InstagramMessage.new(content: "what is the price for this", payload: {})
+      batch = batch_for(message)
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: IntentClassifier.new(batch: batch).call,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+
+      assert_equal "answer_faq_and_intake", plan.fetch("reply_objective")
+      assert_equal "phone", plan.fetch("next_required_detail")
+      assert_equal "phone", plan.fetch("allowed_question_topic")
+      assert_equal "needs_phone", plan.fetch("stage")
+      assert_equal "faq_answered_before_missing_phone", plan.fetch("plan_reason")
+    end
+
+    test "price faq at city checkpoint is answered before city is requested again" do
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_city",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "instagram_reference",
+        "product_reference_value" => "18100000000000001",
+        "buyer_intent_strength" => "strong",
+        "intake_path" => "instagram_item",
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => nil,
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+      message = InstagramMessage.new(content: "price bata dein", payload: {})
+      batch = batch_for(message)
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: IntentClassifier.new(batch: batch).call,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+
+      assert_equal "answer_faq_and_intake", plan.fetch("reply_objective")
+      assert_equal "city", plan.fetch("next_required_detail")
+      assert_equal "city", plan.fetch("allowed_question_topic")
+      assert_equal "needs_city", plan.fetch("stage")
+      assert_equal "faq_answered_before_missing_city", plan.fetch("plan_reason")
+    end
+
     test "ok after proceed prompt is not soft closed" do
       amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
       state = InstagramConversation.default_conversation_state.merge(
