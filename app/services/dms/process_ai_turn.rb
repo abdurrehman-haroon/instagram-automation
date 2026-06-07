@@ -26,8 +26,9 @@ module Dms
 
         messaging_policy = policy_resolver.messaging_policy
         classification = Workflow::IntentClassifier.new(batch: preflight.batch).call
+        current_state = state_with_contact_details(conversation.conversation_state)
         resolver = Workflow::StateResolver.new(
-          current_state: conversation.conversation_state,
+          current_state: current_state,
           classification: classification,
           latest_message: preflight.batch.latest_message,
           batch: preflight.batch
@@ -38,7 +39,7 @@ module Dms
           account: account,
           conversation: conversation,
           batch: preflight.batch,
-          state_summary: conversation.conversation_state,
+          state_summary: current_state,
           reply_objective: plan["reply_objective"],
           business_context: retrieved_chunks,
           classification: classification,
@@ -114,6 +115,19 @@ module Dms
 
     def first_ai_reply?
       !conversation.instagram_messages.where(direction: "outbound", role: "assistant").exists?
+    end
+
+    def state_with_contact_details(state)
+      hydrated = InstagramConversation.normalize_conversation_state(state).deep_dup
+      contact = conversation.instagram_contact
+      return hydrated if contact.blank?
+
+      details = hydrated.fetch("customer_details").deep_dup
+      details["phone"] ||= contact.phone_number.to_s.strip.presence
+      details["city"] ||= contact.city.to_s.strip.presence
+      hydrated["customer_details"] = details
+
+      InstagramConversation.normalize_conversation_state(hydrated)
     end
 
     def sync_contact_details!(state:, extracted_facts:)

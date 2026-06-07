@@ -86,6 +86,60 @@ module Dms
       assert_equal "Lahore", contact.city
     end
 
+    test "hydrates missing conversation details from saved contact details before planning" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Karachi")
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "proceed"
+      )
+      state = InstagramConversation.default_conversation_state.merge(
+        "customer_details" => {
+          "phone" => nil,
+          "city" => nil,
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+
+      hydrated = ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
+        :state_with_contact_details,
+        state
+      )
+
+      assert_equal "+923000000000", hydrated.dig("customer_details", "phone")
+      assert_equal "Karachi", hydrated.dig("customer_details", "city")
+    end
+
+    test "keeps existing conversation details when hydrating from contact" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923009999999", city: "Lahore")
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "proceed"
+      )
+      state = InstagramConversation.default_conversation_state.merge(
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => "Karachi",
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+
+      hydrated = ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
+        :state_with_contact_details,
+        state
+      )
+
+      assert_equal "+923000000000", hydrated.dig("customer_details", "phone")
+      assert_equal "Karachi", hydrated.dig("customer_details", "city")
+    end
+
     private
 
     def create_conversation!

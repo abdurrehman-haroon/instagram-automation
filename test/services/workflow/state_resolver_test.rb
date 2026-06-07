@@ -87,6 +87,34 @@ module Workflow
       assert_equal "needs_city", plan.fetch("stage")
     end
 
+    test "skips phone and city collection when details already exist in state" do
+      state = InstagramConversation.default_conversation_state.merge(
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "instagram_reference",
+        "product_reference_value" => "media-123",
+        "buyer_intent_strength" => "strong",
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => "Karachi",
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+      message = InstagramMessage.new(content: "proceed", payload: {})
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: product_classification(buyer_intent_strength: "strong"),
+        latest_message: message,
+        batch: batch_for(message)
+      )
+
+      plan = resolver.plan
+
+      assert_equal "confirm_human_followup", plan.fetch("reply_objective")
+      assert_nil plan.fetch("next_required_detail")
+      assert_equal "ready_for_human", plan.fetch("stage")
+    end
+
     test "preserves non uk external link after customer supplies phone on later turn" do
       amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
       state = InstagramConversation.default_conversation_state.merge(
