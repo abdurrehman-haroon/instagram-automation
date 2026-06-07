@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   get "permission-usage", to: "permission_usage#index"
 
   root "dashboard#index"
+  resources :leads, only: %i[index]
 
   namespace :oauth do
     get "meta/start", to: "meta#start", as: :meta_start

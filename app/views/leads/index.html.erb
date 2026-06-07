@@ -1,0 +1,40 @@
+<% content_for :page_title, "Leads" %>
+<% content_for :page_description, "Customer contacts with linked conversations and comment activity." %>
+
+<%= render "shared/ui/table_shell", title: "Leads" do %>
+  <% if @leads.any? %>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Username</th>
+          <th>Phone</th>
+          <th>City</th>
+          <th>Status</th>
+          <th>Handoff</th>
+          <th>Comments</th>
+          <th>Last Message</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @leads.each do |conversation| %>
+          <% contact = conversation.instagram_contact %>
+          <tr>
+            <td data-label="Customer"><%= contact&.display_name || "-" %></td>
+            <td data-label="Username"><%= contact&.username.present? ? "@#{contact.username}" : "-" %></td>
+            <td data-label="Phone" class="mobile-low"><%= contact&.phone_number.presence || "-" %></td>
+            <td data-label="City" class="mobile-low"><%= contact&.city.presence || "-" %></td>
+            <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name || "-" %></span></td>
+            <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
+            <td data-label="Comments"><%= conversation.try(:linked_comments_count).to_i %></td>
+            <td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
+            <td data-label="Action"><%= link_to "Open", instagram_conversation_path(conversation), class: "button primary" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <%= render "shared/ui/empty_state", title: "No leads yet", description: "Leads appear here once a customer conversation is created." %>
+  <% end %>
+<% end %>

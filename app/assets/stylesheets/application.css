@@ -680,6 +680,65 @@ pre.json {
   display: grid;
   gap: 0.65rem;
 }
+.contact-identity {
+  gap: .35rem;
+}
+.contact-identity p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.comment-list {
+  display: grid;
+  gap: .75rem;
+}
+.comment-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .85rem;
+  background: color-mix(in srgb, var(--muted) 24%, var(--card));
+}
+.comment-item p {
+  margin: .65rem 0 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.comment-item-main {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.comment-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-top: .65rem;
+  color: var(--muted-foreground);
+  font-size: .82rem;
+}
+.modal-toggle {
+  display: none;
+}
+.modal-toggle:checked + .static-modal {
+  display: flex;
+  animation: fadeIn var(--transition-normal);
+}
+.static-modal {
+  display: none;
+}
+.static-modal .modal {
+  position: relative;
+  z-index: 2;
+}
+.static-modal .modal-head h3 {
+  margin: 0;
+}
+.modal-click-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  cursor: pointer;
+}
 
 .message-bubble {
   padding: 0.75rem;
