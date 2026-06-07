@@ -19,14 +19,13 @@
     <table class="table">
       <thead>
         <tr>
-          <th>ID</th>
-          <th>Comment ID</th>
-          <th>Role</th>
-          <th>Status</th>
-          <th>Disposition</th>
-          <th>Sender</th>
           <th>Comment Text</th>
           <th>Reply Text</th>
+          <th>Status</th>
+          <th>Sender</th>
+          <th>Comment ID</th>
+          <th>Role</th>
+          <th>Disposition</th>
           <th>Created</th>
           <th></th>
         </tr>
@@ -34,14 +33,13 @@
       <tbody>
         <% @instagram_comments.each do |comment| %>
           <tr>
-            <td data-label="ID"><%= comment.id %></td>
-            <td data-label="Comment ID"><%= comment.comment_id %></td>
-            <td data-label="Role"><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
-            <td data-label="Status"><%= comment.status&.name || "-" %></td>
-            <td data-label="Disposition"><%= comment.disposition&.name || "-" %></td>
-            <td data-label="Sender"><%= comment.commenter_id || "-" %><% if comment.commenter_username.present? %><br><span class="meta">@<%= comment.commenter_username %></span><% end %></td>
             <td data-label="Comment"><%= truncate(comment.comment_text.presence || "-", length: 100) %></td>
             <td data-label="Reply"><%= truncate(comment.reply_text.presence || "-", length: 90) %></td>
+            <td data-label="Status"><%= comment.status&.name || "-" %></td>
+            <td data-label="Sender"><%= comment.commenter_id || "-" %><% if comment.commenter_username.present? %><br><span class="meta">@<%= comment.commenter_username %></span><% end %></td>
+            <td data-label="Comment ID" class="mobile-low"><%= comment.comment_id %></td>
+            <td data-label="Role"><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
+            <td data-label="Disposition" class="mobile-low"><%= comment.disposition&.name || "-" %></td>
             <td data-label="Created"><%= comment.created_at.to_fs(:long) %></td>
             <td data-label="Action"><%= link_to "View", instagram_comment_path(comment), class: "button" %></td>
           </tr>

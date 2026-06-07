@@ -1,4 +1,4 @@
-<nav class="sidebar-nav">
+<nav class="<%= local_assigns[:mobile] ? "mobile-bottom-nav" : "sidebar-nav" %>">
   <%= link_to "Dashboard", root_path, class: (request.path == root_path ? "nav-link active" : "nav-link") %>
   <%= link_to "Conversations", instagram_conversations_path, class: active_nav_class(["/instagram_conversations"]) %>
   <%= link_to "Comments", instagram_comments_path, class: active_nav_class(["/instagram_comments"]) %>
