@@ -7,6 +7,12 @@ module Workflow
       "item", "product", "article", "yeh", "ye", "woh", "wo", "is type ka",
       "یہ", "وہ", "یہی", "وہی", "اسی"
     ].freeze
+    NEGATIVE_BUYER_INTENT_PATTERNS = [
+      /\b(no|nope|nah|nahi|nai|nahin|na)\b/,
+      /\b(dont|don't|do not|not now|not interested|cancel|stop|leave|later)\b/,
+      /\b(nahi chahiye|nai chahiye|nahi chaiya|nai chaiya|mat karo|mat kr)\b/,
+      /(نہیں|نھي|نہ)/
+    ].freeze
 
     def initialize(current_state:, classification:, latest_message:, batch:)
       @current_state = InstagramConversation.normalize_conversation_state(current_state)
@@ -77,6 +83,9 @@ module Workflow
     end
 
     def resolve_reply_objective
+      return "soft_close" if explicit_negative_buyer_intent?
+      return "answer_faq_and_intake" if buyer_intent_checkpoint_faq?
+      return buyer_intent_followup_objective if advance_from_buyer_intent_checkpoint?
       return "soft_close" if low_intent? && soft_close_only?
       return "confirm_human_followup" if ready_for_followup_by_state?
       return buyer_intent_followup_objective if usable_product_reference_for_planning? && effective_buyer_intent_strength == "strong"
@@ -106,9 +115,11 @@ module Workflow
 
     def normalize_facts(value)
       source = value.is_a?(Hash) ? value.deep_stringify_keys : {}
+      faq_topic = source["faq_topic"].to_s.strip.presence
+      faq_topic = nil if %w[none nil null no n/a na].include?(faq_topic.to_s.downcase)
       {
         "intent" => normalize_enum(source["intent"], allowed: %w[product_intake faq unclear], fallback: "unclear"),
-        "faq_topic" => source["faq_topic"].to_s.strip.presence,
+        "faq_topic" => faq_topic,
         "product_reference_type" => normalize_enum(source["product_reference_type"], allowed: PRODUCT_REFERENCE_TYPES, fallback: "none"),
         "product_reference_value" => source["product_reference_value"].to_s.strip.presence,
         "phone" => source["phone"].to_s.strip.presence,
@@ -153,6 +164,7 @@ module Workflow
     end
 
     def resolved_routing_status(state:)
+      return "soft_closed" if state["stage"] == "soft_closed"
       return "ready_for_human_followup" if state["ready_for_human_followup"] == true
       return "needs_reference" if state["last_asked_detail"] == "product_reference" && !usable_product_reference?(state: state)
       return "needs_reference" if state["conversation_kind"] == "product_intake" && !usable_product_reference?(state: state)
@@ -215,7 +227,7 @@ module Workflow
     end
 
     def should_collect_customer_details?
-      usable_product_reference_for_planning? && missing_customer_details? && buyer_intent_strength == "strong"
+      usable_product_reference_for_planning? && missing_customer_details? && effective_buyer_intent_strength == "strong"
     end
 
     def ready_for_followup_by_state?
@@ -479,6 +491,7 @@ module Workflow
     end
 
     def resolved_buyer_intent_strength(facts:)
+      return "none" if explicit_negative_buyer_intent?
       return "strong" if facts["customer_ready_for_followup"] == true
       return "strong" if effective_buyer_intent_strength == "strong"
       return "weak" if effective_buyer_intent_strength == "weak"
@@ -487,6 +500,8 @@ module Workflow
     end
 
     def ready_for_followup_signal?(facts:)
+      return false if explicit_negative_buyer_intent?
+
       facts["customer_ready_for_followup"] == true ||
         effective_buyer_intent_strength == "strong"
     end
@@ -541,10 +556,42 @@ module Workflow
     end
 
     def effective_buyer_intent_strength
+      return "none" if explicit_negative_buyer_intent?
+      return "strong" if advance_from_buyer_intent_checkpoint?
       return "strong" if buyer_intent_strength == "strong" || current_state["buyer_intent_strength"].to_s == "strong"
       return "weak" if buyer_intent_strength == "weak" || current_state["buyer_intent_strength"].to_s == "weak"
 
       "none"
+    end
+
+    def advance_from_buyer_intent_checkpoint?
+      return false unless usable_product_reference_for_planning?
+      return false unless awaiting_buyer_intent?
+      return false if explicit_negative_buyer_intent?
+      return false if buyer_intent_checkpoint_faq?
+
+      normalized_latest_text.present?
+    end
+
+    def explicit_negative_buyer_intent?
+      return false unless usable_product_reference_for_planning?
+      return false unless awaiting_buyer_intent?
+
+      NEGATIVE_BUYER_INTENT_PATTERNS.any? { |pattern| normalized_latest_text.match?(pattern) }
+    end
+
+    def buyer_intent_checkpoint_faq?
+      usable_product_reference_for_planning? && awaiting_buyer_intent? && faq_signal?
+    end
+
+    def awaiting_buyer_intent?
+      current_state["stage"].to_s == "needs_buyer_intent" ||
+        current_state["last_objective"].to_s == "acknowledge_reference_wait_for_intent" ||
+        current_state["last_plan_reason"].to_s == "usable_reference_without_strong_buyer_intent"
+    end
+
+    def normalized_latest_text
+      @normalized_latest_text ||= latest_message&.content.to_s.downcase.squish.gsub(/([a-z])\1{2,}/, '\1\1')
     end
 
     def product_flow?

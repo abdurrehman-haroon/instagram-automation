@@ -201,6 +201,124 @@ module Workflow
       assert_nil plan.fetch("next_required_detail")
     end
 
+    test "non negative checkpoint reply after product reference collects phone" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_buyer_intent",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "buyer_intent_strength" => "none",
+        "intake_path" => "custom_order",
+        "last_objective" => "acknowledge_reference_wait_for_intent",
+        "last_plan_reason" => "usable_reference_without_strong_buyer_intent",
+        "routing_status" => "human_review_recommended",
+        "human_review_recommended" => true
+      )
+      message = InstagramMessage.new(content: "sounds good", payload: {})
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: unclear_classification,
+        latest_message: message,
+        batch: batch_for(message)
+      )
+
+      plan = resolver.plan
+      new_state = resolver.apply(extracted_facts: { "intent" => "unclear", "faq_topic" => "none" })
+
+      assert_equal "collect_phone", plan.fetch("reply_objective")
+      assert_equal "needs_phone", plan.fetch("stage")
+      assert_equal "phone", plan.fetch("next_required_detail")
+      assert_equal "strong", new_state.fetch("buyer_intent_strength")
+      assert_equal "needs_phone", new_state.fetch("stage")
+      assert_equal "needs_customer_details", new_state.fetch("routing_status")
+      assert_empty new_state.fetch("faq_topics_asked")
+    end
+
+    test "explicit negative checkpoint reply soft closes instead of collecting phone" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_buyer_intent",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "last_objective" => "acknowledge_reference_wait_for_intent",
+        "last_plan_reason" => "usable_reference_without_strong_buyer_intent",
+        "intake_path" => "custom_order"
+      )
+      message = InstagramMessage.new(content: "nahi chahiye dont proceed", payload: {})
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: unclear_classification,
+        latest_message: message,
+        batch: batch_for(message)
+      )
+
+      plan = resolver.plan
+      new_state = resolver.apply(extracted_facts: { "intent" => "unclear" })
+
+      assert_equal "soft_close", plan.fetch("reply_objective")
+      assert_equal "soft_closed", plan.fetch("stage")
+      assert_equal "none", new_state.fetch("buyer_intent_strength")
+      assert_equal "soft_closed", new_state.fetch("stage")
+      assert_equal "soft_closed", new_state.fetch("routing_status")
+    end
+
+    test "faq at buyer intent checkpoint is answered before intake continues" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_buyer_intent",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "last_objective" => "acknowledge_reference_wait_for_intent",
+        "last_plan_reason" => "usable_reference_without_strong_buyer_intent",
+        "intake_path" => "custom_order"
+      )
+      message = InstagramMessage.new(content: "delivery charges kya hain?", payload: {})
+      batch = batch_for(message)
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: IntentClassifier.new(batch: batch).call,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+
+      assert_equal "answer_faq_and_intake", plan.fetch("reply_objective")
+      assert_equal "needs_buyer_intent", plan.fetch("stage")
+    end
+
+    test "ok after proceed prompt is not soft closed" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_buyer_intent",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "last_objective" => "acknowledge_reference_wait_for_intent",
+        "intake_path" => "custom_order"
+      )
+      message = InstagramMessage.new(content: "ok", payload: {})
+      batch = batch_for(message)
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: IntentClassifier.new(batch: batch).call,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+
+      assert_equal "collect_phone", plan.fetch("reply_objective")
+      assert_equal "needs_phone", plan.fetch("stage")
+    end
+
     test "syncs workflow stage to conversation status and disposition" do
       contact = InstagramContact.create!(ig_scoped_user_id: "stage-sync-user")
       active = InstagramConversation.status_by_slug!("active")
@@ -233,14 +351,17 @@ module Workflow
       assert InstagramConversation.statuses.exists?(slug: "human_review_recommended")
       assert InstagramConversation.statuses.exists?(slug: "ready_for_human_followup")
       assert InstagramConversation.statuses.exists?(slug: "handoff_active")
+      assert InstagramConversation.statuses.exists?(slug: "soft_closed")
 
       needs_details = InstagramConversation.status_by_slug!("needs_customer_details")
       needs_reference = InstagramConversation.status_by_slug!("needs_reference")
+      soft_closed = InstagramConversation.status_by_slug!("soft_closed")
 
       assert needs_details.dispositions.active.exists?(slug: "needs_phone")
       assert needs_details.dispositions.active.exists?(slug: "needs_city")
       assert needs_reference.dispositions.active.exists?(slug: "needs_product_reference")
       assert needs_reference.dispositions.active.exists?(slug: "needs_instagram_reference")
+      assert soft_closed.dispositions.active.exists?(slug: "soft_closed")
     end
 
     private
