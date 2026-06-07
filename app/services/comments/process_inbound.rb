@@ -36,8 +36,11 @@ module Comments
       reply.apply_webhook_event!(incoming_webhook)
 
       return link_assistant_echo! if self_authored && reply.role.to_s == "assistant"
-      return skip!("comment_reply_thread", role: self_authored ? "human" : "customer") if reply.reply_thread?
       return skip!("self_authored_comment", role: "human") if self_authored
+
+      link_comment_contact!
+
+      return skip!("comment_reply_thread") if reply.reply_thread?
       return skip!("missing_owned_media_context") unless reply.owned_media_context?
       return skip!("duplicate_comment_reply") if reply.duplicate_replied?
 
@@ -65,6 +68,24 @@ module Comments
         comment_record.incoming_webhook = incoming_webhook if comment_record.incoming_webhook_id.blank?
         comment_record.role = role.to_s.presence || "customer" if comment_record.role.blank?
       end
+    end
+
+    def link_comment_contact!
+      contact = InstagramContact.upsert_from_instagram_identity!(
+        ig_scoped_user_id: reply.commenter_id,
+        username: reply.commenter_username,
+        seen_at: reply.event_timestamp || incoming_webhook.received_at,
+        payload: {
+          "comment_identity" => {
+            "commenter_id" => reply.commenter_id,
+            "commenter_username" => reply.commenter_username,
+            "last_comment_id" => comment_id
+          }.compact
+        }
+      )
+      return unless contact
+
+      reply.update!(instagram_contact: contact) if reply.instagram_contact_id != contact.id
     end
 
     def link_assistant_echo!

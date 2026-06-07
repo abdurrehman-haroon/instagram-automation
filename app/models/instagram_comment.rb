@@ -3,6 +3,7 @@ class InstagramComment < ApplicationRecord
   include HasExternalLogPayload
 
   belongs_to :incoming_webhook, optional: true
+  belongs_to :instagram_contact, optional: true
 
   enum :role, {
     customer: "customer",

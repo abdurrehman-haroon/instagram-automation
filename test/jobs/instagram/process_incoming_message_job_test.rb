@@ -54,6 +54,26 @@ module Instagram
       assert InstagramMessage.find_by(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
     end
 
+    test "message from existing commenter reuses contact" do
+      connected_account
+      contact = InstagramContact.create!(ig_scoped_user_id: "shared-user-2", username: "comment_user")
+      webhook = incoming_message_webhook(text: "what is price?", sender_id: "shared-user-2")
+      fake_result = Struct.new(:status) do
+        def reenqueue?
+          false
+        end
+      end.new(:processed)
+      fake_turn = Object.new
+      fake_turn.define_singleton_method(:call) { fake_result }
+
+      Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
+        ProcessIncomingMessageJob.perform_now(webhook.id)
+      end
+
+      message = InstagramMessage.find_by!(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
+      assert_equal contact.id, message.instagram_contact_id
+    end
+
     test "echo message records a human outbound message and skips ai turn" do
       connected_account
       webhook = incoming_message_webhook(text: "manual reply", echo: true)
@@ -72,14 +92,14 @@ module Instagram
 
     private
 
-    def incoming_message_webhook(text:, echo: false)
+    def incoming_message_webhook(text:, echo: false, sender_id: "customer-1")
       mid = "mid-#{SecureRandom.hex(4)}"
       IncomingWebhook.create!(
         source: "meta_instagram",
         object_type: "instagram",
         event_type: "message",
         entry_id: "entry-1",
-        sender_id: "customer-1",
+        sender_id: sender_id,
         recipient_id: "business-1",
         message_id: mid,
         signature_valid: true,
@@ -87,7 +107,7 @@ module Instagram
         payload: {
           "entry" => { "id" => "entry-1" },
           "event" => {
-            "sender" => { "id" => "customer-1" },
+            "sender" => { "id" => sender_id },
             "recipient" => { "id" => "business-1" },
             "timestamp" => (Time.current.to_f * 1000).to_i,
             "message" => { "mid" => mid, "text" => text, "is_echo" => echo }

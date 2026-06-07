@@ -279,7 +279,8 @@ CREATE TABLE public.instagram_comments (
     parent_comment_id character varying,
     commenter_id character varying,
     commenter_username character varying,
-    comment_text text
+    comment_text text,
+    instagram_contact_id bigint
 );
 
 
@@ -1040,6 +1041,13 @@ CREATE INDEX index_instagram_comments_on_incoming_webhook_id ON public.instagram
 
 
 --
+-- Name: index_instagram_comments_on_instagram_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_instagram_comments_on_instagram_contact_id ON public.instagram_comments USING btree (instagram_contact_id);
+
+
+--
 -- Name: index_instagram_comments_on_media_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1512,6 +1520,14 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
+-- Name: instagram_comments fk_rails_f92d313707; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.instagram_comments
+    ADD CONSTRAINT fk_rails_f92d313707 FOREIGN KEY (instagram_contact_id) REFERENCES public.instagram_contacts(id);
+
+
+--
 -- Name: instagram_conversations fk_rails_f9bb9bb681; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1526,6 +1542,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260607000000'),
 ('20260511120000'),
 ('20260510120000'),
 ('20260503230000'),

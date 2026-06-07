@@ -17,7 +17,10 @@ module Instagram
       end
 
       assert sent
-      assert_equal "comment_reply_sent", InstagramComment.find_by!(comment_id: "comment-send-1").status.slug
+      comment = InstagramComment.find_by!(comment_id: "comment-send-1")
+      assert_equal "comment_reply_sent", comment.status.slug
+      assert_equal "commenter-1", comment.instagram_contact.ig_scoped_user_id
+      assert_equal "example_commenter", comment.instagram_contact.username
     end
 
     test "short price shorthand comment can send a reply" do
@@ -117,6 +120,25 @@ module Instagram
       comment = InstagramComment.find_by!(comment_id: "comment-echo")
       assert_equal "comment_reply_skipped", comment.status.slug
       assert_equal "self_authored_comment", comment.payload["reason"]
+      assert_nil comment.instagram_contact
+    end
+
+    test "comment from existing dm sender reuses contact" do
+      connected_account
+      contact = InstagramContact.create!(ig_scoped_user_id: "shared-user-1", username: "dm_user")
+      webhook = comment_webhook(text: "price?", comment_id: "comment-shared-contact", from_id: "shared-user-1", username: "comment_user")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+        { "id" => "assistant-comment-shared-contact" }
+      end
+
+      Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+        ProcessIncomingCommentJob.perform_now(webhook.id)
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-shared-contact")
+      assert_equal contact.id, comment.instagram_contact_id
+      assert_equal "dm_user", contact.reload.username
     end
 
     test "duplicate sent comment skips and does not call graph" do
@@ -163,10 +185,10 @@ module Instagram
 
     private
 
-    def comment_webhook(text:, comment_id:, from_id: "commenter-1", media_id: "media-1")
+    def comment_webhook(text:, comment_id:, from_id: "commenter-1", media_id: "media-1", username: "example_commenter")
       event = {
-        "from" => { "id" => from_id, "username" => "example_commenter" },
-        "comment" => { "id" => comment_id, "text" => text, "from" => { "id" => from_id, "username" => "example_commenter" } }
+        "from" => { "id" => from_id, "username" => username },
+        "comment" => { "id" => comment_id, "text" => text, "from" => { "id" => from_id, "username" => username } }
       }
       event["media"] = { "id" => media_id, "media_product_type" => "FEED" } if media_id
 
