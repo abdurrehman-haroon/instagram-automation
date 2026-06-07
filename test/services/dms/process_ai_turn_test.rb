@@ -29,6 +29,63 @@ module Dms
       assert_equal "Thanks.", second_reply
     end
 
+    test "syncs customer details from conversation state to contact" do
+      conversation = create_conversation!
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "0300 0000000 Karachi"
+      )
+      state = InstagramConversation.default_conversation_state.merge(
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => "Karachi",
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+
+      ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
+        :sync_contact_details!,
+        state: state,
+        extracted_facts: {
+          "phone" => "+923000000000",
+          "city" => "Karachi"
+        }
+      )
+
+      contact = conversation.instagram_contact.reload
+      assert_equal "+923000000000", contact.phone_number
+      assert_equal "Karachi", contact.city
+    end
+
+    test "does not overwrite existing contact details from stale state only" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923009999999", city: "Lahore")
+      inbound = create_message!(
+        conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        content: "ok"
+      )
+      state = InstagramConversation.default_conversation_state.merge(
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => "Karachi",
+          "size" => nil,
+          "variation" => nil
+        }
+      )
+      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
+
+      turn.send(:sync_contact_details!, state: state, extracted_facts: {})
+
+      contact = conversation.instagram_contact.reload
+      assert_equal "+923009999999", contact.phone_number
+      assert_equal "Lahore", contact.city
+    end
+
     private
 
     def create_conversation!

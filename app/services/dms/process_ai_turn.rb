@@ -47,10 +47,11 @@ module Dms
         deterministic_details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
 
         extracted_facts = (composer_result["extracted_facts"] || {}).deep_stringify_keys
-        extracted_facts["phone"] ||= deterministic_details["phone_number"]
+        extracted_facts["phone"] = deterministic_details["phone_number"] if deterministic_details["phone_number"].present?
         extracted_facts["city"] ||= deterministic_details["city_value"]
         new_state = resolver.apply(extracted_facts: extracted_facts)
         conversation.update!(conversation_state: new_state)
+        sync_contact_details!(state: new_state, extracted_facts: extracted_facts)
         conversation.apply_workflow_status!(state: new_state)
         route_to_human_if_ready!(batch: preflight.batch, state: new_state)
 
@@ -113,6 +114,40 @@ module Dms
 
     def first_ai_reply?
       !conversation.instagram_messages.where(direction: "outbound", role: "assistant").exists?
+    end
+
+    def sync_contact_details!(state:, extracted_facts:)
+      contact = conversation.instagram_contact
+      return if contact.blank?
+
+      details = state.fetch("customer_details", {}).deep_stringify_keys
+      attrs = {}
+      assign_contact_detail!(
+        attrs: attrs,
+        contact: contact,
+        contact_field: :phone_number,
+        extracted_value: extracted_facts["phone"],
+        state_value: details["phone"]
+      )
+      assign_contact_detail!(
+        attrs: attrs,
+        contact: contact,
+        contact_field: :city,
+        extracted_value: extracted_facts["city"],
+        state_value: details["city"]
+      )
+
+      contact.update!(attrs) if attrs.any?
+    end
+
+    def assign_contact_detail!(attrs:, contact:, contact_field:, extracted_value:, state_value:)
+      extracted = extracted_value.to_s.strip.presence
+      from_state = state_value.to_s.strip.presence
+      value = extracted || from_state
+      return if value.blank?
+      return if extracted.blank? && contact.public_send(contact_field).present?
+
+      attrs[contact_field] = value if contact.public_send(contact_field) != value
     end
 
     def route_to_human_if_ready!(batch:, state:)

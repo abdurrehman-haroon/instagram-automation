@@ -123,6 +123,12 @@ class InstagramConversation < ApplicationRecord
     )
 
     state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
+    if state["product_reference_type"] == "text_reference" && external_url?(state["product_reference_value"])
+      state["product_reference_type"] = "external_link"
+    end
+    if %w[external_link instagram_reference].include?(state["product_reference_type"]) && state["product_reference_value"].present?
+      state["conversation_kind"] = "product_intake"
+    end
     state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
     state["asked_details"] = Array(state["asked_details"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
     state["uk_link_request_count"] = [ state["uk_link_request_count"].to_i, 0 ].max
@@ -132,6 +138,8 @@ class InstagramConversation < ApplicationRecord
       fallback: "none"
     )
     state["intake_path"] = state["intake_path"].to_s.strip.presence || "unknown"
+    state["intake_path"] = "custom_order" if state["product_reference_type"] == "external_link"
+    state["intake_path"] = "instagram_item" if state["product_reference_type"] == "instagram_reference"
     state["language"] = state["language"].to_s.strip.presence || "unknown"
     state["last_objective"] = state["last_objective"].to_s.strip.presence
     state["last_asked_detail"] = state["last_asked_detail"].to_s.strip.presence
@@ -277,6 +285,10 @@ class InstagramConversation < ApplicationRecord
   def self.normalize_enum(value:, allowed:, fallback:)
     enum_value = value.to_s
     allowed.include?(enum_value) ? enum_value : fallback
+  end
+
+  def self.external_url?(value)
+    value.to_s.match?(/\Ahttps?:\/\//i)
   end
 
   def handoff_disposition_for(status:, reason:)

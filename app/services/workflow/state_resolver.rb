@@ -79,7 +79,7 @@ module Workflow
     def resolve_reply_objective
       return "soft_close" if low_intent? && soft_close_only?
       return "confirm_human_followup" if ready_for_followup_by_state?
-      return buyer_intent_followup_objective if usable_product_reference_for_planning? && buyer_intent_strength == "strong"
+      return buyer_intent_followup_objective if usable_product_reference_for_planning? && effective_buyer_intent_strength == "strong"
       return "answer_faq" if faq_only?
       return "answer_faq_and_intake" if mixed_faq_and_product? && usable_product_reference_for_planning?
       return "answer_faq_then_request_reference" if mixed_faq_and_product?
@@ -120,6 +120,8 @@ module Workflow
     end
 
     def resolved_conversation_kind(facts:)
+      return "product_intake" if product_flow?
+
       normalize_enum(facts["intent"], allowed: InstagramConversation::CONVERSATION_KINDS, fallback: conversation_kind)
     end
 
@@ -152,7 +154,7 @@ module Workflow
 
     def resolved_routing_status(state:)
       return "ready_for_human_followup" if state["ready_for_human_followup"] == true
-      return "needs_reference" if state["last_asked_detail"] == "product_reference"
+      return "needs_reference" if state["last_asked_detail"] == "product_reference" && !usable_product_reference?(state: state)
       return "needs_reference" if state["conversation_kind"] == "product_intake" && !usable_product_reference?(state: state)
       return "needs_customer_details" if should_collect_customer_details_for_state?(state: state)
       return "human_review_recommended" if state["human_review_recommended"] == true
@@ -179,7 +181,7 @@ module Workflow
     end
 
     def product_signal?
-      classification.dig("signals", "product_signal") == true
+      classification.dig("signals", "product_signal") == true || product_flow?
     end
 
     def soft_close_only?
@@ -217,12 +219,16 @@ module Workflow
     end
 
     def ready_for_followup_by_state?
-      usable_product_reference_for_planning? && !missing_customer_details? && current_state["buyer_intent_strength"].to_s == "strong"
+      usable_product_reference_for_planning? && !missing_customer_details? && effective_buyer_intent_strength == "strong"
     end
 
     def intake_path
       return "custom_order" if classification.dig("signals", "custom_order_path") == true
       return "instagram_item" if classification.dig("signals", "instagram_item_path") == true
+      return "custom_order" if current_reference_type == "external_link"
+      return "custom_order" if external_url?(current_reference_value)
+      return "instagram_item" if current_reference_type == "instagram_reference"
+      return current_state["intake_path"] if current_state["intake_path"].to_s != "unknown"
       return "unknown" unless classification.dig("signals", "product_signal")
 
       "product_intake"
@@ -264,7 +270,7 @@ module Workflow
     def external_link_objective
       return "request_uk_link_for_custom_order" if !link_uk_suitable? && uk_link_request_count.zero?
       return "answer_faq_and_intake" if mixed_faq_and_product?
-      return buyer_intent_followup_objective if buyer_intent_strength == "strong" && usable_product_reference_for_planning?
+      return buyer_intent_followup_objective if effective_buyer_intent_strength == "strong" && usable_product_reference_for_planning?
 
       "custom_order_quote_intake"
     end
@@ -272,7 +278,7 @@ module Workflow
     def instagram_objective
       return "request_instagram_reference" if reference_clarity == "weak"
       return "answer_faq_and_intake" if mixed_faq_and_product?
-      return buyer_intent_followup_objective if buyer_intent_strength == "strong" && usable_product_reference_for_planning?
+      return buyer_intent_followup_objective if effective_buyer_intent_strength == "strong" && usable_product_reference_for_planning?
 
       "acknowledge_reference_wait_for_intent"
     end
@@ -312,11 +318,14 @@ module Workflow
 
     def usable_product_reference_for_planning?
       return true if usable_product_reference?(state: current_state)
+      return true if current_reference_type == "external_link" && current_reference_value.present?
 
       reference_clarity == "usable" || (!link_uk_suitable? && uk_link_request_count.positive? && link_present?)
     end
 
     def conversation_kind
+      return "product_intake" if product_flow?
+
       normalize_enum(classification["primary_kind"], allowed: InstagramConversation::CONVERSATION_KINDS, fallback: "unclear")
     end
 
@@ -340,6 +349,8 @@ module Workflow
     def candidate_reference_type(facts:)
       return "external_link" if batch.external_product_links.any?
       return "instagram_reference" if batch.shared_content.any?
+      return "external_link" if current_reference_type == "text_reference" && external_url?(current_reference_value)
+      return current_reference_type if durable_current_reference?
 
       classified = product_reference_type
       candidate = if PRODUCT_REFERENCE_TYPES.include?(classified) && classified != "none"
@@ -357,7 +368,8 @@ module Workflow
     def candidate_usable?(type:, facts:)
       case type.to_s
       when "external_link"
-        batch.external_product_links.any? && (link_uk_suitable? || uk_link_request_count.positive?)
+        (batch.external_product_links.any? || current_reference_type == "external_link") &&
+          (link_uk_suitable? || uk_link_request_count.positive? || current_reference_value.present?)
       when "instagram_reference"
         batch.shared_content.any? || facts["product_reference_value"].present?
       when "text_reference"
@@ -370,6 +382,7 @@ module Workflow
     def reference_value_for(type:, facts:)
       return batch.external_product_links.first if type == "external_link" && batch.external_product_links.any?
       return instagram_reference_value if type == "instagram_reference" && batch.shared_content.any?
+      return current_reference_value if %w[external_link instagram_reference].include?(type.to_s) && current_reference_value.present?
 
       facts["product_reference_value"]
     end
@@ -467,16 +480,15 @@ module Workflow
 
     def resolved_buyer_intent_strength(facts:)
       return "strong" if facts["customer_ready_for_followup"] == true
-      return "strong" if buyer_intent_strength == "strong" || current_state["buyer_intent_strength"].to_s == "strong"
-      return "weak" if buyer_intent_strength == "weak" || current_state["buyer_intent_strength"].to_s == "weak"
+      return "strong" if effective_buyer_intent_strength == "strong"
+      return "weak" if effective_buyer_intent_strength == "weak"
 
       "none"
     end
 
     def ready_for_followup_signal?(facts:)
       facts["customer_ready_for_followup"] == true ||
-        buyer_intent_strength == "strong" ||
-        current_state["buyer_intent_strength"].to_s == "strong"
+        effective_buyer_intent_strength == "strong"
     end
 
     def should_collect_customer_details_for_state?(state:)
@@ -491,7 +503,7 @@ module Workflow
       return "ready_for_human" if state["ready_for_human_followup"] == true
       return "faq_only" if state["conversation_kind"] == "faq" && !product_signal?
       return "answered_faq" if state["conversation_kind"] == "faq"
-      return "needs_product_reference" if state["last_asked_detail"] == "product_reference"
+      return "needs_product_reference" if state["last_asked_detail"] == "product_reference" && !usable_product_reference?(state: state)
       return "needs_product_reference" if state["conversation_kind"] == "product_intake" && !usable_product_reference?(state: state)
 
       if state["conversation_kind"] == "product_intake" && usable_product_reference?(state: state)
@@ -526,6 +538,35 @@ module Workflow
       return "english" if text.match?(/[a-z]/)
 
       "unknown"
+    end
+
+    def effective_buyer_intent_strength
+      return "strong" if buyer_intent_strength == "strong" || current_state["buyer_intent_strength"].to_s == "strong"
+      return "weak" if buyer_intent_strength == "weak" || current_state["buyer_intent_strength"].to_s == "weak"
+
+      "none"
+    end
+
+    def product_flow?
+      current_state["conversation_kind"].to_s == "product_intake" ||
+        usable_product_reference?(state: current_state) ||
+        (current_reference_type == "text_reference" && external_url?(current_reference_value))
+    end
+
+    def durable_current_reference?
+      %w[external_link instagram_reference].include?(current_reference_type) && current_reference_value.present?
+    end
+
+    def current_reference_type
+      current_state["product_reference_type"].to_s
+    end
+
+    def current_reference_value
+      current_state["product_reference_value"].to_s.strip.presence
+    end
+
+    def external_url?(value)
+      value.to_s.match?(/\Ahttps?:\/\//i)
     end
   end
 end

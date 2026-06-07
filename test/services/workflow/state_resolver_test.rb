@@ -87,6 +87,120 @@ module Workflow
       assert_equal "needs_city", plan.fetch("stage")
     end
 
+    test "preserves non uk external link after customer supplies phone on later turn" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_phone",
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "buyer_intent_strength" => "strong",
+        "intake_path" => "custom_order"
+      )
+      message = InstagramMessage.new(content: "0300 0000000", payload: {})
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: unclear_classification,
+        latest_message: message,
+        batch: batch_for(message)
+      )
+
+      plan = resolver.plan
+      new_state = resolver.apply(
+        extracted_facts: {
+          "intent" => "unclear",
+          "phone" => "+923000000000"
+        }
+      )
+
+      assert_equal "collect_city", plan.fetch("reply_objective")
+      assert_equal "product_intake", plan.fetch("conversation_kind")
+      assert_equal "custom_order", plan.fetch("intake_path")
+      assert_equal "external_link", new_state.fetch("product_reference_type")
+      assert_equal amazon_url, new_state.fetch("product_reference_value")
+      assert_equal "product_intake", new_state.fetch("conversation_kind")
+      assert_equal "needs_city", new_state.fetch("stage")
+      assert_equal "needs_customer_details", new_state.fetch("routing_status")
+      assert_equal "city", new_state.fetch("last_asked_detail")
+    end
+
+    test "repairs url that was previously mislabeled as text reference" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "stage" => "needs_product_reference",
+        "conversation_kind" => "unclear",
+        "product_reference_type" => "text_reference",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "customer_details" => {
+          "phone" => "+923000000000",
+          "city" => nil,
+          "size" => nil,
+          "variation" => nil
+        },
+        "buyer_intent_strength" => "strong",
+        "intake_path" => "unknown"
+      )
+      message = InstagramMessage.new(content: "phone number", payload: {})
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: unclear_classification,
+        latest_message: message,
+        batch: batch_for(message)
+      )
+
+      new_state = resolver.apply(extracted_facts: { "intent" => "unclear" })
+
+      assert_equal "external_link", new_state.fetch("product_reference_type")
+      assert_equal amazon_url, new_state.fetch("product_reference_value")
+      assert_equal "product_intake", new_state.fetch("conversation_kind")
+      assert_equal "custom_order", new_state.fetch("intake_path")
+      assert_equal "needs_city", new_state.fetch("stage")
+      assert_equal "needs_customer_details", new_state.fetch("routing_status")
+    end
+
+    test "conversation state normalization repairs text reference urls" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+
+      state = InstagramConversation.normalize_conversation_state(
+        "conversation_kind" => "unclear",
+        "product_reference_type" => "text_reference",
+        "product_reference_value" => amazon_url,
+        "intake_path" => "unknown"
+      )
+
+      assert_equal "product_intake", state.fetch("conversation_kind")
+      assert_equal "external_link", state.fetch("product_reference_type")
+      assert_equal amazon_url, state.fetch("product_reference_value")
+      assert_equal "custom_order", state.fetch("intake_path")
+    end
+
+    test "does not ask for product reference again when customer says no uk link" do
+      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
+      state = InstagramConversation.default_conversation_state.merge(
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => amazon_url,
+        "uk_link_request_count" => 1,
+        "intake_path" => "custom_order"
+      )
+      message = InstagramMessage.new(content: "i dont have uk link", payload: {})
+      batch = batch_for(message)
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: IntentClassifier.new(batch: batch).call,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+
+      assert_equal "acknowledge_reference_wait_for_intent", plan.fetch("reply_objective")
+      assert_equal "needs_buyer_intent", plan.fetch("stage")
+      assert_nil plan.fetch("next_required_detail")
+    end
+
     test "syncs workflow stage to conversation status and disposition" do
       contact = InstagramContact.create!(ig_scoped_user_id: "stage-sync-user")
       active = InstagramConversation.status_by_slug!("active")
@@ -111,6 +225,24 @@ module Workflow
       assert_equal "needs_phone", conversation.disposition.slug
     end
 
+    test "conversation defaults include workflow statuses and stage dispositions" do
+      Status.ensure_conversation_defaults_for!
+
+      assert InstagramConversation.statuses.exists?(slug: "needs_reference")
+      assert InstagramConversation.statuses.exists?(slug: "needs_customer_details")
+      assert InstagramConversation.statuses.exists?(slug: "human_review_recommended")
+      assert InstagramConversation.statuses.exists?(slug: "ready_for_human_followup")
+      assert InstagramConversation.statuses.exists?(slug: "handoff_active")
+
+      needs_details = InstagramConversation.status_by_slug!("needs_customer_details")
+      needs_reference = InstagramConversation.status_by_slug!("needs_reference")
+
+      assert needs_details.dispositions.active.exists?(slug: "needs_phone")
+      assert needs_details.dispositions.active.exists?(slug: "needs_city")
+      assert needs_reference.dispositions.active.exists?(slug: "needs_product_reference")
+      assert needs_reference.dispositions.active.exists?(slug: "needs_instagram_reference")
+    end
+
     private
 
     def product_classification(buyer_intent_strength:)
@@ -120,6 +252,20 @@ module Workflow
         "signals" => {
           "product_signal" => true,
           "buyer_intent_strength" => buyer_intent_strength,
+          "link_present" => false,
+          "instagram_context_present" => false,
+          "reference_clarity" => "none"
+        }
+      }
+    end
+
+    def unclear_classification
+      {
+        "primary_kind" => "unclear",
+        "product_reference_type" => "none",
+        "signals" => {
+          "product_signal" => false,
+          "buyer_intent_strength" => "none",
           "link_present" => false,
           "instagram_context_present" => false,
           "reference_clarity" => "none"
