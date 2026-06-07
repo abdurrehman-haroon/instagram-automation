@@ -50,6 +50,7 @@ class InstagramConversation < ApplicationRecord
     ready_for_human_followup
     faq_resolved
     awaiting_customer
+    soft_closed
   ].freeze
   BUYER_INTENT_STRENGTHS = %w[none weak strong].freeze
 
@@ -59,7 +60,8 @@ class InstagramConversation < ApplicationRecord
     "human_review_recommended" => "human_review_recommended",
     "ready_for_human_followup" => "ready_for_human_followup",
     "faq_resolved" => "faq_resolved",
-    "awaiting_customer" => "awaiting_customer"
+    "awaiting_customer" => "awaiting_customer",
+    "soft_closed" => "soft_closed"
   }.freeze
 
   WORKFLOW_DISPOSITION_BY_STAGE = {
