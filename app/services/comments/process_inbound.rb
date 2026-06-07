@@ -71,7 +71,7 @@ module Comments
     end
 
     def link_comment_contact!
-      contact = InstagramContact.upsert_from_instagram_identity!(
+      result = InstagramContact.upsert_from_instagram_identity!(
         ig_scoped_user_id: reply.commenter_id,
         username: reply.commenter_username,
         seen_at: reply.event_timestamp || incoming_webhook.received_at,
@@ -83,9 +83,11 @@ module Comments
           }.compact
         }
       )
+      contact = result&.contact
       return unless contact
 
       reply.update!(instagram_contact: contact) if reply.instagram_contact_id != contact.id
+      Instagram::SyncContactProfileJob.perform_later(contact.id) if result.sync_profile?
     end
 
     def link_assistant_echo!

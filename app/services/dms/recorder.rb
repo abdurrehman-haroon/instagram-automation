@@ -119,11 +119,14 @@ module Dms
     attr_reader :account, :policy_resolver
 
     def upsert_contact!(sender_id:, timestamp:, payload:)
-      InstagramContact.find_or_initialize_by(ig_scoped_user_id: sender_id).tap do |contact|
-        contact.last_seen_at = [contact.last_seen_at, timestamp].compact.max
-        contact.payload = (contact.payload || {}).merge(payload)
-        contact.save!
-      end
+      result = InstagramContact.upsert_from_instagram_identity!(
+        ig_scoped_user_id: sender_id,
+        seen_at: timestamp,
+        payload: payload.presence || {}
+      )
+      contact = result&.contact
+      Instagram::SyncContactProfileJob.perform_later(contact.id) if contact && result.sync_profile?
+      contact
     end
 
     def upsert_conversation!(contact:, entry:, payload:, timestamp:)

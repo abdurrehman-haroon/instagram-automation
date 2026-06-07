@@ -21,6 +21,7 @@ module Instagram
       assert_equal "comment_reply_sent", comment.status.slug
       assert_equal "commenter-1", comment.instagram_contact.ig_scoped_user_id
       assert_equal "example_commenter", comment.instagram_contact.username
+      assert_enqueued_with(job: SyncContactProfileJob, args: [ comment.instagram_contact.id ])
     end
 
     test "short price shorthand comment can send a reply" do
@@ -139,6 +140,25 @@ module Instagram
       comment = InstagramComment.find_by!(comment_id: "comment-shared-contact")
       assert_equal contact.id, comment.instagram_contact_id
       assert_equal "dm_user", contact.reload.username
+      assert_enqueued_with(job: SyncContactProfileJob, args: [ contact.id ])
+    end
+
+    test "comment from existing named contact does not enqueue profile sync" do
+      connected_account
+      contact = InstagramContact.create!(ig_scoped_user_id: "named-user-1", username: "named_user", name: "Named User")
+      webhook = comment_webhook(text: "price?", comment_id: "comment-named-contact", from_id: "named-user-1", username: "named_user")
+      fake_replier = Object.new
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+        { "id" => "assistant-comment-named-contact" }
+      end
+
+      assert_no_enqueued_jobs only: SyncContactProfileJob do
+        Comments::Sender.stub(:new, ->(**) { fake_replier }) do
+          ProcessIncomingCommentJob.perform_now(webhook.id)
+        end
+      end
+
+      assert_equal contact.id, InstagramComment.find_by!(comment_id: "comment-named-contact").instagram_contact_id
     end
 
     test "duplicate sent comment skips and does not call graph" do

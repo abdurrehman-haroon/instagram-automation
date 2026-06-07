@@ -51,7 +51,9 @@ module Instagram
       end
 
       assert called
-      assert InstagramMessage.find_by(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
+      message = InstagramMessage.find_by(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
+      assert message
+      assert_enqueued_with(job: SyncContactProfileJob, args: [ message.instagram_contact_id ])
     end
 
     test "message from existing commenter reuses contact" do
@@ -68,6 +70,29 @@ module Instagram
 
       Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
         ProcessIncomingMessageJob.perform_now(webhook.id)
+      end
+
+      message = InstagramMessage.find_by!(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
+      assert_equal contact.id, message.instagram_contact_id
+      assert_enqueued_with(job: SyncContactProfileJob, args: [ contact.id ])
+    end
+
+    test "message from existing named contact does not enqueue profile sync" do
+      connected_account
+      contact = InstagramContact.create!(ig_scoped_user_id: "named-message-user", username: "named_message_user", name: "Named Message User")
+      webhook = incoming_message_webhook(text: "what is price?", sender_id: "named-message-user")
+      fake_result = Struct.new(:status) do
+        def reenqueue?
+          false
+        end
+      end.new(:processed)
+      fake_turn = Object.new
+      fake_turn.define_singleton_method(:call) { fake_result }
+
+      assert_no_enqueued_jobs only: SyncContactProfileJob do
+        Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
+          ProcessIncomingMessageJob.perform_now(webhook.id)
+        end
       end
 
       message = InstagramMessage.find_by!(platform_message_id: webhook.message_payload.fetch("mid"), role: "customer")
