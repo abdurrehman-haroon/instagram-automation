@@ -26,9 +26,14 @@ module Handoffs
       assert_equal "instagram_reference", reference.fetch("type")
       assert_equal "instagram", reference.fetch("source")
       assert_equal "story_reply", reference.fetch("route")
+      assert_equal "Instagram Story Reply", reference.fetch("route_label")
       assert_equal "story", reference.fetch("content_type")
       assert_equal "story-123", reference.fetch("media_id")
       assert_equal "https://instagram.com/stories/faradini/123", reference.fetch("asset_url")
+      assert_equal "Instagram story", reference.fetch("primary_text")
+      assert_equal "Story - Media ID story-123", reference.fetch("secondary_text")
+      assert_equal "Open story asset", reference.fetch("action_label")
+      assert_equal "https://instagram.com/stories/faradini/123", reference.fetch("preview_url")
       assert_equal [ "story" ], reference.fetch("source_attachment_types")
     end
 

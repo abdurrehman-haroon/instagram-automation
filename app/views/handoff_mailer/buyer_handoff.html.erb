@@ -21,24 +21,36 @@
               </div>
             </td>
             <td valign="top" width="50%" style="padding-left:12px;">
-              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Product</div>
-              <div style="margin-top:8px;font-size:14px;line-height:1.7;">
-                <div><%= @summary["product"] || "Not identified" %></div>
-                <% reference = @summary["product_reference"] || {} %>
-                <div><strong>Type:</strong> <%= reference["type"] || "-" %></div>
-                <div><strong>Route:</strong> <%= reference["route"] || "-" %></div>
-                <div><strong>Source:</strong> <%= reference["source"] || "-" %></div>
-                <div><strong>Title:</strong> <%= reference["title"] || "-" %></div>
-                <div><strong>Link:</strong>
+              <% reference = @summary["product_reference"] || {} %>
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Product Reference</div>
+              <div style="margin-top:8px;border:1px solid #d7e0ee;border-radius:12px;background:#f8fbff;overflow:hidden;">
+                <div style="padding:12px 14px;background:#eef5ff;border-bottom:1px solid #d7e0ee;">
+                  <span style="display:inline-block;padding:5px 9px;border-radius:999px;background:#0b1f3f;color:#ffffff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;"><%= reference["route_label"] || "Product Reference" %></span>
+                </div>
+                <% if reference["preview_url"].present? %>
+                  <div style="padding:12px 14px 0;">
+                    <img src="<%= reference["preview_url"] %>" alt="Product reference preview" style="display:block;width:100%;max-width:260px;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid #d7e0ee;background:#ffffff;">
+                  </div>
+                <% end %>
+                <div style="padding:12px 14px;font-size:14px;line-height:1.6;">
+                  <div style="font-weight:700;color:#14233c;"><%= reference["primary_text"] || @summary["product"] || "Not identified" %></div>
+                  <% if reference["secondary_text"].present? %>
+                    <div style="margin-top:2px;color:#53647f;font-size:13px;"><%= reference["secondary_text"] %></div>
+                  <% end %>
+                  <div style="margin-top:8px;color:#53647f;font-size:12px;">
+                    <span><strong>Source:</strong> <%= reference["source"] || "-" %></span>
+                    <span style="padding:0 5px;color:#9aa8bc;">|</span>
+                    <span><strong>Type:</strong> <%= reference["type"] || "-" %></span>
+                  </div>
+                  <% if Array(reference["source_attachment_types"]).any? %>
+                    <div style="margin-top:4px;color:#53647f;font-size:12px;"><strong>Attachment:</strong> <%= Array(reference["source_attachment_types"]).join(", ") %></div>
+                  <% end %>
                   <% if reference["asset_url"].present? %>
-                    <%= link_to reference["asset_url"], reference["asset_url"] %>
-                  <% else %>
-                    -
+                    <div style="margin-top:12px;">
+                      <%= link_to(reference["action_label"] || "Open reference", reference["asset_url"], style: "display:inline-block;padding:9px 13px;border-radius:8px;background:#0b1f3f;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;") %>
+                    </div>
                   <% end %>
                 </div>
-                <div><strong>Media ID:</strong> <%= reference["media_id"] || "-" %></div>
-                <div><strong>Content Type:</strong> <%= reference["content_type"] || "-" %></div>
-                <div><strong>Attachment Types:</strong> <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %></div>
               </div>
               <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;margin-top:12px;">Handoff Reason</div>
               <div style="margin-top:8px;font-size:14px;line-height:1.6;">

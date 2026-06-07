@@ -77,10 +77,15 @@ module Handoffs
         "value" => product_of_interest,
         "source" => metadata["source"].presence,
         "route" => metadata["route"].presence,
+        "route_label" => reference_route_label(metadata["route"]),
         "content_type" => metadata["content_type"].presence,
         "media_id" => metadata["media_id"].presence,
         "asset_url" => metadata["asset_url"].presence,
         "title" => metadata["title"].presence,
+        "primary_text" => reference_primary_text(metadata),
+        "secondary_text" => reference_secondary_text(metadata),
+        "action_label" => reference_action_label(metadata),
+        "preview_url" => reference_preview_url(metadata),
         "source_attachment_types" => Array(metadata["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
       }.compact
     end
@@ -108,6 +113,55 @@ module Handoffs
       return "post_share" if item["content_type"].to_s == "post"
 
       "instagram_reference"
+    end
+
+    def reference_route_label(route)
+      case route.to_s
+      when "custom_order"
+        "Custom Order Link"
+      when "story_reply"
+        "Instagram Story Reply"
+      when "message_reply"
+        "Instagram Reply Context"
+      when "post_share"
+        "Instagram Post"
+      else
+        route.to_s.humanize.presence || "Product Reference"
+      end
+    end
+
+    def reference_primary_text(metadata)
+      metadata["title"].presence ||
+        metadata["media_id"].presence ||
+        product_of_interest
+    end
+
+    def reference_secondary_text(metadata)
+      parts = []
+      parts << metadata["content_type"].to_s.humanize if metadata["content_type"].present?
+      parts << "Media ID #{metadata['media_id']}" if metadata["media_id"].present?
+      parts.join(" - ").presence
+    end
+
+    def reference_action_label(metadata)
+      case metadata["route"].to_s
+      when "custom_order"
+        "Open product link"
+      when "story_reply"
+        "Open story asset"
+      when "post_share"
+        "Open post asset"
+      else
+        "Open reference"
+      end
+    end
+
+    def reference_preview_url(metadata)
+      return nil unless metadata["source"].to_s == "instagram"
+      return nil unless metadata["asset_url"].present?
+      return metadata["asset_url"] if %w[story post reply].include?(metadata["content_type"].to_s)
+
+      nil
     end
 
     def conversation_handoff_reason

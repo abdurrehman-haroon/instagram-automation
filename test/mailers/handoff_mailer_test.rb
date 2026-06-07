@@ -14,10 +14,15 @@ class HandoffMailerTest < ActionMailer::TestCase
         "type" => "instagram_reference",
         "source" => "instagram",
         "route" => "story_reply",
+        "route_label" => "Instagram Story Reply",
         "content_type" => "story",
         "media_id" => "story-123",
         "asset_url" => "https://instagram.com/stories/faradini/123",
         "title" => "Story product",
+        "primary_text" => "Story product",
+        "secondary_text" => "Story - Media ID story-123",
+        "action_label" => "Open story asset",
+        "preview_url" => "https://instagram.com/stories/faradini/123",
         "source_attachment_types" => [ "story" ]
       },
       "handoff_reason" => "Interested buyer with required contact details collected for human follow-up.",
@@ -34,8 +39,9 @@ class HandoffMailerTest < ActionMailer::TestCase
     ).buyer_handoff
     body = mail.body.encoded
 
-    assert_includes body, "story_reply"
+    assert_includes body, "Instagram Story Reply"
     assert_includes body, "Story product"
+    assert_includes body, "Open story asset"
     assert_includes body, "https://instagram.com/stories/faradini/123"
     assert_includes body, "story-123"
   end

@@ -9,15 +9,14 @@ Conversation
 - ID: <%= @summary.dig("conversation", "id") || "-" %>
 
 Product
-- <%= @summary["product"] || "Not identified" %>
 <% reference = @summary["product_reference"] || {} %>
-- Type: <%= reference["type"] || "-" %>
-- Route: <%= reference["route"] || "-" %>
-- Source: <%= reference["source"] || "-" %>
-- Title: <%= reference["title"] || "-" %>
-- Link: <%= reference["asset_url"] || "-" %>
+- <%= reference["route_label"] || "Product Reference" %>
+- Item: <%= reference["primary_text"] || @summary["product"] || "Not identified" %>
+- Details: <%= reference["secondary_text"] || "-" %>
+- Source: <%= reference["source"] || "-" %> / <%= reference["type"] || "-" %>
+- Action: <%= reference["action_label"] || "Open reference" %>
+- URL: <%= reference["asset_url"] || "-" %>
 - Media ID: <%= reference["media_id"] || "-" %>
-- Content Type: <%= reference["content_type"] || "-" %>
 - Attachment Types: <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %>
 
 Handoff Reason
