@@ -1,7 +1,7 @@
 require "test_helper"
 
 class InstagramContactTest < ActiveSupport::TestCase
-  test "timeline events combine messages and comments chronologically" do
+  test "timeline events combine messages and comments newest first" do
     contact = InstagramContact.create!(ig_scoped_user_id: "timeline-user")
     conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: 2.hours.ago)
     message = InstagramMessage.create!(
@@ -24,7 +24,7 @@ class InstagramContactTest < ActiveSupport::TestCase
 
     events = contact.timeline_events
 
-    assert_equal [ "message", "comment" ], events.map { |event| event.fetch(:type) }
-    assert_equal [ message, comment ], events.map { |event| event.fetch(:record) }
+    assert_equal [ "comment", "message" ], events.map { |event| event.fetch(:type) }
+    assert_equal [ comment, message ], events.map { |event| event.fetch(:record) }
   end
 end

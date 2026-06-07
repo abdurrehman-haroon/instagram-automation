@@ -104,7 +104,7 @@ class InstagramComment < ApplicationRecord
   def duplicate_replied?
     return true if status&.slug.to_s == "comment_reply_sent"
 
-    self.class.assistant_reply_recorded_for?([platform_comment_id_value, comment_id])
+    self.class.assistant_reply_recorded_for?([ platform_comment_id_value, comment_id ])
   end
 
   def mark_skipped!(reason:, role: "customer", incoming_webhook: nil)

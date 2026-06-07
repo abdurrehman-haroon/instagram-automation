@@ -24,7 +24,7 @@ class InstagramMessage < ApplicationRecord
 
   before_validation :assign_default_status_and_disposition, on: :create
 
-  scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at) DESC"), created_at: :desc) }
+  scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at, created_at) DESC"), id: :desc) }
   scope :ordered_chronologically, -> { order(Arel.sql("COALESCE(sent_at, received_at, created_at) ASC"), id: :asc) }
   scope :inbound_scope, -> { where(direction: "inbound") }
   scope :outbound_scope, -> { where(direction: "outbound") }

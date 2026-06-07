@@ -53,7 +53,7 @@ module Handoffs
           "summary" => message.summary,
           "timestamp" => message.timestamp
         }.compact
-      end.reverse
+      end
     end
 
     def customer_payload

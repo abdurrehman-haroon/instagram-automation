@@ -59,6 +59,24 @@ class InstagramCommentsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "comment-visible-2"
   end
 
+  test "index lists latest comment event first" do
+    old_comment = create_comment!(
+      comment_id: "old-comment-event",
+      comment_text: "old comment event",
+      created_at: 2.hours.ago
+    )
+    new_comment = create_comment!(
+      comment_id: "new-comment-event",
+      comment_text: "new comment event",
+      created_at: 1.hour.ago
+    )
+
+    get instagram_comments_path
+
+    assert_response :success
+    assert response.body.index(new_comment.comment_id) < response.body.index(old_comment.comment_id)
+  end
+
   private
 
   def create_comment!(attributes)

@@ -37,6 +37,24 @@ module Handoffs
       assert_equal [ "story" ], reference.fetch("source_attachment_types")
     end
 
+    test "recent messages are newest first in buyer handoff summary" do
+      conversation = create_conversation!
+      old_message = create_message!(
+        conversation: conversation,
+        content: "old handoff message",
+        received_at: 2.hours.ago
+      )
+      new_message = create_message!(
+        conversation: conversation,
+        content: "new handoff message",
+        received_at: 1.hour.ago
+      )
+
+      summary = SummaryBuilder.new(conversation: conversation).call
+
+      assert_equal [ new_message.summary, old_message.summary ], summary.fetch("recent_messages").map { |message| message.fetch("summary") }
+    end
+
     private
 
     def create_conversation!
@@ -46,6 +64,19 @@ module Handoffs
         instagram_contact: contact,
         status: status,
         disposition: status.dispositions.active.find_by(slug: "general")
+      )
+    end
+
+    def create_message!(conversation:, content:, received_at:)
+      InstagramMessage.create!(
+        instagram_contact: conversation.instagram_contact,
+        instagram_conversation: conversation,
+        direction: "inbound",
+        role: "customer",
+        platform_message_id: "mid-#{SecureRandom.hex(4)}",
+        content: content,
+        status: InstagramMessage.status_by_slug!("message_received"),
+        received_at: received_at
       )
     end
   end
