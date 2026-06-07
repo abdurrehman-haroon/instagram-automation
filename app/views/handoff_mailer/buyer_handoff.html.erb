@@ -24,6 +24,21 @@
               <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Product</div>
               <div style="margin-top:8px;font-size:14px;line-height:1.7;">
                 <div><%= @summary["product"] || "Not identified" %></div>
+                <% reference = @summary["product_reference"] || {} %>
+                <div><strong>Type:</strong> <%= reference["type"] || "-" %></div>
+                <div><strong>Route:</strong> <%= reference["route"] || "-" %></div>
+                <div><strong>Source:</strong> <%= reference["source"] || "-" %></div>
+                <div><strong>Title:</strong> <%= reference["title"] || "-" %></div>
+                <div><strong>Link:</strong>
+                  <% if reference["asset_url"].present? %>
+                    <%= link_to reference["asset_url"], reference["asset_url"] %>
+                  <% else %>
+                    -
+                  <% end %>
+                </div>
+                <div><strong>Media ID:</strong> <%= reference["media_id"] || "-" %></div>
+                <div><strong>Content Type:</strong> <%= reference["content_type"] || "-" %></div>
+                <div><strong>Attachment Types:</strong> <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %></div>
               </div>
               <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;margin-top:12px;">Handoff Reason</div>
               <div style="margin-top:8px;font-size:14px;line-height:1.6;">

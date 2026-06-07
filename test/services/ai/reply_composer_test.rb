@@ -100,6 +100,56 @@ module Ai
       assert_includes instructions, "If it is unclear whether size or variation applies, do not ask the customer for it"
     end
 
+    test "acknowledge objective treats instagram story reply as usable reference" do
+      account = connected_account
+      conversation = create_conversation!
+      batch = Messaging::Batching::InboundBatchBuilder::Batch.new(
+        messages: [],
+        shared_content: [
+          {
+            "content_type" => "reply",
+            "title" => "Instagram story reply reference",
+            "source_attachment_types" => [ "reply_to" ]
+          }
+        ],
+        external_product_links: [],
+        assistant_input: "Inbound item 1:\nCustomer text: i want this\nShared content type: reply\nShared content title: Instagram story reply reference",
+        last_message_id: nil,
+        latest_message: nil,
+        batch_cutoff: Time.current
+      )
+      state = InstagramConversation.default_conversation_state.merge(
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "instagram_reference",
+        "product_reference_value" => "Instagram story reply reference"
+      )
+      composer = nil
+      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", model: "test-model", chat_options: {} }) do
+        composer = ReplyComposer.new(
+          account: account,
+          conversation: conversation,
+          batch: batch,
+          state_summary: state,
+          reply_objective: "acknowledge_reference_wait_for_intent",
+          business_context: [],
+          classification: {
+            "primary_kind" => "product_intake",
+            "product_reference_type" => "instagram_reference",
+            "signals" => {
+              "instagram_context_present" => true,
+              "reference_clarity" => "usable"
+            }
+          }
+        )
+      end
+
+      prompt = composer.send(:prompt_body)
+
+      assert_includes prompt, "treat it as usable"
+      assert_includes prompt, "Do not ask what product they mean"
+      assert_includes prompt, "Instagram story reply reference"
+    end
+
     private
 
     StubValidator = Struct.new(:format_instructions, keyword_init: true)

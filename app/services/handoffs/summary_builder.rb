@@ -24,6 +24,7 @@ module Handoffs
         "customer" => customer_payload,
         "conversation" => { "id" => conversation.id },
         "product" => product_of_interest,
+        "product_reference" => product_reference_payload,
         "handoff_reason" => conversation_handoff_reason,
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
@@ -66,6 +67,47 @@ module Handoffs
     def product_of_interest
       value = conversation_state["product_reference_value"].to_s.strip
       value.presence || "Not identified"
+    end
+
+    def product_reference_payload
+      metadata = conversation_state.fetch("product_reference_metadata", {}).deep_stringify_keys
+      metadata = latest_batch_reference_metadata if metadata.blank?
+      {
+        "type" => conversation_state["product_reference_type"].to_s.presence,
+        "value" => product_of_interest,
+        "source" => metadata["source"].presence,
+        "route" => metadata["route"].presence,
+        "content_type" => metadata["content_type"].presence,
+        "media_id" => metadata["media_id"].presence,
+        "asset_url" => metadata["asset_url"].presence,
+        "title" => metadata["title"].presence,
+        "source_attachment_types" => Array(metadata["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
+      }.compact
+    end
+
+    def latest_batch_reference_metadata
+      item = Array(batch&.shared_content).first
+      return {} unless item.is_a?(Hash)
+
+      item = item.deep_stringify_keys
+      attachment_types = Array(item["source_attachment_types"]).map(&:to_s)
+      {
+        "source" => "instagram",
+        "route" => reference_route_for(item: item, attachment_types: attachment_types),
+        "content_type" => item["content_type"].presence,
+        "media_id" => item["media_id"].presence,
+        "asset_url" => item["asset_url"].presence,
+        "title" => item["title"].presence,
+        "source_attachment_types" => attachment_types
+      }.compact
+    end
+
+    def reference_route_for(item:, attachment_types:)
+      return "story_reply" if item["content_type"].to_s == "story" || attachment_types.include?("story")
+      return "message_reply" if item["content_type"].to_s == "reply" || attachment_types.include?("reply_to")
+      return "post_share" if item["content_type"].to_s == "post"
+
+      "instagram_reference"
     end
 
     def conversation_handoff_reason

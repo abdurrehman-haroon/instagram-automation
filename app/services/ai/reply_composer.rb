@@ -124,7 +124,7 @@ module Ai
         - For answer_faq_and_intake: answer the FAQ part first from business_context, then ask one intake follow-up only.
         - For answer_faq_then_request_reference: answer the FAQ part first from business_context, then ask only for a usable product reference.
         - For answer_faq: answer from provided business_context only.
-        - For acknowledge_reference_wait_for_intent: acknowledge that the product reference was received. Do not ask for phone, city, size, or another reference. Invite the customer to say if they want to proceed.
+        - For acknowledge_reference_wait_for_intent: acknowledge that the product reference was received. If the reference is an Instagram story/reply/post/highlight context, treat it as usable. Do not ask what product they mean, do not ask for another reference, and do not ask for a UK link. Invite the customer to say if they want to proceed.
         - For collect_phone: the product reference is already usable. Ask only for the customer's phone number. Do not ask for city or product reference in this turn.
         - For collect_city: the product reference and phone are already known. Ask only for the customer's city. Do not ask for phone or product reference in this turn.
         - For confirm_human_followup: tell the customer the team has enough details to review/follow up. Do not ask any more questions.

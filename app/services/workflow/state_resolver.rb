@@ -44,6 +44,7 @@ module Workflow
       state["conversation_kind"] = resolved_conversation_kind(facts: facts)
       state["product_reference_type"] = resolved_reference_type(facts: facts)
       state["product_reference_value"] = resolved_reference_value(facts: facts)
+      state["product_reference_metadata"] = resolved_reference_metadata(type: state["product_reference_type"], value: state["product_reference_value"])
       state["uk_link_request_count"] = uk_link_request_count
       state["uk_link_request_count"] += 1 if reply_objective == "request_uk_link_for_custom_order"
       state["buyer_intent_strength"] = resolved_buyer_intent_strength(facts: facts)
@@ -399,12 +400,71 @@ module Workflow
       facts["product_reference_value"]
     end
 
+    def resolved_reference_metadata(type:, value:)
+      metadata = reference_metadata_for(type: type, value: value)
+      return metadata if metadata.present?
+
+      current_state.fetch("product_reference_metadata", {})
+    end
+
+    def reference_metadata_for(type:, value:)
+      case type.to_s
+      when "external_link"
+        return {} if value.blank?
+
+        {
+          "source" => "external_link",
+          "route" => "custom_order",
+          "asset_url" => value
+        }
+      when "instagram_reference"
+        instagram_reference_metadata
+      else
+        {}
+      end
+    end
+
+    def instagram_reference_metadata
+      item = (batch.shared_content.first || {}).deep_stringify_keys
+      return {} if item.blank?
+
+      {
+        "source" => "instagram",
+        "route" => instagram_reference_route(item),
+        "content_type" => item["content_type"].presence,
+        "media_id" => item["media_id"].presence,
+        "asset_url" => item["asset_url"].presence,
+        "title" => instagram_reference_title(item).presence,
+        "source_attachment_types" => Array(item["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
+      }.compact
+    end
+
+    def instagram_reference_route(item)
+      attachment_types = Array(item["source_attachment_types"]).map(&:to_s)
+      return "story_reply" if item["content_type"].to_s == "story" || attachment_types.include?("story")
+      return "message_reply" if item["content_type"].to_s == "reply" || attachment_types.include?("reply_to")
+      return "post_share" if item["content_type"].to_s == "post"
+
+      "instagram_reference"
+    end
+
     def instagram_reference_value
       item = batch.shared_content.first || {}
       item["media_id"].presence ||
         item["asset_url"].presence ||
-        item["title"].presence ||
+        instagram_reference_title(item).presence ||
         item["content_type"].presence
+    end
+
+    def instagram_reference_title(item)
+      title = item["title"].to_s.strip.presence
+      return title if title.present? && title != "Instagram reply context"
+      return "Instagram story reply reference" if item["content_type"].to_s == "story"
+      return "Instagram story reply reference" if Array(item["source_attachment_types"]).map(&:to_s).include?("story")
+      return "Instagram reply reference" if item["content_type"].to_s == "reply"
+      return "Instagram reply reference" if Array(item["source_attachment_types"]).map(&:to_s).include?("reply_to")
+
+      title
     end
 
     def next_required_detail_for(state:)

@@ -7,6 +7,7 @@ class InstagramConversation < ApplicationRecord
     "conversation_kind" => "unclear",
     "product_reference_type" => "none",
     "product_reference_value" => nil,
+    "product_reference_metadata" => {},
     "uk_link_request_count" => 0,
     "customer_details" => {
       "phone" => nil,
@@ -125,6 +126,7 @@ class InstagramConversation < ApplicationRecord
     )
 
     state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
+    state["product_reference_metadata"] = normalize_product_reference_metadata(state["product_reference_metadata"])
     if state["product_reference_type"] == "text_reference" && external_url?(state["product_reference_value"])
       state["product_reference_type"] = "external_link"
     end
@@ -291,6 +293,22 @@ class InstagramConversation < ApplicationRecord
 
   def self.external_url?(value)
     value.to_s.match?(/\Ahttps?:\/\//i)
+  end
+
+  def self.normalize_product_reference_metadata(value)
+    return {} unless value.is_a?(Hash)
+
+    metadata = value.deep_stringify_keys.slice(
+      "source",
+      "route",
+      "content_type",
+      "media_id",
+      "asset_url",
+      "title",
+      "source_attachment_types"
+    )
+    metadata["source_attachment_types"] = Array(metadata["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
+    metadata.transform_values { |item| item.is_a?(String) ? item.strip.presence : item }.compact
   end
 
   def handoff_disposition_for(status:, reason:)

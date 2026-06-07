@@ -74,7 +74,7 @@ module Messaging
 
       def assistant_input_for(messages)
         messages.map.with_index(1) do |message, index|
-          lines = ["Inbound item #{index}:"]
+          lines = [ "Inbound item #{index}:" ]
           lines << "Customer text: #{message.content}" if message.content.present?
           Array(message.payload["shared_content"]).each do |item|
             next unless item.is_a?(Hash)
@@ -82,6 +82,7 @@ module Messaging
             lines << "Shared content type: #{item['content_type'] || 'post'}"
             lines << "Shared content title: #{item['title']}" if item["title"].present?
             lines << "Shared content media id: #{item['media_id']}" if item["media_id"].present?
+            lines << "Shared content asset url: #{item['asset_url']}" if item["asset_url"].present?
           end
           Array(message.payload["external_product_links"]).each do |url|
             lines << "External product link: #{url}"

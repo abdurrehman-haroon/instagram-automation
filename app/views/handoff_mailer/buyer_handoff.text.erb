@@ -10,6 +10,15 @@ Conversation
 
 Product
 - <%= @summary["product"] || "Not identified" %>
+<% reference = @summary["product_reference"] || {} %>
+- Type: <%= reference["type"] || "-" %>
+- Route: <%= reference["route"] || "-" %>
+- Source: <%= reference["source"] || "-" %>
+- Title: <%= reference["title"] || "-" %>
+- Link: <%= reference["asset_url"] || "-" %>
+- Media ID: <%= reference["media_id"] || "-" %>
+- Content Type: <%= reference["content_type"] || "-" %>
+- Attachment Types: <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %>
 
 Handoff Reason
 - <%= @summary["handoff_reason"] || "Customer inquiry needs human follow-up." %>

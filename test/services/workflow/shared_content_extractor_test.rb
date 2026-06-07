@@ -26,6 +26,32 @@ module Workflow
         assert_includes items.first.fetch("source_attachment_types"), "template"
       end
 
+      test "extracts instagram post attachment references" do
+        post_url = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=18100000000000002&signature=abc"
+
+        items = SharedContentExtractor.new.call(
+          message_payload: {
+            "attachments" => [
+              {
+                "type" => "ig_post",
+                "payload" => {
+                  "url" => post_url,
+                  "title" => "this is a test post",
+                  "ig_post_media_id" => "18100000000000002"
+                }
+              }
+            ]
+          }
+        )
+
+        assert_equal 1, items.length
+        assert_equal "post", items.first.fetch("content_type")
+        assert_equal "18100000000000002", items.first.fetch("media_id")
+        assert_equal "this is a test post", items.first.fetch("title")
+        assert_equal post_url, items.first.fetch("asset_url")
+        assert_includes items.first.fetch("source_attachment_types"), "ig_post"
+      end
+
       test "extracts story and reply context" do
         items = SharedContentExtractor.new.call(
           message_payload: {
@@ -37,6 +63,35 @@ module Workflow
         assert_equal [ "reply", "story" ], items.map { |item| item.fetch("content_type") }.sort
         assert_includes items.map { |item| item["media_id"] }, "story-1"
         assert_includes items.map { |item| item["media_id"] }, "reply-mid-1"
+        assert_includes items.map { |item| item["title"] }, "Instagram story reply reference"
+      end
+
+      test "extracts story from nested reply_to story payload" do
+        story_url = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=18100000000000001&signature=abc"
+
+        items = SharedContentExtractor.new.call(
+          message_payload: {
+            "mid" => "mid-1",
+            "text" => "i want this",
+            "reply_to" => {
+              "story" => {
+                "id" => "18100000000000001",
+                "url" => story_url
+              }
+            }
+          }
+        )
+
+        story = items.find { |item| item["content_type"] == "story" }
+        reply = items.find { |item| item["content_type"] == "reply" }
+
+        assert story
+        assert_equal "18100000000000001", story.fetch("media_id")
+        assert_equal story_url, story.fetch("asset_url")
+        assert_equal "Instagram story", story.fetch("title")
+        assert_includes story.fetch("source_attachment_types"), "story"
+        assert reply
+        assert_equal "Instagram story reply reference", reply.fetch("title")
       end
     end
   end

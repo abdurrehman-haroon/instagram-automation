@@ -25,8 +25,8 @@ module Workflow
           item["source_attachment_types"] << attachment["type"].to_s
         end
 
-        if message_payload["story"].is_a?(Hash)
-          story = message_payload["story"]
+        if story_payload(message_payload).is_a?(Hash)
+          story = story_payload(message_payload)
           story_id = story["id"].presence || story["url"].presence
           grouped["story_#{story_id || grouped.length + 1}"] = {
             "content_type" => "story",
@@ -43,7 +43,7 @@ module Workflow
           grouped["reply_to_#{reply_id || grouped.length + 1}"] = {
             "content_type" => "reply",
             "media_id" => reply_id,
-            "title" => "Instagram reply context",
+            "title" => reply_context_title(message_payload: message_payload),
             "source_attachment_types" => [ "reply_to" ]
           }.compact
         end
@@ -52,6 +52,18 @@ module Workflow
           item["source_attachment_types"] = item["source_attachment_types"].compact.uniq
           item.compact
         end.reject { |item| item.except("source_attachment_types").blank? }
+      end
+
+      private
+
+      def story_payload(message_payload)
+        message_payload["story"].presence || message_payload.dig("reply_to", "story")
+      end
+
+      def reply_context_title(message_payload:)
+        return "Instagram story reply reference" if story_payload(message_payload).present?
+
+        "Instagram reply reference"
       end
     end
   end

@@ -44,6 +44,56 @@ module Workflow
       assert_equal "human_review_recommended", new_state.fetch("routing_status")
     end
 
+    test "saves instagram story reply reference without asking for product again" do
+      state = InstagramConversation.default_conversation_state
+      message = InstagramMessage.new(content: "i want this", payload: {})
+      batch = Messaging::Batching::InboundBatchBuilder::Batch.new(
+        messages: [ message ],
+        shared_content: [
+          {
+            "content_type" => "reply",
+            "title" => "Instagram story reply reference",
+            "asset_url" => "https://instagram.com/stories/faradini/123",
+            "source_attachment_types" => [ "reply_to" ]
+          }
+        ],
+        external_product_links: [],
+        assistant_input: "Inbound item 1:\nCustomer text: i want this\nShared content type: reply\nShared content title: Instagram story reply reference",
+        last_message_id: nil,
+        latest_message: message,
+        batch_cutoff: Time.current
+      )
+      classification = {
+        "primary_kind" => "product_intake",
+        "product_reference_type" => "instagram_reference",
+        "signals" => {
+          "product_signal" => true,
+          "instagram_context_present" => true,
+          "reference_clarity" => "usable",
+          "link_present" => false
+        }
+      }
+      resolver = StateResolver.new(
+        current_state: state,
+        classification: classification,
+        latest_message: message,
+        batch: batch
+      )
+
+      plan = resolver.plan
+      new_state = resolver.apply(extracted_facts: { "intent" => "product_intake" })
+
+      assert_equal "acknowledge_reference_wait_for_intent", plan.fetch("reply_objective")
+      assert_equal "instagram_reference", new_state.fetch("product_reference_type")
+      assert_equal "https://instagram.com/stories/faradini/123", new_state.fetch("product_reference_value")
+      assert_equal "instagram", new_state.dig("product_reference_metadata", "source")
+      assert_equal "message_reply", new_state.dig("product_reference_metadata", "route")
+      assert_equal "reply", new_state.dig("product_reference_metadata", "content_type")
+      assert_equal "https://instagram.com/stories/faradini/123", new_state.dig("product_reference_metadata", "asset_url")
+      assert_equal "needs_buyer_intent", new_state.fetch("stage")
+      assert_equal "human_review_recommended", new_state.fetch("routing_status")
+    end
+
     test "plans phone collection when buyer intent is strong and reference exists" do
       state = InstagramConversation.default_conversation_state.merge(
         "conversation_kind" => "product_intake",
