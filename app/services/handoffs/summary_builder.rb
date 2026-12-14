@@ -25,6 +25,7 @@ module Handoffs
         "conversation" => { "id" => conversation.id },
         "product" => product_of_interest,
         "product_reference" => product_reference_payload,
+        "photo_description" => conversation_state["image_description"].presence,
         "handoff_reason" => conversation_handoff_reason,
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
@@ -125,6 +126,8 @@ module Handoffs
         "Instagram Reply Context"
       when "post_share"
         "Instagram Post"
+      when "post_comment"
+        "Comment On Instagram Post"
       else
         route.to_s.humanize.presence || "Product Reference"
       end

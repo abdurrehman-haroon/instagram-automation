@@ -32,6 +32,11 @@
           </div>
         </div>
 
+        <% if (warning = current_account.connection_warning) %>
+          <div class="flash alert">
+            <%= warning %> <%= link_to "Reconnect Instagram", instagram_settings_path %>
+          </div>
+        <% end %>
         <%= render "shared/flash" %>
         <%= yield %>
       </main>

@@ -1,0 +1,5 @@
+Nobody has replied to <%= @customer %> since the bot paused for your team. The pause has now ended and the bot is active again, but they may still need a person.
+
+Their latest message: <%= @latest_message&.summary || "-" %>
+
+<%= instagram_conversation_url(@conversation) %>

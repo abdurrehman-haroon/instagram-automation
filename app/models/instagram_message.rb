@@ -31,6 +31,7 @@ class InstagramMessage < ApplicationRecord
   scope :customer_scope, -> { where(role: "customer") }
   scope :assistant_scope, -> { where(role: "assistant") }
   scope :human_scope, -> { where(role: "human") }
+  scope :not_failed, -> { where.not(status_id: statuses.where(slug: "message_failed").select(:id)) }
 
   def summary
     return content if content.present?
@@ -38,9 +39,20 @@ class InstagramMessage < ApplicationRecord
     shared_item = Array(payload["shared_content"]).first || {}
     return "shared post: #{shared_item['title']}" if shared_item["title"].present?
     return "shared post #{shared_item['media_id']}" if shared_item["media_id"].present?
+    return "sent a photo" if image_urls.any?
     return payload.dig("message", "text") if payload.dig("message", "text").present?
 
     "message"
+  end
+
+  def image_urls
+    attachments = payload.dig("message", "attachments")
+    Array(attachments).filter_map do |attachment|
+      next unless attachment.is_a?(Hash) && attachment["type"] == "image"
+
+      url = attachment.dig("payload", "url").to_s
+      url if url.start_with?("https://")
+    end
   end
 
   def best_timestamp
@@ -53,6 +65,10 @@ class InstagramMessage < ApplicationRecord
 
   def inbound_customer?
     inbound? && customer?
+  end
+
+  def failed?
+    status&.slug == "message_failed"
   end
 
   def outbound_assistant?

@@ -30,7 +30,7 @@ module Instagram
     attr_reader :account, :client_factory
 
     def access_token
-      account.page_access_token.presence || account.access_token
+      account.messaging_access_token
     end
 
     def client

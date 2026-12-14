@@ -17,6 +17,7 @@ Product
 - Action: <%= reference["action_label"] || "Open reference" %>
 - URL: <%= reference["asset_url"] || "-" %>
 - Media ID: <%= reference["media_id"] || "-" %>
+- Photo (described by AI): <%= @summary["photo_description"] || "-" %>
 - Attachment Types: <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %>
 
 Handoff Reason

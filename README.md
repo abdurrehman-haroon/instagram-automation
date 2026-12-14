@@ -1,185 +1,131 @@
-# Instagram DM Assistant (Single Account)
+# Instagram Sales Assistant (Single Account)
 
-Rails 8 app for a single Instagram Professional account that:
+Rails 8.1 app that runs the DMs and comments of one Instagram Professional account:
 
-- Connects account via Meta OAuth
-- Receives Instagram webhooks
-- Persists inbound/outbound messages and raw payloads
-- Runs async DM reply flow with Sidekiq
-- Uses LangChain + Ollama (local network) to generate short structured replies
-- Tracks conversation/message workflow with Status + Disposition + Transition history
+- Answers DMs, collecting a product reference, phone number and city
+- Hands the conversation to the team by email when the customer is ready or asks for a person
+- Replies to comment questions with a "please DM us" message
+- Gives admins a dashboard for leads, conversations, handoffs, prompts and policies
 
-## Current Architecture
+## How it works
 
-Inbound flow:
+### DMs
 
-1. Meta sends webhook to `POST /webhooks/meta/instagram`
-2. Payload stored in `incoming_webhooks` (+ `external_logs`)
-3. `Instagram::ProcessIncomingMessageJob` enqueued
-4. Job records/updates contact, conversation, message
-5. `Assistant::InstagramSalesAssistant` builds recent conversation context
-6. Assistant uses business context tools backed by `config/business/*.yml`
-7. LangChain calls Ollama
-8. Structured output parsed/validated
-9. Reply guardrails applied
-10. Reply sent via Graph API (`Instagram::SendReply` / `Instagram::DirectMessenger`)
-11. Outbound message + LLM metadata persisted
+1. Meta posts to `POST /webhooks/meta/instagram`. The signature is checked and the event is stored in `incoming_webhooks`.
+2. `Instagram::ProcessIncomingMessageJob` (Sidekiq) calls `Dms::ProcessInbound`, which records the message.
+3. `Dms::ProcessAiTurn` groups messages sent close together and works under a lock on the conversation:
+   - `Workflow::IntentClassifier` and `Workflow::StateResolver` decide what to say next (rules, no AI)
+   - `Knowledge::Retriever` finds relevant business content (pgvector, Gemini embeddings)
+   - `Ai::ReplyComposer` words the reply (Groq), using the recent messages from both sides, and `Ai::OutputValidator` checks its structure
+4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
-## Data Model (active)
+Photos go to a separate vision model, which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
-- `instagram_accounts` (singleton account tokens/ids)
-- `instagram_contacts`
-- `instagram_conversations`
-- `instagram_messages`
-- `incoming_webhooks`
-- `statuses`
-- `dispositions`
-- `status_transitions`
-- `instagram_message_llm_metadata`
-- `external_logs` (polymorphic raw payload storage)
+### When something fails
 
-Removed from active flow:
+Temporary problems are retried for about two minutes (`RetriesThenAlerts`). After that, or straight away if Meta rejects the message for good, the team is emailed, at most once an hour per conversation. Sends that timed out are not retried, because they may have arrived.
 
-- `conversation_memories`
-- `crm_leads`
-- post scheduling / metrics tables and features
+`Instagram::CheckConnectionJob` checks the Meta connection every 6 hours. If it is broken or expires within a week, the team is emailed at most once a day and every dashboard page shows a warning.
 
-## Required ENV
+### Comments
 
-Core Meta:
+`Comments::ProcessInbound` acts only on questions and buying signals (`Comments::ReplyPlanner`), using fixed templates and no AI. It sends the commenter a DM (`Comments::PrivateReply`) and a short public reply pointing to it. If Meta refuses the DM, the public reply asks them to DM instead. Turn DMs off with `comment_private_replies: false` in the messaging policy.
 
-- `META_APP_ID`
-- `META_APP_SECRET`
-- `META_WEBHOOK_APP_SECRET`
-- `META_REDIRECT_URI`
-- `META_WEBHOOK_VERIFY_TOKEN`
+Meta allows one DM per comment, within 7 days, and nothing more until the person answers.
 
-Graph:
+### Handoffs
 
-- `META_GRAPH_BASE` (default: `https://graph.facebook.com`)
-- `GRAPH_API_VERSION` (default: `v25.0`)
+The bot stops replying to a conversation when:
 
-Messaging:
+- the customer asks for a person, or has given everything the team needs (the team is emailed)
+- an admin activates a handoff
+- someone on the team replies by hand from Instagram (no email)
 
-- `INSTAGRAM_SEND_REPLIES` (`true`/`false`)
-- `FACEBOOK_PAGE_ID` (optional page selection hint)
+It resumes `cool_off_period_hours` after the last human reply (default 4, set in the business content profile), or when an admin resolves the handoff. `Instagram::ResetExpiredHandoffsJob` checks every 10 minutes, scheduled by sidekiq-cron in `config/schedule.yml`.
 
-AI:
+If the customer wrote during the pause and nobody answered, the bot answers when it resumes and the team is emailed. The same email goes out if a customer asked for a person and nobody replied. Meta blocks replies more than 24 hours after the customer's last message.
 
-- `GROQ_API_KEY`
-- `GROQ_BASE_URL` (default: `https://api.groq.com/openai`)
-- `GROQ_MODEL`
-- `GROQ_MAX_TOKENS` (default: `700`)
-- `AI_TEMPERATURE` (default: `0.2`)
-- `GEMINI_API_KEY` (embeddings only)
-- `GEMINI_EMBEDDING_MODEL` (default: `gemini-embedding-001`)
-- `AI_EMBEDDING_DIMENSIONS` (default: `768`)
+Instagram's own automated replies (such as instant or away messages) look the same as a human reply, so turn them off or they will pause the bot.
 
-Business content:
+### Dry run
 
-- `config/business/profile.yml`
-- `config/business/faq.yml`
-- `config/business/policies.yml`
+Set `default_send_mode` to `dry_run` in the active messaging policy, or `INSTAGRAM_SEND_REPLIES=false` when no policy is active. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
 
-## Local Run
+## Security and privacy
 
-If using bundled startup script:
+- All pages need the admin login except the webhook, login, first-time setup, legal pages and Meta's data deletion callback.
+- Meta access tokens are encrypted in the database with keys derived from `secret_key_base`. If that changes, reconnect Instagram.
+- `POST /meta/data_deletion` verifies Meta's signature and records the request. If it matches the connection, the account is disconnected and its tokens are erased. The admin is emailed, and conversation history is left for them to review.
+
+## Meta app setup
+
+The app uses Meta's [Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started), so no Facebook Page is needed. An app that only serves your own Instagram account does not need App Review. Meta's webhook docs do say that `comments` notifications need Advanced Access, so test those with a real comment.
+
+1. The Meta app must be owned by a business portfolio and use Facebook Login for Business.
+2. On the app's Instagram webhook object, set the callback URL to `/webhooks/meta/instagram` and select `messages`, `messaging_postbacks`, `message_reactions` and `comments`. Publish the app, or Meta sends no webhooks.
+3. Open Instagram > API setup with Unified login and create a configuration with `instagram_basic`, `instagram_manage_messages` and `instagram_manage_comments`. Choose a token that does not expire, if offered.
+4. Add your Instagram account there, accept the invite on Instagram, generate a token and paste it in Instagram Settings. Connecting also subscribes the account to the webhooks.
+
+To sign in with a button instead of pasting a token, set the configuration's redirect URL to `META_REDIRECT_URI` and put its ID in `META_LOGIN_CONFIG_ID`.
+
+A connection made with the old Facebook Login keeps working until you reconnect. `facebook_page_id` and `page_access_token` exist only for that, and can be dropped afterwards.
+
+## Environment variables
+
+Required:
+
+- Meta: `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, and for the sign-in button `META_APP_ID`, `META_LOGIN_CONFIG_ID`, `META_REDIRECT_URI`
+- AI: `GROQ_API_KEY`, `GEMINI_API_KEY` (embeddings)
+- Email: `SMTP_ADDRESS`, `SMTP_DOMAIN`, `SMTP_USERNAME`, `SMTP_PASSWORD`
+- Production: `APP_HOST`, `APP_DOMAIN` (Caddy), `IG_SCHEDULER_DATABASE_PASSWORD`, and `RAILS_MASTER_KEY` or `SECRET_KEY_BASE`
+- `start_ig_scheduler.sh` only: `NGROK_AUTHTOKEN`
+
+Optional, with defaults:
+
+- `META_WEBHOOK_APP_SECRET` (extra secret accepted for webhook signatures)
+- `META_GRAPH_BASE` (`https://graph.facebook.com`), `GRAPH_API_VERSION` (`v27.0`)
+- `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_MODEL` (`openai/gpt-oss-120b`), `GROQ_VISION_MODEL` (`qwen/qwen3.8-27b`), `GROQ_MAX_TOKENS` (`2000`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
+- `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`), `AI_EMBEDDING_DIMENSIONS` (`768`)
+- `INSTAGRAM_SEND_REPLIES` (`true`), `INSTAGRAM_AI_EVENT_COALESCE_SECONDS` (`0.5`)
+- `MAIL_FROM`, `MAIL_FROM_NAME`, `SMTP_PORT` (`587`), `SMTP_AUTHENTICATION` (`plain`)
+- `REDIS_URL`, `SIDEKIQ_CONCURRENCY`, and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
+
+## Run locally
+
+With Docker and an ngrok tunnel (this stops whatever is using ports 3000 and 4040):
 
 ```bash
 ./start_ig_scheduler.sh
 ```
 
-Manual run:
+Without the script, you need Ruby 3.3.4. Docker Compose exposes Postgres on port 5433 and Redis on 6380, so set `POSTGRES_PORT=5433` and `REDIS_URL=redis://localhost:6380/0` in `.env`.
 
 ```bash
-# infra
-docker compose up -d
-
-# app setup
-bin/rails db:create db:migrate db:seed
-
-# app
-bin/rails s -p 3000
-
-# worker
-bundle exec sidekiq
+docker compose up -d postgres redis
+bin/rails db:prepare
+bin/dev
+bundle exec sidekiq -C config/sidekiq.yml   # in another terminal
 ```
 
-## Main Routes
+Then open `/setup/new` to create the admin login, and connect Instagram from Instagram Settings.
 
-- `/` dashboard
-- `/oauth/meta/start`
-- `/oauth/meta/callback`
-- `GET /webhooks/meta/instagram` (verify)
-- `POST /webhooks/meta/instagram` (events)
-- `/incoming_webhooks`
-- `/instagram_accounts`
-- `/instagram_contacts`
-- `/instagram_conversations`
-- `/instagram_messages`
-- `/sidekiq`
+## Tests
 
-## Internal API Response Standard
+Needs Postgres with the pgvector extension, and Redis.
 
-Internal app-facing API endpoints under `/api/*` return a normalized envelope:
-
-Success:
-
-```json
-{
-  "success": true,
-  "message": "Success",
-  "data": {},
-  "meta": {}
-}
+```bash
+bin/rails test
 ```
 
-Error:
+CI runs the same suite on every pull request and push to `main`.
 
-```json
-{
-  "success": false,
-  "message": "Validation failed",
-  "errors": ["..."],
-  "error_code": "VALIDATION_FAILED"
-}
+## Deploy
+
+`docker-compose.prod.yml` runs Caddy, the web app, Sidekiq, Postgres and Redis, configured by `.env.production`. Migrations are not run automatically:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec web bin/rails db:migrate
 ```
 
-Implemented in:
-
-- `app/controllers/application_controller.rb`
-
-Example API controller:
-
-- `app/controllers/api/instagram_contacts_controller.rb`
-
-Example routes:
-
-- `GET /api/instagram_contacts`
-- `GET /api/instagram_contacts/:id`
-- `POST /api/instagram_contacts`
-
-## External API Boundary Rule
-
-External integration contracts are intentionally not wrapped or reshaped.
-
-- Meta webhook endpoints remain plain text as required:
-  - `GET /webhooks/meta/instagram`
-  - `POST /webhooks/meta/instagram`
-- Graph API payloads in service clients (`MetaGraph::Client`, messaging/publish services) are preserved as-is.
-
-## Quick Verification Checklist
-
-1. Connect account from dashboard.
-2. Confirm `instagram_accounts` has `ig_user_id`, `access_token`.
-3. Send webhook test payload.
-4. Confirm row in `incoming_webhooks`.
-5. Confirm Sidekiq processed `Instagram::ProcessIncomingMessageJob`.
-6. Confirm inbound/outbound rows in `instagram_messages`.
-7. Confirm outbound `llm_metadata` exists in `instagram_message_llm_metadata`.
-
-## Notes
-
-- This app is intentionally single-account.
-- Status/disposition transitions are enforced through `Workflow::StatusTransitionService`.
-- Raw payloads are centralized in `external_logs` via polymorphic `loggable`.
+`config/deploy.yml` (Kamal) is an unused template.

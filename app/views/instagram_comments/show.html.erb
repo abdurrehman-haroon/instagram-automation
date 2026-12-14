@@ -17,6 +17,7 @@
     <p><strong>Skip reason:</strong> <%= @instagram_comment.try(:skip_reason).presence || "-" %></p>
     <p><strong>Error message:</strong> <%= @instagram_comment.try(:error_message).presence || "-" %></p>
     <p><strong>Handoff email sent:</strong> <%= @instagram_comment.try(:handoff_email_sent_at)&.to_fs(:long) || "-" %></p>
+    <p><strong>DM sent:</strong> <%= @instagram_comment.private_reply_sent_at&.to_fs(:long) || "No" %></p>
     <p><strong>Reply text:</strong> <%= @instagram_comment.reply_text.presence || "-" %></p>
     <p><strong>Incoming webhook:</strong>
       <% if @instagram_comment.incoming_webhook.present? %>

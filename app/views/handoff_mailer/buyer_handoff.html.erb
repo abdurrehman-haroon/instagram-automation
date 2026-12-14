@@ -34,6 +34,9 @@
                 <% end %>
                 <div style="padding:12px 14px;font-size:14px;line-height:1.6;">
                   <div style="font-weight:700;color:#14233c;"><%= reference["primary_text"] || @summary["product"] || "Not identified" %></div>
+                  <% if @summary["photo_description"].present? %>
+                    <div style="color:#4d5f7a;">Photo (described by AI): <%= @summary["photo_description"] %></div>
+                  <% end %>
                   <% if reference["secondary_text"].present? %>
                     <div style="margin-top:2px;color:#53647f;font-size:13px;"><%= reference["secondary_text"] %></div>
                   <% end %>

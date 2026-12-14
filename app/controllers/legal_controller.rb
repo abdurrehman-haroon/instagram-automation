@@ -9,6 +9,7 @@ class LegalController < ApplicationController
   end
 
   def data_deletion
+    @deletion_request = DataDeletionRequest.find_by(confirmation_code: params[:code].to_s) if params[:code].present?
   end
 
   private

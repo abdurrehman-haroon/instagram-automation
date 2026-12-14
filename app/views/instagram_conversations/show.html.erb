@@ -71,6 +71,9 @@
     <p><strong>Intent:</strong> <%= @state_presenter.intent || "-" %></p>
     <p><strong>Stage:</strong> <%= @state_presenter.stage || "-" %></p>
     <p><strong>Product reference:</strong> <%= @state_presenter.product_reference || "-" %></p>
+    <% if (photo = @state_presenter.raw_json["image_description"]).present? %>
+      <p><strong>Photo (described by AI):</strong> <%= photo %></p>
+    <% end %>
     <p><strong>Missing fields:</strong> <%= @state_presenter.missing_fields.join(", ").presence || "-" %></p>
     <p><strong>Next action:</strong> <%= @state_presenter.next_action || "-" %></p>
     <p><strong>Handoff reason:</strong> <%= @state_presenter.handoff_reason || "-" %></p>
@@ -87,10 +90,16 @@
         <div>
           <span class="<%= badge_class(message.customer? ? :info : (message.human? ? :warning : :muted)) %>"><%= message.role %></span>
           <span class="<%= badge_class(message.inbound? ? :default : :success) %>"><%= message.direction %></span>
+          <% if message.failed? %>
+            <span class="<%= badge_class(:danger) %>">Not sent<%= ": #{message.disposition.name}" if message.disposition %></span>
+          <% end %>
         </div>
         <small><%= message.timestamp&.to_fs(:long) %></small>
       </div>
       <p><%= message.content.presence || message.summary %></p>
+      <% if message.reaction.present? %>
+        <p class="meta">Customer reacted <%= message.reaction %></p>
+      <% end %>
       <details>
         <summary>Technical metadata</summary>
         <small>

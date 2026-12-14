@@ -18,12 +18,21 @@ module Comments
         raise Messaging::OutboundPolicy::BlockedError, policy.blocking_reason
       end
 
+      unless live_send?
+        Rails.logger.info("instagram_comment.dry_run comment_id=#{comment_id}")
+        raise Messaging::OutboundPolicy::BlockedError, "dry_run"
+      end
+
       client.post("/#{comment_id}/replies", body: { message: reply_text.to_s })
     end
 
     private
 
     attr_reader :account
+
+    def live_send?
+      Policy::Resolve.new.messaging_policy.data.fetch("default_send_mode") == "live"
+    end
 
     def client
       @client ||= MetaGraph::Client.new(access_token: account.access_token)

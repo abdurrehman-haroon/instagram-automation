@@ -4,7 +4,8 @@ class MessagingPolicy < ApplicationRecord
     "coalesce_seconds" => 0.5,
     "default_send_mode" => "live",
     "record_llm_metadata" => true,
-    "include_quick_reply_titles" => true
+    "include_quick_reply_titles" => true,
+    "comment_private_replies" => true
   }.freeze
 
   scope :active, -> { where(is_active: true) }
@@ -25,6 +26,7 @@ class MessagingPolicy < ApplicationRecord
     merged["default_send_mode"] = SEND_MODES.include?(merged["default_send_mode"].to_s) ? merged["default_send_mode"].to_s : "live"
     merged["record_llm_metadata"] = ActiveModel::Type::Boolean.new.cast(merged["record_llm_metadata"])
     merged["include_quick_reply_titles"] = ActiveModel::Type::Boolean.new.cast(merged["include_quick_reply_titles"])
+    merged["comment_private_replies"] = ActiveModel::Type::Boolean.new.cast(merged["comment_private_replies"])
     merged
   end
 

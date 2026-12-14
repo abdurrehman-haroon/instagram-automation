@@ -1,0 +1,9 @@
+# Loaded by sidekiq-cron when the Sidekiq process starts.
+reset_expired_instagram_handoffs:
+  class: "Instagram::ResetExpiredHandoffsJob"
+  cron: "*/10 * * * *"
+  description: "Hand paused conversations back to the bot once the cool-off period ends"
+check_instagram_connection:
+  class: "Instagram::CheckConnectionJob"
+  cron: "15 */6 * * *"
+  description: "Email the team when the Instagram connection is broken or about to expire"

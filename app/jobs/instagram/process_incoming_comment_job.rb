@@ -1,5 +1,7 @@
 module Instagram
   class ProcessIncomingCommentJob < ApplicationJob
+    include RetriesThenAlerts
+
     queue_as :default
     sidekiq_options retry: 0
 

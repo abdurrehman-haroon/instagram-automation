@@ -1,0 +1,6 @@
+The bot could not reply to <%= @customer %>, so they have not been answered. Please reply to them on Instagram.
+
+Their latest message: <%= @latest_message&.summary || "-" %>
+Problem: <%= @error_message %>
+
+<%= instagram_conversation_url(@conversation) %>

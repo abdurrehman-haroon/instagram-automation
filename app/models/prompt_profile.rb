@@ -1,6 +1,6 @@
 class PromptProfile < ApplicationRecord
   DEFAULT_PROFILE = {
-    "max_context_messages" => 4,
+    "max_context_messages" => 8,
     "fallback_reply_text" => "Thanks for your message. Please share the product link or exact item reference so we can assist.",
     "output_example" => {
       "reply_text" => "Please share the product link for custom orders or the exact item/post reference from our page.",

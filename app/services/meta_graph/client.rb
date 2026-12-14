@@ -4,7 +4,7 @@ module MetaGraph
   class Client
     include HTTParty
 
-    base_uri "#{ENV.fetch("META_GRAPH_BASE", "https://graph.facebook.com").delete_suffix("/")}/#{ENV.fetch("GRAPH_API_VERSION", "v25.0")}"
+    base_uri "#{ENV.fetch("META_GRAPH_BASE", "https://graph.facebook.com").delete_suffix("/")}/#{ENV.fetch("GRAPH_API_VERSION", "v27.0")}"
 
     def initialize(access_token:)
       @access_token = access_token
@@ -40,14 +40,21 @@ module MetaGraph
 
       response = self.class.send(method, normalize_path(path), options)
       handle_response!(response)
-    rescue HTTParty::Error, Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
-      raise MetaGraph::Error, e.message
+    rescue Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
+      # Never reached Meta.
+      raise MetaGraph::TransientError, e.message
+    rescue HTTParty::Error, Timeout::Error, Errno::ECONNRESET => e
+      # A post may have gone through before the connection dropped, and retrying could message the customer twice.
+      raise (method == :get ? MetaGraph::TransientError : MetaGraph::Error), e.message
     end
 
     def handle_response!(response)
-      raise MetaGraph::Error, response_message(response) unless response.success?
+      return response.parsed_response if response.success?
 
-      response.parsed_response
+      body = response.parsed_response
+      code = body.dig("error", "code") if body.is_a?(Hash) && body["error"].is_a?(Hash)
+      error_class = MetaGraph::TransientError::CODES.include?(code) ? MetaGraph::TransientError : MetaGraph::Error
+      raise error_class.new(response_message(response), code: code)
     end
 
     def response_message(response)

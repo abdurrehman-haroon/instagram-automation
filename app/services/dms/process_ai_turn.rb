@@ -16,7 +16,8 @@ module Dms
     end
 
     def call
-      conversation.with_lock do
+      delivery_error = nil
+      result = conversation.with_lock do
         conversation.reload
         preflight = Workflow::Turns::Preflight.new(
           conversation: conversation,
@@ -55,6 +56,7 @@ module Dms
           plan: plan
         )
         new_state = resolver.apply(extracted_facts: extracted_facts)
+        before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, extracted_facts: extracted_facts)
         conversation.apply_workflow_status!(state: new_state)
@@ -79,16 +81,24 @@ module Dms
           )
         }
 
-        Dms::Sender.new(
-          account: account,
-          conversation: conversation,
-          messaging_policy: messaging_policy
-        ).call(
-          reply_text: reply_text,
-          metadata: llm_result["llm_metadata"] || {},
-          quick_replies: nil,
-          reply_to_platform_message_id: preflight.batch.latest_message.platform_message_id
-        )
+        begin
+          Dms::Sender.new(
+            account: account,
+            conversation: conversation,
+            messaging_policy: messaging_policy
+          ).call(
+            reply_text: reply_text,
+            metadata: llm_result["llm_metadata"] || {},
+            quick_replies: nil,
+            reply_to_platform_message_id: preflight.batch.latest_message.platform_message_id
+          )
+        rescue MetaGraph::Error => e
+          # Raising here would roll back the failed message Sender just recorded, so commit first.
+          delivery_error = e
+          # The customer never saw this reply, so forget it was asked. Keep a handoff: the team has been emailed.
+          conversation.update!(before_turn) unless conversation.handoff_active?
+          next
+        end
 
         conversation.update!(
           last_ai_processed_message_id: preflight.batch.last_message_id,
@@ -97,6 +107,9 @@ module Dms
 
         Result.new(status: :processed)
       end
+      raise delivery_error if delivery_error
+
+      result
     end
 
     private
@@ -118,7 +131,7 @@ module Dms
     end
 
     def first_ai_reply?
-      !conversation.instagram_messages.where(direction: "outbound", role: "assistant").exists?
+      !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
     end
 
     def state_with_contact_details(state)

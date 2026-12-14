@@ -29,7 +29,7 @@ Rails.application.routes.draw do
   get "webhooks/meta/instagram", to: "instagram/webhook#verify"
   post "webhooks/meta/instagram", to: "instagram/webhook#receive"
 
-  resource :instagram_settings, only: %i[show]
+  resource :instagram_settings, only: %i[show update destroy]
   resources :instagram_conversations, only: %i[index show] do
     post :reset, on: :member
     patch :update_status, on: :member

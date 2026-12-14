@@ -19,7 +19,8 @@ module Ai
             size: { type: [ "string", "null" ] },
             city: { type: [ "string", "null" ] },
             phone: { type: [ "string", "null" ] },
-            customer_ready_for_followup: { type: "boolean" }
+            customer_ready_for_followup: { type: "boolean" },
+            image_description: { type: [ "string", "null" ] }
           },
           required: %w[intent faq_topic product_reference_type product_reference_value size city phone customer_ready_for_followup],
           additionalProperties: false
@@ -75,7 +76,8 @@ module Ai
         "size" => source["size"].to_s.strip.presence,
         "city" => source["city"].to_s.strip.presence,
         "phone" => source["phone"].to_s.strip.presence,
-        "customer_ready_for_followup" => normalize_boolean(source["customer_ready_for_followup"])
+        "customer_ready_for_followup" => normalize_boolean(source["customer_ready_for_followup"]),
+        "image_description" => source["image_description"].to_s.squish.truncate(200).presence
       }
     end
 

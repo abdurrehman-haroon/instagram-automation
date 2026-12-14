@@ -55,7 +55,8 @@ Rails.application.configure do
   config.action_mailer.raise_delivery_errors = true
   config.action_mailer.default_url_options = {
     host: ENV.fetch("APP_HOST"),
-    port: ENV.fetch("APP_PORT", 443).to_i
+    port: ENV.fetch("APP_PORT", 443).to_i,
+    protocol: "https"
   }
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {

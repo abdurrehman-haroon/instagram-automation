@@ -21,6 +21,7 @@ module Dms
 
       Rails.logger.info("process_incoming_message.start webhook_id=#{incoming_webhook.id} message_id=#{message_payload['mid']} echo=#{message_payload['is_echo']}")
       return unless account.connected?
+      return if ActiveModel::Type::Boolean.new.cast(message_payload["is_deleted"])
 
       if ActiveModel::Type::Boolean.new.cast(message_payload["is_echo"])
         persist_echo_message!(incoming_webhook: incoming_webhook)
@@ -59,13 +60,25 @@ module Dms
 
     attr_reader :account, :incoming_webhook_id, :recorder
 
+    # Meta echoes our own replies back too, sometimes before the AI turn that sent them has committed.
+    # Waiting on the conversation lock lets that turn finish, so its reply is not mistaken for a human one.
     def persist_echo_message!(incoming_webhook:)
+      recipient_id = incoming_webhook.event.dig("recipient", "id").to_s
+      contact = InstagramContact.find_by(ig_scoped_user_id: recipient_id)
+      lockable = contact&.instagram_conversations&.first || contact
+      return record_echo_and_pause!(incoming_webhook: incoming_webhook) unless lockable
+
+      lockable.with_lock { record_echo_and_pause!(incoming_webhook: incoming_webhook) }
+    end
+
+    def record_echo_and_pause!(incoming_webhook:)
       if find_existing_outbound_message(message_payload: incoming_webhook.message_payload)
         Rails.logger.info("process_incoming_message.echo_exists webhook_id=#{incoming_webhook.id} message_id=#{incoming_webhook.platform_event_id}")
         return
       end
 
       message = recorder.record_echo!(webhook: incoming_webhook)
+      message&.instagram_conversation&.activate_handoff!(reason: "human_replied")
       Rails.logger.info("process_incoming_message.echo_recorded conversation_id=#{message&.instagram_conversation_id} message_id=#{message&.id}")
     end
 
@@ -79,15 +92,18 @@ module Dms
 
     def process_human_escalation!(inbound_message:)
       conversation = inbound_message.instagram_conversation
-      return if conversation.handoff_active?
+      # Same lock as persist_echo_message!, so the echo of this acknowledgement waits until it is saved.
+      conversation.with_lock do
+        next if conversation.handoff_active?
 
-      send_handoff_acknowledgement!(inbound_message: inbound_message, conversation: conversation)
-      Handoffs::Activate.call(
-        conversation: conversation,
-        account: account,
-        reason: "user_requested_human",
-        inbound_message: inbound_message
-      )
+        send_handoff_acknowledgement!(inbound_message: inbound_message, conversation: conversation)
+        Handoffs::Activate.call(
+          conversation: conversation,
+          account: account,
+          reason: "user_requested_human",
+          inbound_message: inbound_message
+        )
+      end
     end
 
     def send_handoff_acknowledgement!(inbound_message:, conversation:)
@@ -138,7 +154,7 @@ module Dms
       recorder.record_outbound!(
         recipient_id: recipient_id,
         response_payload: {
-          "message_id" => "failed-#{SecureRandom.hex(8)}",
+          "message_id" => "failed-#{inbound_message.platform_message_id || SecureRandom.hex(8)}",
           "error" => error_message
         },
         content: nil,
