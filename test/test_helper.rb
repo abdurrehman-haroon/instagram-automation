@@ -30,6 +30,7 @@ class ActiveSupport::TestCase
   end
 
   def sign_in_account(account = connected_account)
+    SessionsController::ATTEMPTS.clear
     post "/login", params: { email: account.email, password: "password123" }
     assert_redirected_to root_path
     account

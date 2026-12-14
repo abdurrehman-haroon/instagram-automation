@@ -15,7 +15,7 @@ class LegalController < ApplicationController
   private
 
   def set_contact_email
-    @contact_email = InstagramAccount.first&.email.presence ||
-      "support@example.com"
+    # Never the admin's sign-in email: these pages are public.
+    @contact_email = ENV["PUBLIC_CONTACT_EMAIL"].presence
   end
 end

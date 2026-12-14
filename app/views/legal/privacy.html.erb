@@ -5,5 +5,5 @@
   <p>The app stores the connected Instagram account ID, Instagram scoped user IDs, customer usernames/names/profile pictures when available, DMs sent to the connected business, photos sent in those DMs, reactions and button taps, comments received on connected business media, comment IDs, media IDs, phone/city details if customers provide them, conversation state/status/handoff state, AI classifications or summaries, webhook logs for debugging, and token data required to operate the integration.</p>
   <p>Data is used only to provide Instagram DM and owned-media comment automation for the connected business, including routing human-support requests to the business team. The app does not sell personal data.</p>
   <p>Messages and photos sent to the business are processed by third-party AI providers (Groq and Google) to understand requests and write replies.</p>
-  <p>The connected business can request deletion or disconnect by using the data deletion instructions page or contacting <%= mail_to @contact_email %>.</p>
+  <p>The connected business can request deletion or disconnect by using the data deletion instructions page or contacting <%= public_contact(@contact_email) %>.</p>
 </div>

@@ -36,6 +36,10 @@ module ApplicationHelper
     map.fetch(tone, map[:default])
   end
 
+  def public_contact(email)
+    email ? mail_to(email) : "the business through Instagram DM"
+  end
+
   def permission_usage_location(permission)
     {
       "instagram_basic" => "Meta OAuth account connection",

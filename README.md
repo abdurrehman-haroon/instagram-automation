@@ -76,6 +76,7 @@ Required:
 
 - Meta: `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, and for the sign-in button `META_APP_ID`, `META_LOGIN_CONFIG_ID`, `META_REDIRECT_URI`
 - AI: `GROQ_API_KEY`, `GEMINI_API_KEY` (embeddings)
+- Public pages: `PUBLIC_CONTACT_EMAIL` (contact address on the privacy, terms and data deletion pages)
 - Email: `SMTP_ADDRESS`, `SMTP_DOMAIN`, `SMTP_USERNAME`, `SMTP_PASSWORD`
 - Production: `APP_HOST`, `APP_DOMAIN` (Caddy), `IG_SCHEDULER_DATABASE_PASSWORD`, and `RAILS_MASTER_KEY` or `SECRET_KEY_BASE`
 - `start_ig_scheduler.sh` only: `NGROK_AUTHTOKEN`

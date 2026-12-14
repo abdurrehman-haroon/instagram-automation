@@ -1,10 +1,6 @@
+# No login is created here. The first visit to the app asks for the admin email and password.
 account = InstagramAccount.singleton
-if account.password_digest.blank?
-  account.email = "admin@example.com"
-  account.password = "example-password"
-  account.password_confirmation = account.password
-end
-account.save! unless account.persisted?
+account.save!(validate: false) unless account.persisted?
 
 business_content = account.business_content || account.build_business_content
 
