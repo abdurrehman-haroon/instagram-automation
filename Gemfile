@@ -73,7 +73,7 @@ end
 
 group :test do
   # Rails 8.0's test runner expects the Minitest 5 runner API.
-  gem "minitest", "~> 5.25"
+  gem "minitest", "~> 6.1"
 
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
