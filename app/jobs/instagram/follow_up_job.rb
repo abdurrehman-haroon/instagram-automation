@@ -1,0 +1,102 @@
+module Instagram
+  # One fixed message to a customer who went quiet after showing interest. Booked by Dms::ProcessAiTurn after each reply.
+  class FollowUpJob < ApplicationJob
+    include RetriesThenAlerts
+
+    queue_as :default
+    sidekiq_options retry: 0
+
+    MESSAGES = {
+      "english" => {
+        "phone_and_city" => "Just checking in, are you still interested? Send your phone number and city whenever you're ready, and our team will take it from there.",
+        "phone" => "Just checking in, are you still interested? Send your phone number whenever you're ready, and our team will take it from there.",
+        "city" => "Just checking in, are you still interested? Tell us your city whenever you're ready, and our team will take it from there.",
+        "nothing" => "Just checking in, are you still interested? Our team is happy to help whenever you're ready."
+      },
+      "roman_urdu" => {
+        "phone_and_city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna phone number aur shehar bhej dein, hamari team aage dekh legi.",
+        "phone" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna phone number bhej dein, hamari team aage dekh legi.",
+        "city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna shehar bata dein, hamari team aage dekh legi.",
+        "nothing" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon hamari team madad ke liye hazir hai."
+      },
+      "urdu" => {
+        "phone_and_city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا فون نمبر اور شہر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "phone" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا فون نمبر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا شہر بتا دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "nothing" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب آپ تیار ہوں، ہماری ٹیم مدد کے لیے حاضر ہے۔"
+      }
+    }.freeze
+
+    # reply_id is the bot reply this follow-up comes after. Anything newer in the chat cancels it.
+    def perform(conversation_id, reply_id)
+      conversation = InstagramConversation.find_by(id: conversation_id)
+      return if conversation.nil?
+
+      settings = DmSetting.current
+      conversation.with_lock do
+        next unless due?(conversation, reply_id, settings)
+
+        send_at = after_quiet_hours(settings)
+        if send_at > Time.current
+          # Waiting past the quiet hours must still leave time inside Meta's window.
+          next if send_at >= window_closes_at(conversation)
+
+          self.class.set(wait_until: send_at).perform_later(conversation_id, reply_id)
+          next
+        end
+
+        state = conversation.conversation_state
+        Dms::Sender.new(conversation: conversation).call(
+          reply_text: message_for(state),
+          metadata: { "follow_up" => true }
+        )
+        conversation.update!(follow_up_sent_at: Time.current)
+      end
+    end
+
+    private
+
+    def due?(conversation, reply_id, settings)
+      state = conversation.conversation_state
+      return false unless settings.follow_up_enabled
+      return false if conversation.handoff_active? || conversation.follow_up_sent_at.present?
+      return false if state["refused"].any? || state["ready_for_human_followup"] || state["inappropriate_quiet"]
+      return false if conversation.instagram_messages.not_failed.maximum(:id) != reply_id
+
+      Time.current < window_closes_at(conversation)
+    end
+
+    def window_closes_at(conversation)
+      last_customer = conversation.instagram_messages.inbound_scope.customer_scope.order(:id).last
+      return Time.current if last_customer.nil?
+
+      last_customer.best_timestamp + InstagramConversation::REPLY_WINDOW
+    end
+
+    # The earliest time outside the quiet hours, in the business's time zone.
+    def after_quiet_hours(settings)
+      now = Time.current.in_time_zone(settings.time_zone)
+      from, to = settings.quiet_hours_start, settings.quiet_hours_end
+      quiet = from > to ? (now.hour >= from || now.hour < to) : (now.hour >= from && now.hour < to)
+      return Time.current unless quiet
+
+      morning = now.change(hour: to)
+      morning <= now ? morning + 1.day : morning
+    end
+
+    def message_for(state)
+      details = state["customer_details"]
+      missing = if details["phone"].blank? && details["city"].blank? then "phone_and_city"
+      elsif details["phone"].blank? then "phone"
+      elsif details["city"].blank? then "city"
+      else "nothing"
+      end
+
+      MESSAGES.fetch(state["language"], MESSAGES["english"]).fetch(missing)
+    end
+
+    def failed_conversation
+      InstagramConversation.find_by(id: arguments.first)
+    end
+  end
+end

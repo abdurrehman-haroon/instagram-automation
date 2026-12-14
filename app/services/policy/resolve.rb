@@ -19,10 +19,7 @@ module Policy
       record = MessagingPolicy.active.where(key: key).order(updated_at: :desc, id: :desc).first
       return resolved_from_record(record: record, data: with_sending_switch(record.effective_policy)) if record
 
-      env_fallback = {
-        "coalesce_seconds" => ENV.fetch("INSTAGRAM_AI_EVENT_COALESCE_SECONDS", MessagingPolicy::DEFAULT_POLICY.fetch("coalesce_seconds").to_s).to_f
-      }
-      data = with_sending_switch(MessagingPolicy.new(policy: env_fallback).effective_policy)
+      data = with_sending_switch(MessagingPolicy.new(policy: {}).effective_policy)
 
       ResolvedConfig.new(
         key: key,

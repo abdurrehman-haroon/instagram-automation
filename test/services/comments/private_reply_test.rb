@@ -20,11 +20,10 @@ module Comments
       assert_equal "media-1", conversation.conversation_state["product_reference_value"]
       create_dm!(conversation, :customer, "yes please")
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
-      plan = Workflow::StateResolver.new(
-        current_state: conversation.conversation_state, batch: batch, latest_message: batch.latest_message,
-        classification: Workflow::IntentClassifier.new(batch: batch).call
-      ).plan
-      assert_equal "collect_phone", plan["reply_objective"]
+      state = Workflow::StateResolver.new(
+        current_state: conversation.conversation_state, batch: batch, details: {}, facts: { "wants_to_buy" => "yes" }
+      ).call
+      assert_equal "needs_phone", state["stage"]
     end
 
     test "falls back to asking them to DM when Meta refuses the private reply" do

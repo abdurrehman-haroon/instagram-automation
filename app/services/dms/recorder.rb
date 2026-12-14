@@ -42,7 +42,7 @@ module Dms
       )
       message.save!
 
-      update_batch_state!(conversation: conversation, timestamp: timestamp, new_message: was_new_record)
+      update_batch_state!(conversation: conversation, timestamp: timestamp, message: (message if was_new_record))
       contact.update!(last_seen_at: timestamp || Time.current)
       message
     end
@@ -174,12 +174,17 @@ module Dms
       text_blank && no_reference_data && template_only
     end
 
-    def update_batch_state!(conversation:, timestamp:, new_message:)
+    def update_batch_state!(conversation:, timestamp:, message:)
       attributes = { last_message_at: timestamp || Time.current }
 
-      if new_message
-        coalesce_until = Time.current + messaging_policy.data.fetch("coalesce_seconds").seconds
-        attributes[:ai_batch_until] = [conversation.ai_batch_until, coalesce_until].compact.max
+      if message
+        attributes[:follow_up_sent_at] = nil
+        first_unanswered = conversation.instagram_messages.inbound_scope.customer_scope
+          .where("instagram_messages.id > ?", conversation.last_ai_processed_message_id || 0)
+          .minimum(:created_at)
+        # The latest message decides: a question after "hi" is answered sooner than the "hi" alone.
+        attributes[:ai_batch_until] = Messaging::Batching::ReplyWait.new
+          .answer_at(text: message.content, first_unanswered_at: first_unanswered || Time.current)
       end
 
       conversation.update!(attributes)

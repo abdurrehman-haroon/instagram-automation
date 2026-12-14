@@ -61,8 +61,7 @@ module Comments
           },
           "buyer_intent_strength" => "none",
           "ready_for_human_followup" => false,
-          "stage" => "needs_buyer_intent",
-          "last_objective" => "acknowledge_reference_wait_for_intent"
+          "stage" => "needs_buyer_intent"
         )
       )
     end

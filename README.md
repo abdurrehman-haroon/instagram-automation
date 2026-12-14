@@ -14,18 +14,40 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 1. Meta posts to `POST /webhooks/meta/instagram`. The signature is checked and the event is stored in `incoming_webhooks`.
 2. `Instagram::ProcessIncomingMessageJob` (Sidekiq) calls `Dms::ProcessInbound`, which records the message.
 3. `Dms::ProcessAiTurn` groups messages sent close together and works under a lock on the conversation:
-   - `Workflow::IntentClassifier` and `Workflow::StateResolver` decide what to say next (rules, no AI)
-   - `Knowledge::BusinessNotes` adds all the business content, edited under Knowledge in the dashboard
-   - `Ai::ReplyComposer` words the reply (Groq), using the recent messages from both sides, and `Ai::OutputValidator` checks its structure
+   - Code reads phone numbers, links and tapped buttons itself
+   - `Ai::ReplyComposer` makes one Groq call that understands the messages and words the reply, with all the business content from Knowledge. `Ai::OutputValidator` holds its strict JSON schema
+   - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
 Photos go to a separate vision model, which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
 ### When something fails
 
-Temporary problems are retried for about two minutes (`RetriesThenAlerts`). After that, or straight away if Meta rejects the message for good, the team is emailed, at most once an hour per conversation. Sends that timed out are not retried, because they may have arrived.
+When the AI provider's rate limit is reached, the reply waits as long as the provider asks. Other temporary problems are retried for about two minutes (`RetriesThenAlerts`). After that, or straight away if Meta rejects the message for good, the team is emailed, at most once an hour per conversation. Sends that timed out are not retried, because they may have arrived.
 
 `Instagram::CheckConnectionJob` checks the Meta connection every 6 hours. If it is broken or expires within a week, the team is emailed at most once a day and every dashboard page shows a warning.
+
+### Leads
+
+A conversation is **interested** (knows the product and wants it), **contactable** (gave a phone number) or **ready** (product, phone and city). The team is emailed once for each level. Only a ready lead or a request for a person pauses the bot.
+
+### Follow-ups
+
+When the bot has asked for a phone number or city, or a product came up, it books one follow-up (`Instagram::FollowUpJob`) for 2 or 4 hours later. It is a fixed message in the customer's language, sent only if nobody has written since, there was no refusal or handoff, it is outside the quiet hours and Meta's 24-hour window is still open.
+
+The bot asks for each detail at most twice and never after a refusal. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
+
+### Buttons
+
+Replies can carry Instagram quick-reply buttons, edited on the dashboard's Buttons page (`dm_quick_replies`). After a shared post or link the customer sees "I want this" and "I have a question"; when the bot asks for the city, the common cities. A tap is answered with a fixed reply and no AI call, except buttons whose action is `ask_ai`. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.
+
+### DM settings
+
+The single row in `dm_settings` holds how long to wait for more messages before replying and which AI models to use, in order (the next is used while Groq rate-limits one), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, and the voice note settings. `db/seeds/dm_settings.rb` creates it.
+
+### Voice notes
+
+Voice notes are turned into text with Groq's Whisper before the AI turn (`Ai::VoiceTranscriber`), and the text is saved in `instagram_messages.voice_transcript`. The bot then treats it like a typed message. If a note cannot be heard, or is over the size limit, the bot asks the customer to type it. Turn this off, or change the models and size limit, in `dm_settings`.
 
 ### Comments
 
@@ -85,8 +107,8 @@ Optional, with defaults:
 
 - `META_WEBHOOK_APP_SECRET` (extra secret accepted for webhook signatures)
 - `META_GRAPH_BASE` (`https://graph.facebook.com`), `GRAPH_API_VERSION` (`v27.0`)
-- `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_MODEL` (`openai/gpt-oss-120b`), `GROQ_VISION_MODEL` (`qwen/qwen3.8-27b`), `GROQ_MAX_TOKENS` (`2000`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
-- `INSTAGRAM_SEND_REPLIES` (`true`), `INSTAGRAM_AI_EVENT_COALESCE_SECONDS` (`0.5`)
+- `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_VISION_MODEL` (`qwen/qwen3.8-27b`), `GROQ_MAX_TOKENS` (`800`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
+- `INSTAGRAM_SEND_REPLIES` (`true`)
 - `MAIL_FROM`, `MAIL_FROM_NAME`, `SMTP_PORT` (`587`), `SMTP_AUTHENTICATION` (`plain`)
 - `REDIS_URL`, `SIDEKIQ_CONCURRENCY`, and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 

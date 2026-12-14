@@ -1,12 +1,11 @@
 module Ai
   class LlmFactory
-    DEFAULT_MODEL = "openai/gpt-oss-120b".freeze
     DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b".freeze
 
     def self.build
       api_key = ENV["GROQ_API_KEY"].presence
       raise ArgumentError, "Missing GROQ_API_KEY" if api_key.blank?
-      model = ENV["GROQ_MODEL"].presence || DEFAULT_MODEL
+      models = DmSetting.current.ai_models
       vision_model = ENV["GROQ_VISION_MODEL"].presence || DEFAULT_VISION_MODEL
 
       llm = Langchain::LLM::OpenAI.new(
@@ -15,7 +14,7 @@ module Ai
           uri_base: ENV.fetch("GROQ_BASE_URL", "https://api.groq.com/openai")
         },
         default_options: {
-          chat_model: model,
+          chat_model: models.first,
           temperature: temperature
         }
       )
@@ -25,21 +24,19 @@ module Ai
       {
         llm: llm,
         provider: "groq",
-        model: model,
-        chat_options: chat_options(model),
+        text_models: models.map { |model| [ model, chat_options(model) ] },
         vision: { model: vision_model, chat_options: chat_options(vision_model) }
       }
     end
 
     def self.chat_options(model)
       {
-        response_format: { type: "json_object" },
-        max_tokens: ENV.fetch("GROQ_MAX_TOKENS", "2000").to_i,
+        max_tokens: ENV.fetch("GROQ_MAX_TOKENS", "800").to_i,
         reasoning_effort: reasoning_effort(model)
       }.compact
     end
 
-    # Replies are short and the rules engine has already planned them, so keep reasoning to a minimum.
+    # Replies are short, so keep reasoning to a minimum.
     def self.reasoning_effort(model)
       return "low" if model.start_with?("openai/gpt-oss")
 

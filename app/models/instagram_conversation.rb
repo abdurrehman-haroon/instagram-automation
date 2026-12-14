@@ -23,6 +23,10 @@ class InstagramConversation < ApplicationRecord
     "last_objective" => nil,
     "last_asked_detail" => nil,
     "asked_details" => [],
+    "refused" => [],
+    "ask_counts" => {},
+    "last_asked" => nil,
+    "inappropriate_quiet" => false,
     "last_plan_reason" => nil,
     "routing_status" => "awaiting_customer",
     "human_review_recommended" => false,
@@ -43,6 +47,8 @@ class InstagramConversation < ApplicationRecord
     handoff_active
     soft_closed
   ].freeze
+  # Lowest to highest. Each level is announced to the team once.
+  LEAD_LEVELS = %w[interested contactable ready].freeze
   CONVERSATION_KINDS = %w[product_intake faq unclear].freeze
   PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
   ROUTING_STATUSES = %w[
@@ -143,6 +149,9 @@ class InstagramConversation < ApplicationRecord
     end
     state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
     state["asked_details"] = Array(state["asked_details"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
+    state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq
+    state["ask_counts"] = state["ask_counts"].is_a?(Hash) ? state["ask_counts"].transform_values(&:to_i) : {}
+    state["inappropriate_quiet"] = ActiveModel::Type::Boolean.new.cast(state["inappropriate_quiet"]) || false
     state["uk_link_request_count"] = [ state["uk_link_request_count"].to_i, 0 ].max
     state["buyer_intent_strength"] = normalize_enum(
       value: state["buyer_intent_strength"],
@@ -185,6 +194,16 @@ class InstagramConversation < ApplicationRecord
 
   def closed_status!
     self.class.status_by_slug!("closed")
+  end
+
+  def raise_lead_level!(level)
+    return if LEAD_LEVELS.index(level) <= (LEAD_LEVELS.index(lead_level) || -1)
+
+    update!(lead_level: level)
+    # A ready lead is announced by the handoff email.
+    return if level == "ready"
+
+    ActiveRecord.after_all_transactions_commit { Instagram::LeadAlertJob.perform_later(id, level) }
   end
 
   def activate_handoff!(reason: nil)
@@ -286,7 +305,8 @@ class InstagramConversation < ApplicationRecord
     latest_message_id = instagram_messages.maximum(:id)
     attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil, ai_batch_until: nil,
       conversation_state: self.class.default_conversation_state,
-      started_at: reset_time, last_ai_processed_message_id: latest_message_id }
+      started_at: reset_time, last_ai_processed_message_id: latest_message_id,
+      lead_level: nil, follow_up_sent_at: nil }
 
     active_status = self.class.statuses.find_by(slug: "active")
     if active_status.present?

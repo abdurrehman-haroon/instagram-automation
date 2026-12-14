@@ -1,0 +1,40 @@
+<% content_for :page_title, "Buttons" %>
+<% content_for :page_actions do %>
+  <%= button_to (@enabled ? "Turn all buttons off" : "Turn all buttons on"), toggle_all_config_quick_replies_path, method: :post, class: button_class(:secondary) %>
+  <%= link_to "New button", new_config_quick_reply_path, class: button_class(:primary) %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <p class="meta" style="margin-top:0;">
+    Buttons appear under a bot reply. <strong>product_shared</strong>: a post or link arrived and the customer hasn't said they want it.
+    <strong>ask_city</strong>: the reply asks for the city. A tap is answered without the AI, except for <strong>ask_ai</strong>.
+    Labels can be <%= DmQuickReply::TITLE_LIMIT %> characters, and Instagram shows at most <%= DmQuickReply::MAX_SHOWN %>.
+  </p>
+  <% unless @enabled %><p><span class="<%= badge_class(:muted) %>">All buttons are off</span></p><% end %>
+
+  <%= render "shared/ui/table_shell" do %>
+    <table class="table">
+      <thead>
+        <tr><th>When</th><th>Order</th><th>Label</th><th>Tap does</th><th>Value</th><th>Shown</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% @quick_replies.each do |button| %>
+          <tr>
+            <td data-label="When"><%= button.moment %></td>
+            <td data-label="Order"><%= button.position %></td>
+            <td data-label="Label"><%= button.titles.values_at(*DmQuickReply::LANGUAGES).compact.join(" / ") %></td>
+            <td data-label="Tap does"><%= button.action %></td>
+            <td data-label="Value"><%= button.value %></td>
+            <td data-label="Shown"><span class="<%= badge_class(button.active ? :success : :muted) %>"><%= button.active ? "Yes" : "No" %></span></td>
+            <td data-label="Actions">
+              <div class="actions-row">
+                <%= link_to "Edit", edit_config_quick_reply_path(button), class: button_class(:ghost) %>
+                <%= button_to "Delete", config_quick_reply_path(button), method: :delete, class: button_class(:secondary), form: { data: { turbo_confirm: "Delete this button?" } } %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% end %>

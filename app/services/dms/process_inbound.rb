@@ -44,12 +44,13 @@ module Dms
       ).call
 
       if result.reenqueue?
-        wait_until = result.reenqueue_at || Time.current + fallback_coalesce_window
+        wait_until = result.reenqueue_at || Time.current + DmSetting.current.reply_wait_seconds
         Instagram::ProcessIncomingMessageJob.set(wait_until: wait_until).perform_later(incoming_webhook.id)
       end
 
       Rails.logger.info("process_incoming_message.done conversation_id=#{inbound_message.instagram_conversation_id} inbound_message_id=#{inbound_message.id} status=#{result.status}")
-    rescue MetaGraph::Error
+    rescue MetaGraph::Error, Faraday::TooManyRequestsError
+      # A rate limit is retried by the job, so it is not recorded as a failed reply.
       raise
     rescue StandardError => e
       record_processing_failure!(inbound_message: inbound_message, error: e)
@@ -80,10 +81,6 @@ module Dms
       message = recorder.record_echo!(webhook: incoming_webhook)
       message&.instagram_conversation&.activate_handoff!(reason: "human_replied")
       Rails.logger.info("process_incoming_message.echo_recorded conversation_id=#{message&.instagram_conversation_id} message_id=#{message&.id}")
-    end
-
-    def fallback_coalesce_window
-      Policy::Resolve.new.messaging_policy.data.fetch("coalesce_seconds").seconds
     end
 
     def human_escalation_requested?(inbound_message)

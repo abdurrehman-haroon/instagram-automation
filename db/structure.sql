@@ -94,6 +94,90 @@ ALTER SEQUENCE public.dispositions_id_seq OWNED BY public.dispositions.id;
 
 
 --
+-- Name: dm_quick_replies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.dm_quick_replies (
+    id bigint NOT NULL,
+    moment character varying NOT NULL,
+    action character varying NOT NULL,
+    titles jsonb DEFAULT '{}'::jsonb NOT NULL,
+    reply_texts jsonb DEFAULT '{}'::jsonb NOT NULL,
+    value character varying,
+    "position" integer DEFAULT 0 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: dm_quick_replies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.dm_quick_replies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: dm_quick_replies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.dm_quick_replies_id_seq OWNED BY public.dm_quick_replies.id;
+
+
+--
+-- Name: dm_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.dm_settings (
+    id bigint NOT NULL,
+    reply_wait_short_seconds integer DEFAULT 2 NOT NULL,
+    reply_wait_seconds integer DEFAULT 4 NOT NULL,
+    reply_wait_long_seconds integer DEFAULT 8 NOT NULL,
+    reply_wait_max_seconds integer DEFAULT 15 NOT NULL,
+    ai_replies_per_hour integer DEFAULT 20 NOT NULL,
+    ai_models character varying[] DEFAULT '{openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b}'::character varying[] NOT NULL,
+    voice_notes_enabled boolean DEFAULT true NOT NULL,
+    voice_models character varying[] DEFAULT '{whisper-large-v3-turbo,whisper-large-v3}'::character varying[] NOT NULL,
+    voice_note_max_megabytes integer DEFAULT 3 NOT NULL,
+    quick_replies_enabled boolean DEFAULT true NOT NULL,
+    follow_up_enabled boolean DEFAULT true NOT NULL,
+    follow_up_after_ask_minutes integer DEFAULT 120 NOT NULL,
+    follow_up_after_product_minutes integer DEFAULT 240 NOT NULL,
+    quiet_hours_start integer DEFAULT 22 NOT NULL,
+    quiet_hours_end integer DEFAULT 10 NOT NULL,
+    time_zone character varying DEFAULT 'Asia/Karachi'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT dm_settings_single_row CHECK ((id = 1))
+);
+
+
+--
+-- Name: dm_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.dm_settings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: dm_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.dm_settings_id_seq OWNED BY public.dm_settings.id;
+
+
+--
 -- Name: external_logs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -347,7 +431,10 @@ CREATE TABLE public.instagram_conversations (
     ai_batch_until timestamp(6) without time zone,
     last_ai_processed_message_id bigint,
     conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL,
-    team_alerted_at timestamp(6) without time zone
+    team_alerted_at timestamp(6) without time zone,
+    lead_level character varying,
+    follow_up_sent_at timestamp(6) without time zone,
+    CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY ((ARRAY['interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
 );
 
 
@@ -426,6 +513,7 @@ CREATE TABLE public.instagram_messages (
     in_reply_to_platform_message_id character varying,
     error_message text,
     reaction character varying,
+    voice_transcript text,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
@@ -619,6 +707,20 @@ ALTER TABLE ONLY public.dispositions ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: dm_quick_replies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dm_quick_replies ALTER COLUMN id SET DEFAULT nextval('public.dm_quick_replies_id_seq'::regclass);
+
+
+--
+-- Name: dm_settings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dm_settings ALTER COLUMN id SET DEFAULT nextval('public.dm_settings_id_seq'::regclass);
+
+
+--
 -- Name: external_logs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -731,6 +833,22 @@ ALTER TABLE ONLY public.data_deletion_requests
 
 ALTER TABLE ONLY public.dispositions
     ADD CONSTRAINT dispositions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dm_quick_replies dm_quick_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dm_quick_replies
+    ADD CONSTRAINT dm_quick_replies_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dm_settings dm_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dm_settings
+    ADD CONSTRAINT dm_settings_pkey PRIMARY KEY (id);
 
 
 --
@@ -913,6 +1031,13 @@ CREATE INDEX index_dispositions_on_status_id_and_position ON public.dispositions
 --
 
 CREATE UNIQUE INDEX index_dispositions_on_status_id_and_slug ON public.dispositions USING btree (status_id, slug);
+
+
+--
+-- Name: index_dm_quick_replies_on_moment_and_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_dm_quick_replies_on_moment_and_position ON public.dm_quick_replies USING btree (moment, "position");
 
 
 --
@@ -1507,6 +1632,10 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261215090300'),
+('20261215090200'),
+('20261215090100'),
+('20261215090000'),
 ('20261214140000'),
 ('20261214130000'),
 ('20261214121000'),

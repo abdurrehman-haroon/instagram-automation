@@ -1,6 +1,7 @@
 module Messaging
   module Batching
     class InboundBatchBuilder
+      ACKNOWLEDGEMENT = /\A[\s\p{Extended_Pictographic}\u{FE0F}\u{200D}\p{Emoji_Modifier}.!]*(?:(?:thanks|thank you|thankyou|thx|shukriya|shukria|jazakallah|شکریہ)[\s\p{Extended_Pictographic}\u{FE0F}.!]*)?\z/i
       Batch = Struct.new(
         :messages,
         :shared_content,
@@ -14,6 +15,12 @@ module Messaging
       ) do
         def empty?
           messages.blank?
+        end
+
+        # Only an emoji or a thank you, which needs no answer. "ok" is left out: it can mean yes.
+        def only_acknowledgement?
+          shared_content.blank? && external_product_links.blank? && image_urls.blank? &&
+            messages.all? { |message| message.audio_url.blank? && message.customer_text.to_s.match?(ACKNOWLEDGEMENT) }
         end
 
         def message_ids

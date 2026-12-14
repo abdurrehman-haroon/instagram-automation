@@ -8,7 +8,7 @@ PromptProfile.where(key: prompt_profile.key).where.not(id: prompt_profile.id).up
 
 messaging_policy = MessagingPolicy.find_or_initialize_by(key: "default", version: 1)
 messaging_policy.name = "Default Messaging Policy"
-messaging_policy.description = "Message coalescing and send-mode defaults matching current behavior."
+messaging_policy.description = "Send mode and comment reply defaults."
 messaging_policy.policy = MessagingPolicy::DEFAULT_POLICY
 messaging_policy.is_active = true
 messaging_policy.save!

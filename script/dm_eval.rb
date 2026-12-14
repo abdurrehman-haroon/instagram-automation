@@ -1,0 +1,112 @@
+# Plays the made-up chats in test/dm_chats.yml through the real DM flow and the real AI model.
+# It uses your Groq quota, sends nothing to Instagram and keeps nothing in the database.
+#
+#   RAILS_ENV=test INSTAGRAM_SEND_REPLIES=false bin/rails runner script/dm_eval.rb [chat name]
+#
+# To try one model only, set EVAL_MODEL, such as EVAL_MODEL=openai/gpt-oss-20b.
+abort "Run this with RAILS_ENV=test and INSTAGRAM_SEND_REPLIES=false" unless Rails.env.test? && ENV["INSTAGRAM_SEND_REPLIES"] == "false"
+
+ActiveJob::Base.queue_adapter = :test
+ActionMailer::Base.delivery_method = :test
+$stdout.sync = true
+Langchain.logger.level = :fatal
+
+USAGE = []
+module RecordUsage
+  def call
+    super.tap { |result| USAGE << result["llm_metadata"] }
+  end
+end
+Ai::ReplyComposer.prepend(RecordUsage)
+
+def customer_message(conversation, turn)
+  turn = { "text" => turn } if turn.is_a?(String)
+  payload = {}
+  payload["shared_content"] = [ { "content_type" => "post", "media_id" => "post-1", "title" => turn["post"] } ] if turn["post"]
+  payload["external_product_links"] = [ turn["link"] ] if turn["link"]
+
+  InstagramMessage.create!(
+    instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, direction: "inbound",
+    role: :customer, platform_message_id: "eval-#{SecureRandom.hex(6)}", content: turn["text"], payload: payload,
+    status: InstagramMessage.status_by_slug!("message_received"), received_at: Time.current
+  )
+end
+
+def answer(message, account)
+  Dms::ProcessAiTurn.new(inbound_message: message, account: account).call
+rescue Faraday::TooManyRequestsError => error
+  wait = error.response&.dig(:headers, "retry-after").to_i
+  # The message names the limit that was hit, which is worth seeing once.
+  unless @limit_shown
+    puts "  (rate limit: #{error.response&.dig(:body).to_s[/on .*?Limit \d+/]})"
+    @limit_shown = true
+  end
+  sleep(wait.positive? ? wait + 1 : 30)
+  retry
+end
+
+def failures(expect, conversation, replies)
+  state = conversation.conversation_state
+  last = replies.last.to_s
+  expect.filter_map do |key, wanted|
+    got = case key
+    when "lead" then conversation.lead_level || "none"
+    when "handoff" then conversation.handoff_active?
+    when "city" then state.dig("customer_details", "city") || "none"
+    when "language" then state["language"]
+    when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
+    when "asks" then last.match?(/#{wanted}|shehar|شہر/i) ? wanted : "not asked"
+    when "no_question" then !last.match?(/[?؟]/)
+    when "not_in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? "found in reply" : wanted
+    end
+    "#{key}: wanted #{wanted}, got #{got}" unless got.to_s.casecmp?(wanted.to_s)
+  end
+end
+
+chats = YAML.load_file(Rails.root.join("test/dm_chats.yml"))
+chats = chats.select { |chat| chat["name"] == ARGV.first } if ARGV.first
+passed = 0
+
+chats.each do |chat|
+  # joinable: false lets after_commit run, which is when message payloads are saved.
+  ActiveRecord::Base.transaction(joinable: false) do
+    Status.ensure_conversation_defaults_for!
+    Status.ensure_message_defaults_for!
+    DmSetting.current.update!(ai_models: [ ENV["EVAL_MODEL"] ]) if ENV["EVAL_MODEL"].present?
+    account = InstagramAccount.singleton
+    account.update!(ig_user_id: "17841400000000000", access_token: "eval", email: "owner@example.com",
+      password: "password123", password_confirmation: "password123")
+    account.business_content&.destroy
+    account.create_business_content!(
+      profile: { "company_name" => "Example Shop", "company_description" => "Sells bags, shoes and other items. Orders items from UK websites on request." },
+      faq_entries: [ { "title" => "Delivery", "answer" => "We deliver all over Pakistan. The team confirms charges and timing." } ],
+      policy_entries: []
+    )
+    conversation = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "eval-customer"), started_at: 1.hour.ago)
+
+    replies = []
+    chat["messages"].each do |turn|
+      message = customer_message(conversation.reload, turn)
+      next if conversation.handoff_active?
+
+      answer(message, account)
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last&.content.to_s
+      replies << reply.split("\n\n").first.to_s
+    end
+
+    problems = failures(chat["expect"], conversation.reload, replies)
+    passed += 1 if problems.empty?
+    puts "#{problems.empty? ? "PASS" : "FAIL"} #{chat["name"]}"
+    if problems.any?
+      problems.each { |problem| puts "  #{problem}" }
+      chat["messages"].zip(replies).each { |turn, reply| puts "  customer: #{turn.is_a?(Hash) ? turn["text"] : turn}\n  bot: #{reply}" }
+    end
+    raise ActiveRecord::Rollback
+  end
+rescue StandardError => error
+  puts "ERROR #{chat["name"]}: #{error.class}: #{error.message[0, 300]}"
+end
+
+average = ->(key) { USAGE.empty? ? 0 : USAGE.sum { |usage| usage[key].to_i } / USAGE.size }
+puts "\n#{passed}/#{chats.size} chats passed, #{USAGE.size} AI calls"
+puts "average tokens per call: input #{average.call("prompt_tokens")} (cached #{average.call("cached_tokens")}), output #{average.call("completion_tokens")}"

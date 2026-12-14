@@ -18,14 +18,39 @@ module Ai
 
       request, = compose
 
-      history = request.dig(:messages, 1, :content)[/recent_history:\n(.*?)\n\nreply_objective/m, 1]
+      history = request.dig(:messages, 1, :content)[/history:\n(.*?)\n\nnew messages:/m, 1]
       assert_equal <<~TEXT.strip, history
         customer: do you have the blue dress?
         you: Would you like it? (customer reacted ❤️)
         team member: we have two sizes
       TEXT
       assert_equal "openai/gpt-oss-120b", request[:model]
-      assert_equal({ reasoning_effort: "low", max_tokens: 2000 }, request.slice(:reasoning_effort, :max_tokens))
+      assert_equal({ reasoning_effort: "low", max_tokens: 800 }, request.slice(:reasoning_effort, :max_tokens))
+      assert_equal true, request.dig(:response_format, :json_schema, :strict)
+    end
+
+    test "uses the next model while one is rate-limited, and remembers it" do
+      create_dm!(@conversation, :customer, "hello")
+      limit = Faraday::TooManyRequestsError.new("daily limit", { status: 429, headers: { "retry-after" => "3600" } })
+
+      requests, result = compose_all { |request| request[:model] == "openai/gpt-oss-120b" ? raise(limit) : reply }
+      assert_equal %w[openai/gpt-oss-120b openai/gpt-oss-20b], requests.pluck(:model)
+      assert_equal "openai/gpt-oss-20b", result.dig("llm_metadata", "model")
+      assert_equal "low", requests.last[:reasoning_effort]
+
+      requests, = compose_all { reply }
+      assert_equal %w[openai/gpt-oss-20b], requests.pluck(:model)
+    ensure
+      Sidekiq.redis { |redis| redis.call("DEL", *DmSetting.current.ai_models.map { |model| Ai::ModelLimits::KEY_PREFIX + model }) }
+    end
+
+    test "when every model is rate-limited, the last limit reaches the job" do
+      create_dm!(@conversation, :customer, "hello")
+      limit = Faraday::TooManyRequestsError.new("busy", { status: 429, headers: { "retry-after" => "5" } })
+
+      assert_raises(Faraday::TooManyRequestsError) { compose_all { raise limit } }
+    ensure
+      Sidekiq.redis { |redis| redis.call("DEL", *DmSetting.current.ai_models.map { |model| Ai::ModelLimits::KEY_PREFIX + model }) }
     end
 
     test "photos are sent to the vision model and described" do
@@ -38,7 +63,7 @@ module Ai
       text, image = requests.first.dig(:messages, 1, :content)
       assert_includes text[:text], "photo_rules:"
       assert_equal "https://cdn.example/a.jpg", image.dig(:image_url, :url)
-      assert_equal "Red leather handbag", result.dig("extracted_facts", "image_description")
+      assert_equal "Red leather handbag", result.dig("facts", "image_description")
     end
 
     test "still answers when the photo cannot be read" do
@@ -52,7 +77,7 @@ module Ai
       assert_equal %w[qwen/qwen3.8-27b openai/gpt-oss-120b], requests.pluck(:model)
       assert_not_includes requests.last.dig(:messages, 1, :content), "photo_rules:"
       assert_equal "Hello!", result["reply_text"]
-      assert_nil result.dig("extracted_facts", "image_description")
+      assert_nil result.dig("facts", "image_description")
       assert_equal "openai/gpt-oss-120b", result.dig("llm_metadata", "model")
     end
 
@@ -60,9 +85,8 @@ module Ai
       photo!
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
       state = Workflow::StateResolver.new(
-        current_state: {}, batch: batch, latest_message: batch.latest_message,
-        classification: Workflow::IntentClassifier.new(batch: batch).call
-      ).apply(extracted_facts: { "image_description" => "Red leather handbag" })
+        current_state: {}, batch: batch, details: {}, facts: { "image_description" => "Red leather handbag" }
+      ).call
 
       summary = Handoffs::SummaryBuilder.new(conversation: @conversation, batch: batch, conversation_state: state).call
 
@@ -89,13 +113,13 @@ module Ai
     def compose_all
       requests = []
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      with_env("GROQ_API_KEY" => "test", "GROQ_MODEL" => nil, "GROQ_VISION_MODEL" => nil, "GROQ_MAX_TOKENS" => nil) do
+      with_env("GROQ_API_KEY" => "test", "GROQ_VISION_MODEL" => nil, "GROQ_MAX_TOKENS" => nil) do
         config = LlmFactory.build
         config[:llm].client.define_singleton_method(:chat) { |parameters:| requests << parameters.dup; yield(parameters) }
         LlmFactory.stub(:build, config) do
           result = ReplyComposer.new(
-            account: @account, conversation: @conversation, batch: batch, state_summary: InstagramConversation.default_conversation_state,
-            reply_objective: "request_product_reference", business_context: [], classification: { "signals" => {} }
+            conversation: @conversation, batch: batch, state: InstagramConversation.default_conversation_state,
+            details: {}, business_context: []
           ).call
           [ requests, result ]
         end
@@ -103,10 +127,7 @@ module Ai
     end
 
     def reply(facts = {})
-      body = {
-        "reply_text" => "Hello!",
-        "extracted_facts" => PromptProfile::DEFAULT_PROFILE.dig("output_example", "extracted_facts").merge(facts)
-      }
+      body = { "reply_text" => "Hello!", "language" => "english" }.merge(facts)
       { "choices" => [ { "message" => { "role" => "assistant", "content" => body.to_json } } ] }
     end
   end

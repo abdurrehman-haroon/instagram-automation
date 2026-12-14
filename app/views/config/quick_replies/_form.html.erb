@@ -1,0 +1,36 @@
+<% if @quick_reply.errors.any? %>
+  <%= render "shared/ui/card" do %>
+    <ul><% @quick_reply.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <%= form_with model: @quick_reply, url: (@quick_reply.persisted? ? config_quick_reply_path(@quick_reply) : config_quick_replies_path), local: true do |f| %>
+    <%= render "shared/ui/field", label: "When it shows", id: "dm_quick_reply_moment" do %>
+      <%= f.select :moment, DmQuickReply::MOMENTS, {}, class: "input" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "What a tap does", id: "dm_quick_reply_action",
+      hint: "wants_item: marks a buyer and asks for what's missing. has_question: asks what they'd like to know. set_city: saves Value as their city. ask_ai: the AI answers the label as if typed." do %>
+      <%= f.select :action, DmQuickReply::ACTIONS, {}, class: "input" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Value", id: "dm_quick_reply_value", hint: "The city name, for set_city." do %>
+      <%= f.text_field :value, class: "input" %>
+    <% end %>
+    <% DmQuickReply::LANGUAGES.each do |language| %>
+      <%= render "shared/ui/field", label: "Label (#{language.humanize})", id: "dm_quick_reply_titles_#{language}" do %>
+        <%= text_field_tag "dm_quick_reply[titles][#{language}]", @quick_reply.titles[language], id: "dm_quick_reply_titles_#{language}", maxlength: DmQuickReply::TITLE_LIMIT, class: "input" %>
+      <% end %>
+    <% end %>
+    <% DmQuickReply::LANGUAGES.each do |language| %>
+      <%= render "shared/ui/field", label: "Reply after a tap (#{language.humanize})", id: "dm_quick_reply_reply_texts_#{language}",
+        hint: "Leave empty for the built-in reply, which asks for whatever is still missing." do %>
+        <%= text_area_tag "dm_quick_reply[reply_texts][#{language}]", @quick_reply.reply_texts[language], id: "dm_quick_reply_reply_texts_#{language}", rows: 2, class: "textarea" %>
+      <% end %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Order", id: "dm_quick_reply_position" do %>
+      <%= f.number_field :position, class: "input" %>
+    <% end %>
+    <label class="meta"><%= f.check_box :active %> Shown to customers</label>
+    <p><%= f.submit "Save button", class: button_class(:primary) %></p>
+  <% end %>
+<% end %>

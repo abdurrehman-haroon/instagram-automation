@@ -19,7 +19,7 @@ module Instagram
 
       Dms::Sender.stub(:new, ->(**) { fake_sender }) do
         Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
-          ProcessIncomingMessageJob.perform_now(webhook.id)
+          perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) { ProcessIncomingMessageJob.perform_now(webhook.id) }
         end
       end
 
@@ -29,6 +29,38 @@ module Instagram
       assert_equal Dms::ProcessInbound::HUMAN_HANDOFF_ACKNOWLEDGEMENT, sent_replies.first.fetch(:reply_text)
       assert_equal true, sent_replies.first.fetch(:metadata).fetch("handoff_acknowledgement")
       assert_equal 1, ActionMailer::Base.deliveries.length
+    end
+
+    test "a rate limit waits as long as the AI provider asks, without recording a failed reply" do
+      connected_account
+      webhook = incoming_message_webhook(text: "what is price?")
+      limit = Faraday::TooManyRequestsError.new("slow down", { status: 429, headers: { "retry-after" => "45" } })
+      turn = Object.new
+      turn.define_singleton_method(:call) { raise limit }
+
+      freeze_time do
+        Dms::ProcessAiTurn.stub(:new, ->(**) { turn }) { ProcessIncomingMessageJob.perform_now(webhook.id) }
+
+        assert_enqueued_with(job: ProcessIncomingMessageJob, at: 45.seconds.from_now)
+      end
+      assert_empty InstagramMessage.where(direction: "outbound")
+      assert_empty ActionMailer::Base.deliveries
+    end
+
+    test "a rate limit of hours goes to the team instead of keeping the customer waiting" do
+      connected_account
+      webhook = incoming_message_webhook(text: "what is price?")
+      limit = Faraday::TooManyRequestsError.new("daily limit", { status: 429, headers: { "retry-after" => "7200" } })
+      turn = Object.new
+      turn.define_singleton_method(:call) { raise limit }
+      alerted = []
+
+      Alerts::Team.stub(:new, -> { Struct.new(:calls) { def processing_failed(**args) = calls << args }.new(alerted) }) do
+        Dms::ProcessAiTurn.stub(:new, ->(**) { turn }) { ProcessIncomingMessageJob.perform_now(webhook.id) }
+      end
+
+      assert_equal 1, alerted.size
+      assert_no_enqueued_jobs(only: ProcessIncomingMessageJob)
     end
 
     test "normal message runs ai turn" do

@@ -2,166 +2,70 @@ require "test_helper"
 
 module Ai
   class ReplyComposerTest < ActiveSupport::TestCase
-    test "prompt includes saved instagram reference context" do
-      account = connected_account
-      conversation = create_conversation!
-      message = InstagramMessage.create!(
-        instagram_contact: conversation.instagram_contact,
-        instagram_conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        platform_message_id: "mid-reference",
-        content: nil,
-        status: InstagramMessage.status_by_slug!("message_received"),
-        received_at: Time.current,
-        payload: {
-          "shared_content" => [
-            {
-              "content_type" => "post",
-              "media_id" => "media-123",
-              "title" => "Blue dress post",
-              "asset_url" => "https://www.instagram.com/p/abc123/"
-            }
-          ]
-        }
-      )
-      batch = Messaging::Batching::InboundBatchBuilder::Batch.new(
-        messages: [ message ],
-        shared_content: message.payload.fetch("shared_content"),
-        external_product_links: [],
-        assistant_input: "Inbound item 1:\nShared content type: post\nShared content title: Blue dress post\nShared content media id: media-123",
-        last_message_id: message.id,
-        latest_message: message,
-        batch_cutoff: Time.current
-      )
-
-      composer = nil
-      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", model: "test-model", chat_options: {} }) do
-        composer = ReplyComposer.new(
-          account: account,
-          conversation: conversation,
-          batch: batch,
-          state_summary: InstagramConversation.default_conversation_state,
-          reply_objective: "collect_product_context",
-          business_context: [],
-          classification: {
-            "primary_kind" => "product_intake",
-            "product_reference_type" => "instagram_reference",
-            "signals" => {
-              "instagram_context_present" => true,
-              "reference_clarity" => "usable"
-            }
-          }
-        )
-      end
-
-      prompt = composer.send(:prompt_body)
-
-      assert_includes prompt, "inbound_batch_context:"
-      assert_includes prompt, "Shared content media id: media-123"
-      assert_includes prompt, "Blue dress post"
-      assert_includes prompt, "the Instagram reference in inbound_batch_context is already usable"
-      assert_includes prompt, "\"media_id\": \"media-123\""
-      assert_includes prompt, "Do not ask for size/variation unless clearly applicable"
-      assert_includes prompt, "\"missing_details\": {\n    \"phone\": true,\n    \"city\": true\n  }"
-      assert_not_includes prompt, "\"size\": true"
-      assert_not_includes prompt, "\"variation\": true"
+    setup do
+      connected_account
+      @conversation = create_conversation!
     end
 
-    test "system prompt treats size and variation as optional product-specific details" do
-      composer = nil
-      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", model: "test-model", chat_options: {} }) do
-        composer = ReplyComposer.new(
-          account: connected_account,
-          conversation: create_conversation!,
-          batch: Messaging::Batching::InboundBatchBuilder::Batch.new(
-            messages: [],
-            shared_content: [],
-            external_product_links: [],
-            assistant_input: "",
-            last_message_id: nil,
-            latest_message: nil,
-            batch_cutoff: Time.current
-          ),
-          state_summary: InstagramConversation.default_conversation_state,
-          reply_objective: "request_product_reference",
-          business_context: [],
-          classification: {
-            "primary_kind" => "product_intake",
-            "product_reference_type" => "none",
-            "signals" => {}
-          }
-        )
-      end
+    test "tells the model what is already known and what just arrived" do
+      create_dm!(@conversation, :customer, "my number is 03000000000")
+      create_dm!(@conversation, :customer, nil, payload: { "shared_content" => [ { "content_type" => "post", "title" => "Blue dress post" } ] })
+      state = InstagramConversation.default_conversation_state.merge("refused" => [ "city" ])
 
-      instructions = composer.send(:prompt_instructions, validator: StubValidator.new)
+      prompt = composer(state: state, details: { "phone_number" => "+923000000000" }).send(:user_prompt)
 
-      assert_includes instructions, "Size, colour, ML, quantity, model, and variation are optional product-specific details"
-      assert_includes instructions, "If it is unclear whether size or variation applies, do not ask the customer for it"
+      assert_includes prompt, "phone: given"
+      assert_includes prompt, "city: missing"
+      assert_includes prompt, "refused: city"
+      assert_includes prompt, "[shared an Instagram post: Blue dress post]"
+      assert_not_includes prompt, "+923000000000\nproduct"
     end
 
-    test "acknowledge objective treats instagram story reply as usable reference" do
-      account = connected_account
-      conversation = create_conversation!
-      batch = Messaging::Batching::InboundBatchBuilder::Batch.new(
-        messages: [],
-        shared_content: [
-          {
-            "content_type" => "reply",
-            "title" => "Instagram story reply reference",
-            "source_attachment_types" => [ "reply_to" ]
-          }
-        ],
-        external_product_links: [],
-        assistant_input: "Inbound item 1:\nCustomer text: i want this\nShared content type: reply\nShared content title: Instagram story reply reference",
-        last_message_id: nil,
-        latest_message: nil,
-        batch_cutoff: Time.current
-      )
-      state = InstagramConversation.default_conversation_state.merge(
-        "conversation_kind" => "product_intake",
-        "product_reference_type" => "instagram_reference",
-        "product_reference_value" => "Instagram story reply reference"
-      )
-      composer = nil
-      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", model: "test-model", chat_options: {} }) do
-        composer = ReplyComposer.new(
-          account: account,
-          conversation: conversation,
-          batch: batch,
-          state_summary: state,
-          reply_objective: "acknowledge_reference_wait_for_intent",
-          business_context: [],
-          classification: {
-            "primary_kind" => "product_intake",
-            "product_reference_type" => "instagram_reference",
-            "signals" => {
-              "instagram_context_present" => true,
-              "reference_clarity" => "usable"
-            }
-          }
-        )
-      end
+    test "the start of the prompt is the same for every customer, so it can be cached" do
+      create_dm!(@conversation, :customer, "hello")
+      notes = [ Knowledge::BusinessNotes::Note.new(source_kind: "faq", title: "Charges", content: "Answer: Rs 250") ]
 
-      prompt = composer.send(:prompt_body)
+      first = composer(business_context: notes).send(:system_prompt)
+      create_dm!(@conversation, :customer, "another message")
+      second = composer(business_context: notes, details: { "phone_number" => "+923000000000" }).send(:system_prompt)
 
-      assert_includes prompt, "treat it as usable"
-      assert_includes prompt, "Do not ask what product they mean"
-      assert_includes prompt, "Instagram story reply reference"
+      assert_equal first, second
+      assert_includes first, "Answer: Rs 250"
+    end
+
+    test "stops asking for a detail after two asks or a refusal" do
+      create_dm!(@conversation, :customer, "hello")
+      state = InstagramConversation.default_conversation_state.merge("ask_counts" => { "phone" => 2 })
+
+      assert_includes composer(state: state).send(:user_prompt), "may_ask: phone no, city yes"
+      assert_includes composer(state: state.merge("refused" => [ "city" ], "ask_counts" => {})).send(:user_prompt), "may_ask: phone yes, city no"
+    end
+
+    test "says whether a link is from a UK website" do
+      create_dm!(@conversation, :customer, "this one", payload: { "external_product_links" => [ "https://www.example.co.uk/item" ] })
+
+      assert_includes composer.send(:user_prompt), "[sent a link from a UK website: https://www.example.co.uk/item]"
+    end
+
+    test "passes on what a voice note said, or that it could not be heard" do
+      audio = { "message" => { "attachments" => [ { "type" => "audio", "payload" => { "url" => "https://cdn.example.com/a.mp4" } } ] } }
+      heard = create_dm!(@conversation, :customer, nil, payload: audio)
+      heard.update!(voice_transcript: "mujhe yeh bag chahiye")
+      create_dm!(@conversation, :customer, nil, payload: audio)
+
+      prompt = composer.send(:user_prompt)
+
+      assert_includes prompt, "customer (voice note): mujhe yeh bag chahiye"
+      assert_includes prompt, "[sent a voice note that could not be heard; ask them to type it]"
     end
 
     private
 
-    StubValidator = Struct.new(:format_instructions, keyword_init: true)
-
-    def create_conversation!
-      contact = InstagramContact.create!(ig_scoped_user_id: "customer-#{SecureRandom.hex(4)}")
-      status = InstagramConversation.status_by_slug!("active")
-      InstagramConversation.create!(
-        instagram_contact: contact,
-        status: status,
-        disposition: status.dispositions.active.find_by(slug: "general")
-      )
+    def composer(state: InstagramConversation.default_conversation_state, details: {}, business_context: [])
+      batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
+      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", text_models: [ [ "test-model", {} ] ] }) do
+        ReplyComposer.new(conversation: @conversation, batch: batch, state: state, details: details, business_context: business_context)
+      end
     end
   end
 end

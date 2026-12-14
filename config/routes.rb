@@ -43,6 +43,9 @@ Rails.application.routes.draw do
 
   namespace :config do
     resource :business_content, only: %i[show edit update]
+    resources :quick_replies, except: %i[show] do
+      post :toggle_all, on: :collection
+    end
 
     resources :prompt_profiles, only: %i[index new create edit update] do
       post :activate, on: :member

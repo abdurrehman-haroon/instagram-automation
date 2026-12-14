@@ -2,6 +2,11 @@ require "test_helper"
 
 module Dms
   class ProcessAiTurnTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+    include ActionMailer::TestHelper
+
+    EMAIL_JOBS = [ Instagram::LeadAlertJob, ActionMailer::MailDeliveryJob ].freeze
+
     test "appends disclaimer to the first AI reply only" do
       conversation = create_conversation!
       inbound = create_message!(
@@ -29,61 +34,147 @@ module Dms
       assert_equal "Thanks.", second_reply
     end
 
-    test "syncs customer details from conversation state to contact" do
+    test "saves the phone and city the customer just gave on the contact" do
       conversation = create_conversation!
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "0300 0000000 Karachi"
-      )
-      state = InstagramConversation.default_conversation_state.merge(
-        "customer_details" => {
-          "phone" => "+923000000000",
-          "city" => "Karachi",
-          "size" => nil,
-          "variation" => nil
-        }
-      )
+      conversation.instagram_contact.update!(city: "Lahore")
 
-      ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
-        :sync_contact_details!,
-        state: state,
-        extracted_facts: {
-          "phone" => "+923000000000",
-          "city" => "Karachi"
-        }
-      )
+      run_turn(conversation, "03000000000 Karachi", facts: { "wants_to_buy" => "yes" })
 
       contact = conversation.instagram_contact.reload
       assert_equal "+923000000000", contact.phone_number
       assert_equal "Karachi", contact.city
     end
 
-    test "does not overwrite existing contact details from stale state only" do
+    test "keeps the saved contact details when a message has none" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923009999999", city: "Lahore")
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "ok"
-      )
-      state = InstagramConversation.default_conversation_state.merge(
-        "customer_details" => {
-          "phone" => "+923000000000",
-          "city" => "Karachi",
-          "size" => nil,
-          "variation" => nil
-        }
-      )
-      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
 
-      turn.send(:sync_contact_details!, state: state, extracted_facts: {})
+      run_turn(conversation, "what else do you sell?")
 
       contact = conversation.instagram_contact.reload
       assert_equal "+923009999999", contact.phone_number
       assert_equal "Lahore", contact.city
+    end
+
+    test "a product and buying interest tell the team while the bot keeps going" do
+      conversation = create_conversation!
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "I want the red bag", facts: { "product_reference" => "red bag", "wants_to_buy" => "yes" }) }
+
+      conversation.reload
+      assert_equal "interested", conversation.lead_level
+      assert_not conversation.handoff_active?
+      assert_equal [ "#{conversation.title} is interested in buying" ], ActionMailer::Base.deliveries.map(&:subject)
+    end
+
+    test "each lead level is announced once, and a phone number makes the lead contactable" do
+      conversation = create_conversation!
+      facts = { "product_reference" => "red bag", "wants_to_buy" => "yes" }
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "I want the red bag", facts: facts)
+        run_turn(conversation, "yes that one", facts: facts)
+        run_turn(conversation, "03000000000", facts: facts)
+        run_turn(conversation, "please call", facts: facts)
+      end
+
+      assert_equal "contactable", conversation.reload.lead_level
+      assert_equal 2, ActionMailer::Base.deliveries.size
+    end
+
+    test "product, phone and city hand the chat over with one email" do
+      conversation = create_conversation!
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "Lahore, 03000000000", facts: { "product_reference" => "red bag" }) }
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert_equal "ready", conversation.lead_level
+      assert_equal 1, ActionMailer::Base.deliveries.size
+    end
+
+    test "remembers a refusal, and forgets it when the number arrives" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "no, not my number", facts: { "refused" => "phone" })
+      assert_equal [ "phone" ], conversation.reload.conversation_state["refused"]
+
+      run_turn(conversation, "fine, 03000000000")
+      assert_empty conversation.reload.conversation_state["refused"]
+    end
+
+    test "stays quiet after a thank you, without calling the AI" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "thank you 🙏")
+
+      Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+        ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+      end
+
+      assert_equal inbound.id, conversation.reload.last_ai_processed_message_id
+      assert_empty conversation.instagram_messages.outbound_scope
+    end
+
+    test "a voice note is heard before the turn, so a spoken number makes the lead contactable" do
+      conversation = create_conversation!
+      audio = { "message" => { "attachments" => [ { "type" => "audio", "payload" => { "url" => "https://cdn.example.com/a.mp4" } } ] } }
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: nil, payload: audio)
+      transcriber = Object.new
+      transcriber.define_singleton_method(:call) { |message| message.update!(voice_transcript: "thanks, mera number 03000000000 hai") }
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Sure!", "facts" => { "product_reference" => "red bag", "wants_to_buy" => "yes" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::VoiceTranscriber.stub(:new, -> { transcriber }) do
+          Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+            ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+          end
+        end
+      end
+
+      conversation.reload
+      assert_equal "contactable", conversation.lead_level
+      assert_equal "+923000000000", conversation.instagram_contact.phone_number
+      assert_equal 1, conversation.instagram_messages.outbound_scope.count
+    end
+
+    test "passes the chat to the team at the hourly reply limit" do
+      conversation = create_conversation!
+      DmSetting.current.update!(ai_replies_per_hour: 1)
+      create_message!(conversation: conversation, direction: "outbound", role: "assistant", content: "Hi!")
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "hello?")
+
+      Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+        ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+      end
+
+      assert conversation.reload.handoff_active?
+    end
+
+    test "asking for the phone books one follow-up, and a refusal books none" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "I want the red bag", facts: { "product_reference" => "red bag", "wants_to_buy" => "yes", "asked" => "phone" })
+      assert_enqueued_with(job: Instagram::FollowUpJob, args: [ conversation.id, conversation.instagram_messages.maximum(:id) ])
+      assert_equal 1, conversation.reload.conversation_state.dig("ask_counts", "phone")
+
+      clear_enqueued_jobs
+      run_turn(conversation, "no, not my number", facts: { "refused" => "phone" })
+      assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
+    end
+
+    test "answers one abusive message, then stays quiet until a normal one" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "rude message", facts: { "inappropriate" => true })
+      run_turn(conversation, "another rude message", facts: { "inappropriate" => true })
+      assert_equal 1, conversation.instagram_messages.outbound_scope.count
+
+      run_turn(conversation, "sorry, do you sell bags?")
+      assert_equal 2, conversation.instagram_messages.outbound_scope.count
+      assert_not conversation.reload.conversation_state["inappropriate_quiet"]
     end
 
     test "hydrates missing conversation details from saved contact details before planning" do
@@ -140,68 +231,6 @@ module Dms
       assert_equal "Karachi", hydrated.dig("customer_details", "city")
     end
 
-    test "does not accept hallucinated city before city collection step" do
-      conversation = create_conversation!
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "i want this"
-      )
-      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
-
-      city = turn.send(
-        :city_fact_for,
-        extracted_city: "this",
-        deterministic_city: nil,
-        plan: { "reply_objective" => "acknowledge_reference_wait_for_intent", "next_required_detail" => nil }
-      )
-
-      assert_nil city
-    end
-
-    test "hands over to the team when phone and city arrive in one message" do
-      conversation = create_conversation!
-      conversation.update!(conversation_state: ready_for_handoff_state.deep_merge("customer_details" => { "phone" => nil, "city" => nil }))
-      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "Lahore, 03000000000")
-      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
-      batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation, batch_cutoff: Time.current).call
-      details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
-      resolver = Workflow::StateResolver.new(
-        current_state: conversation.conversation_state,
-        classification: Workflow::IntentClassifier.new(batch: batch).call,
-        latest_message: batch.latest_message,
-        batch: batch
-      )
-      city = turn.send(:city_fact_for, extracted_city: nil, deterministic_city: details["city_value"],
-        city_with_phone: details["city_with_phone"], plan: resolver.plan)
-      state = resolver.apply(extracted_facts: { "phone" => details["phone_number"], "city" => city })
-
-      assert_equal "confirm_human_followup", resolver.plan["reply_objective"]
-      assert_equal "Lahore", state.dig("customer_details", "city")
-      assert state["ready_for_human_followup"]
-    end
-
-    test "accepts any city text at city collection step" do
-      conversation = create_conversation!
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "Mardan"
-      )
-      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
-
-      city = turn.send(
-        :city_fact_for,
-        extracted_city: "Mardan",
-        deterministic_city: nil,
-        plan: { "reply_objective" => "collect_city", "next_required_detail" => "city" }
-      )
-
-      assert_equal "Mardan", city
-    end
-
     test "failed send keeps the failure on record and leaves the message for the next turn" do
       conversation = create_conversation!
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
@@ -231,7 +260,7 @@ module Dms
       assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
 
       conversation.reload
-      assert_equal 1, ActionMailer::Base.deliveries.length
+      assert_enqueued_emails 1
       assert conversation.handoff_active?
       assert_equal "handoff_active", conversation.status.slug
       assert conversation.conversation_state["ready_for_human_followup"]
@@ -253,13 +282,26 @@ module Dms
     def run_turn_with_failing_send(inbound)
       composer = Object.new
       composer.define_singleton_method(:call) do
-        { "reply_text" => "Which item do you mean?", "extracted_facts" => {}, "llm_metadata" => {} }
+        { "reply_text" => "Which item do you mean?", "facts" => {}, "llm_metadata" => {} }
       end
       graph = Object.new
       graph.define_singleton_method(:post_json) { |*, **| raise MetaGraph::Error, "token expired" }
 
       Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
         MetaGraph::Client.stub(:new, ->(**) { graph }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+    end
+
+    # Runs a whole turn with the AI's answer given, and nothing sent to Instagram.
+    def run_turn(conversation, text, facts: {})
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: text)
+      composer = Object.new
+      composer.define_singleton_method(:call) { { "reply_text" => "Sure!", "facts" => facts, "llm_metadata" => {} } }
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
           ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
         end
       end
@@ -285,7 +327,7 @@ module Dms
       )
     end
 
-    def create_message!(conversation:, direction:, role:, content:)
+    def create_message!(conversation:, direction:, role:, content:, payload: {})
       InstagramMessage.create!(
         instagram_contact: conversation.instagram_contact,
         instagram_conversation: conversation,
@@ -296,7 +338,7 @@ module Dms
         status: InstagramMessage.status_by_slug!(direction == "inbound" ? "message_received" : "message_sent"),
         received_at: direction == "inbound" ? Time.current : nil,
         sent_at: direction == "outbound" ? Time.current : nil,
-        payload: {}
+        payload: payload
       )
     end
   end

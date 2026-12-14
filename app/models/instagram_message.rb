@@ -33,8 +33,15 @@ class InstagramMessage < ApplicationRecord
   scope :human_scope, -> { where(role: "human") }
   scope :not_failed, -> { where.not(status_id: statuses.where(slug: "message_failed").select(:id)) }
 
+  # What the customer typed, or else what they said in a voice note.
+  def customer_text
+    content.presence || voice_transcript
+  end
+
   def summary
     return content if content.present?
+    return "voice note: #{voice_transcript}" if voice_transcript.present?
+    return "sent a voice note" if audio_url.present?
 
     shared_item = Array(payload["shared_content"]).first || {}
     return "shared post: #{shared_item['title']}" if shared_item["title"].present?
@@ -53,6 +60,12 @@ class InstagramMessage < ApplicationRecord
       url = attachment.dig("payload", "url").to_s
       url if url.start_with?("https://")
     end
+  end
+
+  def audio_url
+    attachment = Array(payload.dig("message", "attachments")).find { |item| item.is_a?(Hash) && item["type"] == "audio" }
+    url = attachment&.dig("payload", "url").to_s
+    url if url.start_with?("https://")
   end
 
   def best_timestamp

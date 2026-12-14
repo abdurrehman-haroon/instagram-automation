@@ -1,93 +1,63 @@
+require "json"
+
 module Ai
+  # The shape of the one AI call per turn. Groq's strict mode guarantees it, so this only tidies the values.
   class OutputValidator
     class InvalidOutputError < StandardError; end
 
-    ALLOWED_INTENTS = %w[product_intake faq unclear].freeze
-    PRODUCT_REFERENCE_TYPES = %w[external_link instagram_reference text_reference image_only none].freeze
+    LANGUAGES = %w[english urdu roman_urdu other].freeze
+    WANTS_TO_BUY = %w[yes no unclear].freeze
+    REFUSED = %w[none phone city purchase].freeze
+    ASKED = %w[none product phone city other].freeze
 
-    JSON_SCHEMA = {
-      type: "object",
-      properties: {
-        reply_text: { type: "string" },
-        extracted_facts: {
-          type: "object",
-          properties: {
-            intent: { type: "string" },
-            faq_topic: { type: [ "string", "null" ] },
-            product_reference_type: { type: "string" },
-            product_reference_value: { type: [ "string", "null" ] },
-            size: { type: [ "string", "null" ] },
-            city: { type: [ "string", "null" ] },
-            phone: { type: [ "string", "null" ] },
-            customer_ready_for_followup: { type: "boolean" },
-            image_description: { type: [ "string", "null" ] }
-          },
-          required: %w[intent faq_topic product_reference_type product_reference_value size city phone customer_ready_for_followup],
-          additionalProperties: false
-        }
-      },
-      required: %w[reply_text extracted_facts],
-      additionalProperties: false
+    TEXT = { type: "string" }.freeze
+    OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze
+
+    PROPERTIES = {
+      reply_text: TEXT,
+      language: { type: "string", enum: LANGUAGES },
+      product_reference: OPTIONAL_TEXT,
+      wants_to_buy: { type: "string", enum: WANTS_TO_BUY },
+      refused: { type: "string", enum: REFUSED },
+      asked: { type: "string", enum: ASKED },
+      wants_human: { type: "boolean" },
+      inappropriate: { type: "boolean" },
+      city: OPTIONAL_TEXT,
+      size: OPTIONAL_TEXT,
+      image_description: OPTIONAL_TEXT
     }.freeze
 
-    def initialize(llm:)
-      parser = Langchain::OutputParsers::StructuredOutputParser.from_json_schema(JSON_SCHEMA)
-      @parser = Langchain::OutputParsers::OutputFixingParser.from_llm(llm: llm, parser: parser)
-      @format_instructions = parser.get_format_instructions
-    end
-
-    attr_reader :format_instructions
-
-    def call(raw_text:)
-      payload = parser.parse(raw_text.to_s)
-      {
-        "reply_text" => normalize_text(payload["reply_text"]),
-        "extracted_facts" => normalize_extracted_facts(payload["extracted_facts"])
+    RESPONSE_FORMAT = {
+      type: "json_schema",
+      json_schema: {
+        name: "dm_turn",
+        strict: true,
+        schema: { type: "object", properties: PROPERTIES, required: PROPERTIES.keys.map(&:to_s), additionalProperties: false }
       }
-    rescue StandardError => e
-      Rails.logger.error("Assistant output validation failed: #{e.message}. raw=#{raw_text.to_s.truncate(500)}")
-      raise InvalidOutputError, "LLM output failed validation: #{e.message}"
-    end
+    }.freeze
 
-    private
+    def self.call(raw_text)
+      payload = JSON.parse(raw_text.to_s)
+      reply_text = payload["reply_text"].to_s.squish.truncate(320)
+      raise InvalidOutputError, "AI reply is blank" if reply_text.blank?
 
-    attr_reader :parser
-
-    def normalize_text(text)
-      body = text.to_s.squish
-
-      body.truncate(320)
-    end
-
-    def normalize_intent(intent)
-      value = intent.to_s
-      return value if ALLOWED_INTENTS.include?(value)
-
-      "unclear"
-    end
-
-    def normalize_extracted_facts(value)
-      source = value.is_a?(Hash) ? value.stringify_keys : {}
       {
-        "intent" => normalize_intent(source["intent"]),
-        "faq_topic" => source["faq_topic"].to_s.strip.presence,
-        "product_reference_type" => normalize_reference_type(source["product_reference_type"]),
-        "product_reference_value" => source["product_reference_value"].to_s.strip.presence,
-        "size" => source["size"].to_s.strip.presence,
-        "city" => source["city"].to_s.strip.presence,
-        "phone" => source["phone"].to_s.strip.presence,
-        "customer_ready_for_followup" => normalize_boolean(source["customer_ready_for_followup"]),
-        "image_description" => source["image_description"].to_s.squish.truncate(200).presence
+        "reply_text" => reply_text,
+        "facts" => {
+          "language" => LANGUAGES.include?(payload["language"]) ? payload["language"] : "other",
+          "product_reference" => payload["product_reference"].to_s.squish.presence,
+          "wants_to_buy" => WANTS_TO_BUY.include?(payload["wants_to_buy"]) ? payload["wants_to_buy"] : "unclear",
+          "refused" => REFUSED.include?(payload["refused"]) ? payload["refused"] : "none",
+          "asked" => ASKED.include?(payload["asked"]) ? payload["asked"] : "none",
+          "wants_human" => payload["wants_human"] == true,
+          "inappropriate" => payload["inappropriate"] == true,
+          "city" => payload["city"].to_s.squish.presence,
+          "size" => payload["size"].to_s.squish.presence,
+          "image_description" => payload["image_description"].to_s.squish.truncate(200).presence
+        }
       }
-    end
-
-    def normalize_reference_type(value)
-      item = value.to_s
-      PRODUCT_REFERENCE_TYPES.include?(item) ? item : "none"
-    end
-
-    def normalize_boolean(value)
-      ActiveModel::Type::Boolean.new.cast(value)
+    rescue JSON::ParserError => e
+      raise InvalidOutputError, "AI output is not JSON: #{e.message}"
     end
   end
 end

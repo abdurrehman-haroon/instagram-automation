@@ -10,6 +10,7 @@
           <th>Username</th>
           <th>Phone</th>
           <th>City</th>
+          <th>Lead</th>
           <th>Status</th>
           <th>Handoff</th>
           <th>Comments</th>
@@ -27,6 +28,7 @@
             <td data-label="Username"><%= contact&.username.present? ? "@#{contact.username}" : "-" %></td>
             <td data-label="Phone" class="mobile-low"><%= contact&.phone_number.presence || "-" %></td>
             <td data-label="City" class="mobile-low"><%= contact&.city.presence || "-" %></td>
+            <td data-label="Lead"><%= conversation.lead_level&.titleize || "-" %></td>
             <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name || "-" %></span></td>
             <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
             <td data-label="Comments"><label class="button" for="<%= comments_modal_id %>"><%= pluralize(conversation.try(:linked_comments_count).to_i, "comment") %></label></td>
@@ -34,7 +36,7 @@
             <td data-label="Action"><%= link_to "Open", instagram_conversation_path(conversation), class: "button primary" %></td>
           </tr>
           <tr class="table-modal-row">
-            <td colspan="9">
+            <td colspan="10">
               <input class="modal-toggle" type="checkbox" id="<%= comments_modal_id %>">
               <div class="modal-backdrop static-modal">
                 <div class="modal" role="dialog" aria-modal="true" aria-labelledby="<%= comments_modal_id %>-title">

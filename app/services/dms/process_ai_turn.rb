@@ -25,56 +25,62 @@ module Dms
         ).call
         return Result.new(status: preflight.status, reenqueue_at: preflight.reenqueue_at) if preflight.terminal?
 
-        messaging_policy = policy_resolver.messaging_policy
-        classification = Workflow::IntentClassifier.new(batch: preflight.batch).call
-        current_state = state_with_contact_details(conversation.conversation_state)
-        resolver = Workflow::StateResolver.new(
-          current_state: current_state,
-          classification: classification,
-          latest_message: preflight.batch.latest_message,
-          batch: preflight.batch
-        )
-        plan = resolver.plan
-        business_notes = plan["needs_business_context"] ? Knowledge::BusinessNotes.new(business_content: business_content).call : []
-        composer_result = Ai::ReplyComposer.new(
-          account: account,
-          conversation: conversation,
-          batch: preflight.batch,
-          state_summary: current_state,
-          reply_objective: plan["reply_objective"],
-          business_context: business_notes,
-          classification: classification,
-          reply_plan: plan
-        ).call
-        deterministic_details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
+        transcriber = Ai::VoiceTranscriber.new
+        preflight.batch.messages.each { |message| transcriber.call(message) }
 
-        extracted_facts = (composer_result["extracted_facts"] || {}).deep_stringify_keys
-        extracted_facts["phone"] = deterministic_details["phone_number"] if deterministic_details["phone_number"].present?
-        extracted_facts["city"] = city_fact_for(
-          extracted_city: extracted_facts["city"],
-          deterministic_city: deterministic_details["city_value"],
-          city_with_phone: deterministic_details["city_with_phone"],
-          plan: plan
-        )
-        new_state = resolver.apply(extracted_facts: extracted_facts)
+        if preflight.batch.only_acknowledgement?
+          mark_processed!(preflight.batch)
+          return Result.new(status: :noop)
+        end
+        # A tapped button needs no AI, so it is answered even when the AI reply limit is reached.
+        button = Dms::QuickReplyAction.button_for(preflight.batch)
+        if button.nil? && reply_limit_reached?
+          mark_processed!(preflight.batch)
+          Handoffs::Activate.call(conversation: conversation, account: account, reason: "reply_limit", batch: preflight.batch)
+          return Result.new(status: :suppressed)
+        end
+
+        messaging_policy = policy_resolver.messaging_policy
+        current_state = state_with_contact_details(conversation.conversation_state)
+        details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
+        business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
+        composer_result = if button
+          Dms::QuickReplyAction.new(button: button, state: current_state).call
+        else
+          Ai::ReplyComposer.new(
+            conversation: conversation,
+            batch: preflight.batch,
+            state: current_state,
+            details: details,
+            business_context: business_notes
+          ).call
+        end
+        facts = composer_result.fetch("facts")
+
+        resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
+        new_state = resolver.call
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
-        sync_contact_details!(state: new_state, extracted_facts: extracted_facts)
+        sync_contact_details!(state: new_state, details: details, facts: facts)
         conversation.apply_workflow_status!(state: new_state)
-        route_to_human_if_ready!(batch: preflight.batch, state: new_state)
+        level = resolver.lead_level(new_state)
+        conversation.raise_lead_level!(level) if level
+        route_to_human!(batch: preflight.batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
+        route_to_human!(batch: preflight.batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
+
+        # They were already answered politely once; another such message gets no reply.
+        if facts["inappropriate"] && current_state["inappropriate_quiet"]
+          mark_processed!(preflight.batch)
+          next Result.new(status: :suppressed)
+        end
 
         reply_text = Workflow::ReplyGuardrails.new(
           reply_text: composer_result["reply_text"],
           approved_text: business_notes.map(&:content).join("\n")
         ).call
         reply_text = append_first_ai_message_disclaimer(reply_text)
-        llm_result = {
-          "llm_metadata" => (composer_result["llm_metadata"] || {}).merge(
-            "classification" => classification,
-            "resolver_plan" => plan,
-            "conversation_state" => new_state
-          )
-        }
+        metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
+        quick_replies = Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
 
         begin
           Dms::Sender.new(
@@ -83,8 +89,8 @@ module Dms
             messaging_policy: messaging_policy
           ).call(
             reply_text: reply_text,
-            metadata: llm_result["llm_metadata"] || {},
-            quick_replies: nil,
+            metadata: metadata,
+            quick_replies: quick_replies,
             reply_to_platform_message_id: preflight.batch.latest_message.platform_message_id
           )
         rescue MetaGraph::Error => e
@@ -95,10 +101,8 @@ module Dms
           next
         end
 
-        conversation.update!(
-          last_ai_processed_message_id: preflight.batch.last_message_id,
-          ai_batch_until: nil
-        )
+        mark_processed!(preflight.batch)
+        book_follow_up!(state: new_state)
 
         Result.new(status: :processed)
       end
@@ -138,54 +142,51 @@ module Dms
       InstagramConversation.normalize_conversation_state(hydrated)
     end
 
-    def sync_contact_details!(state:, extracted_facts:)
+    # Only after asking for something, or once a product came up. The job checks again before sending.
+    def book_follow_up!(state:)
+      settings = DmSetting.current
+      return unless settings.follow_up_enabled
+      return if conversation.handoff_active? || state["refused"].any? || state["inappropriate_quiet"]
+
+      minutes = if %w[phone city].include?(state["last_asked"]) then settings.follow_up_after_ask_minutes
+      elsif state["product_reference_value"].present? then settings.follow_up_after_product_minutes
+      end
+      return if minutes.nil?
+
+      reply_id = conversation.instagram_messages.not_failed.maximum(:id)
+      ActiveRecord.after_all_transactions_commit do
+        Instagram::FollowUpJob.set(wait: minutes.minutes).perform_later(conversation.id, reply_id)
+      end
+    end
+
+    def mark_processed!(batch)
+      conversation.update!(last_ai_processed_message_id: batch.last_message_id, ai_batch_until: nil)
+    end
+
+    def reply_limit_reached?
+      sent_last_hour = conversation.instagram_messages.outbound_scope.assistant_scope.not_failed
+        .where("instagram_messages.created_at > ?", 1.hour.ago)
+        .count
+      sent_last_hour >= DmSetting.current.ai_replies_per_hour
+    end
+
+    def sync_contact_details!(state:, details:, facts:)
       contact = conversation.instagram_contact
       return if contact.blank?
 
-      details = state.fetch("customer_details", {}).deep_stringify_keys
-      attrs = {}
-      assign_contact_detail!(
-        attrs: attrs,
-        contact: contact,
-        contact_field: :phone_number,
-        extracted_value: extracted_facts["phone"],
-        state_value: details["phone"]
-      )
-      assign_contact_detail!(
-        attrs: attrs,
-        contact: contact,
-        contact_field: :city,
-        extracted_value: extracted_facts["city"],
-        state_value: nil
-      )
+      phone = details["phone_number"].presence || contact.phone_number.presence || state.dig("customer_details", "phone")
+      # A city the customer has just given replaces the saved one.
+      city = details["city_value"].presence || facts["city"].presence || contact.city.presence
+      attrs = { phone_number: phone, city: city }.compact.reject { |field, value| contact.public_send(field) == value }
 
       contact.update!(attrs) if attrs.any?
     end
 
-    def assign_contact_detail!(attrs:, contact:, contact_field:, extracted_value:, state_value:)
-      extracted = extracted_value.to_s.strip.presence
-      from_state = state_value.to_s.strip.presence
-      value = extracted || from_state
-      return if value.blank?
-      return if extracted.blank? && contact.public_send(contact_field).present?
-
-      attrs[contact_field] = value if contact.public_send(contact_field) != value
-    end
-
-    def city_fact_for(extracted_city:, deterministic_city:, plan:, city_with_phone: nil)
-      # "Lahore, 0300..." answers both questions at once, even if we had only asked for the phone.
-      return city_with_phone if city_with_phone.present?
-      return nil unless plan["next_required_detail"].to_s == "city" || plan["reply_objective"].to_s == "collect_city"
-
-      deterministic_city.to_s.strip.presence || extracted_city.to_s.strip.presence
-    end
-
-    def route_to_human_if_ready!(batch:, state:)
-      return unless state["ready_for_human_followup"] == true
+    def route_to_human!(batch:, state:, reason:)
       Handoffs::Activate.call(
         conversation: conversation,
         account: account,
-        reason: "ready_for_human_followup",
+        reason: reason,
         batch: batch,
         conversation_state: state
       )

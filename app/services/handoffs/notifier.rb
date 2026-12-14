@@ -7,11 +7,13 @@ module Handoffs
     def buyer(conversation:, summary:)
       return false if account.handoff_email.blank?
 
-      HandoffMailer.with(
+      mail = HandoffMailer.with(
         conversation: conversation,
         summary: summary,
         recipient: account.handoff_email
-      ).buyer_handoff.deliver_now
+      ).buyer_handoff
+      # The conversation is locked here, so the mail server must not be waited on until it is released.
+      ActiveRecord.after_all_transactions_commit { mail.deliver_later }
       true
     rescue StandardError => e
       Rails.logger.error("handoffs.notifier.buyer_failed conversation_id=#{conversation.id} error=#{e.class}: #{e.message}")

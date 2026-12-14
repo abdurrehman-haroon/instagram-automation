@@ -1,0 +1,128 @@
+require "test_helper"
+
+module Dms
+  class QuickRepliesTest < ActiveSupport::TestCase
+    setup do
+      connected_account
+      load Rails.root.join("db/seeds/dm_quick_replies.rb")
+      @conversation = create_conversation!
+    end
+
+    test "a shared post gets the product buttons, in the customer's language" do
+      reply = run_turn(@conversation, "dekhein", payload: shared_post, facts: { "language" => "roman_urdu" })
+
+      titles = reply.payload["quick_replies"].pluck("title")
+      assert_equal [ "Mujhe yeh chahiye", "Sawal poochna hai" ], titles
+      assert reply.payload["quick_replies"].all? { |item| item["payload"].start_with?("btn:") }
+    end
+
+    test "no product buttons once the customer has said they want it, or when the reply asks something" do
+      reply = run_turn(@conversation, "I want this", payload: shared_post, facts: { "wants_to_buy" => "yes", "asked" => "phone" })
+
+      assert_nil reply.payload["quick_replies"]
+    end
+
+    test "asking for the city shows the cities, and never after a refusal" do
+      reply = run_turn(@conversation, "my number is 03000000000", facts: { "asked" => "city" })
+      assert_includes reply.payload["quick_replies"].pluck("title"), "Lahore"
+
+      @conversation.update!(conversation_state: @conversation.conversation_state.merge("refused" => [ "city" ]))
+      reply = run_turn(@conversation, "ok", facts: { "asked" => "city" })
+      assert_nil reply.payload["quick_replies"]
+    end
+
+    test "buttons can be switched off" do
+      DmSetting.current.update!(quick_replies_enabled: false)
+
+      reply = run_turn(@conversation, "dekhein", payload: shared_post)
+
+      assert_nil reply.payload["quick_replies"]
+    end
+
+    test "tapping I want this makes a lead and asks for phone and city, without the AI" do
+      run_turn(@conversation, "dekhein", payload: shared_post)
+      button = DmQuickReply.find_by!(action: "wants_item")
+
+      reply = tap!(@conversation, button)
+
+      assert_equal Dms::QuickReplyAction::REPLIES.dig("english", "phone_and_city"), reply.content
+      assert_equal "interested", @conversation.reload.lead_level
+      assert_equal 1, @conversation.conversation_state.dig("ask_counts", "phone")
+    end
+
+    test "tapping a city saves it, and with a product and phone the lead is ready" do
+      @conversation.update!(conversation_state: @conversation.conversation_state.merge(
+        "product_reference_type" => "text_reference", "product_reference_value" => "red bag", "buyer_intent_strength" => "strong",
+        "customer_details" => { "phone" => "+923000000000" }
+      ))
+
+      reply = tap!(@conversation, DmQuickReply.find_by!(value: "Lahore"))
+
+      assert_equal "Lahore", @conversation.reload.instagram_contact.city
+      assert_equal "ready", @conversation.lead_level
+      assert @conversation.handoff_active?
+      assert_nil reply.payload["quick_replies"]
+    end
+
+    test "a deleted button, or an ask_ai one, goes to the AI as typed text" do
+      other = DmQuickReply.find_by!(action: "ask_ai")
+      assert_nil Dms::QuickReplyAction.button_for(batch_with_tap(other))
+
+      other.destroy!
+      assert_nil DmQuickReply.from_payload("btn:#{other.id}")
+      assert_nil DmQuickReply.from_payload("CITY:Lahore")
+    end
+
+    test "labels must fit Instagram's limit" do
+      button = DmQuickReply.new(moment: "ask_city", action: "set_city", value: "X", titles: { "english" => "a" * 21 })
+
+      assert_not button.valid?
+      assert_not DmQuickReply.new(moment: "ask_city", action: "set_city", titles: { "english" => "X" }).valid?
+    end
+
+    private
+
+    def shared_post
+      { "shared_content" => [ { "content_type" => "post", "media_id" => "media-1", "title" => "Red bag" } ] }
+    end
+
+    # Runs a turn with the AI's answer given, and returns the reply recorded in dry run.
+    def run_turn(conversation, text, payload: {}, facts: {})
+      inbound = create_dm!(conversation.reload, :customer, text, payload: payload)
+      composer = Object.new
+      composer.define_singleton_method(:call) { { "reply_text" => "Sure!", "facts" => facts, "llm_metadata" => {} } }
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+      conversation.instagram_messages.outbound_scope.order(:id).last
+    end
+
+    # A tap must never reach the AI.
+    def tap!(conversation, button)
+      inbound = create_dm!(conversation.reload, :customer, button.title_for("english"),
+        payload: { "message" => { "text" => button.title_for("english"), "quick_reply" => { "payload" => "btn:#{button.id}" } } })
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { raise "the AI was called" }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+      conversation.instagram_messages.outbound_scope.order(:id).last
+    end
+
+    def batch_with_tap(button)
+      message = InstagramMessage.new(payload: { "message" => { "quick_reply" => { "payload" => "btn:#{button.id}" } } })
+      Struct.new(:messages).new([ message ])
+    end
+
+    def create_conversation!
+      contact = InstagramContact.create!(ig_scoped_user_id: "buttons-user")
+      status = InstagramConversation.status_by_slug!("active")
+      InstagramConversation.create!(instagram_contact: contact, status: status,
+        disposition: status.dispositions.active.find_by(slug: "general"))
+    end
+  end
+end

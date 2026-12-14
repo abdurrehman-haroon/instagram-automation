@@ -3,13 +3,17 @@ require "test_helper"
 module Workflow
   module Contacts
     class DetailExtractorTest < ActiveSupport::TestCase
-      Message = Struct.new(:content, :payload)
+      Message = Struct.new(:content, :payload) do
+        def customer_text = content
+      end
       Batch = Struct.new(:messages)
 
       test "reads a city sent together with a phone number" do
         {
           "Lahore, 03000000000" => "Lahore",
           "0300 0000000 khi" => "Karachi",
+          "Mera number 0300, 0000000 hai, Lahore se." => "Lahore",
+          "03-0000-00000 Lahore" => "Lahore",
           "Ali, house 5, Rahim Yar Khan 03000000000" => "Rahim Yar Khan",
           "لاہور 03000000000" => "Lahore"
         }.each do |text, city|

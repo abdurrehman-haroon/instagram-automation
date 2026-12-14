@@ -28,12 +28,13 @@ module Workflow
         "Okara" => %w[okara اوکاڑہ],
         "Larkana" => %w[larkana لاڑکانہ]
       }.freeze
+      # Digit groups may be split by spaces, dashes, or the commas and dots a voice note transcript adds.
       PHONE_REGEX = /
         (?<!\d)
         (?:
-          \+92[\s-]*3\d(?:[\s-]*\d){8}|
-          92[\s-]*3\d(?:[\s-]*\d){8}|
-          0[\s-]*3\d(?:[\s-]*\d){8}
+          \+92[\s,.-]*3(?:[\s,.-]*\d){9}|
+          92[\s,.-]*3(?:[\s,.-]*\d){9}|
+          0[\s,.-]*3(?:[\s,.-]*\d){9}
         )
         (?!\d)
       /x
@@ -71,7 +72,7 @@ module Workflow
 
       def per_message_phone_numbers
         @per_message_phone_numbers ||= Array(inbound_batch.messages).map do |message|
-          extract_phone_numbers(message.content)
+          extract_phone_numbers(message.customer_text)
         end
       end
 
@@ -93,7 +94,7 @@ module Workflow
       end
 
       def resolved_city_value
-        quick_reply_city || city_with_phone || explicit_city_value
+        quick_reply_city || city_with_phone
       end
 
       # Skipped when two cities are named, because we cannot tell which one is theirs.
@@ -101,8 +102,8 @@ module Workflow
         return @city_with_phone if defined?(@city_with_phone)
 
         cities = Array(inbound_batch.messages)
-          .select { |message| extract_phone_numbers(message.content).any? }
-          .flat_map { |message| known_cities_in(message.content) }
+          .select { |message| extract_phone_numbers(message.customer_text).any? }
+          .flat_map { |message| known_cities_in(message.customer_text) }
           .uniq
         @city_with_phone = cities.size == 1 ? cities.first : nil
       end
@@ -126,26 +127,6 @@ module Workflow
 
           normalize_city(payload.delete_prefix(QUICK_REPLY_CITY_PREFIX))
         end
-      end
-
-      def explicit_city_value
-        matches = Array(inbound_batch.messages).filter_map do |message|
-          extract_city_from_phrase(message.content)
-        end.uniq
-
-        return nil if matches.size != 1
-
-        matches.first
-      end
-
-      def extract_city_from_phrase(text)
-        input = text.to_s.strip
-        return nil if input.blank?
-
-        match = input.match(/(?:city\s*(?:is|:)?|from|in)\s+([a-z][a-z\s-]{1,40})/i)
-        return nil unless match
-
-        normalize_city(match[1])
       end
 
       def normalize_city(value)
