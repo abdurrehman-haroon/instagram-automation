@@ -31,7 +31,7 @@ module Comments
     attr_reader :account
 
     def live_send?
-      Policy::Resolve.new.messaging_policy.data.fetch("default_send_mode") == "live"
+      DmSetting.current.send_replies?
     end
 
     def client

@@ -47,14 +47,7 @@ Rails.application.routes.draw do
       post :toggle_all, on: :collection
     end
 
-    resources :prompt_profiles, only: %i[index new create edit update] do
-      post :activate, on: :member
-      post :duplicate, on: :member
-    end
-    resources :messaging_policies, only: %i[index new create edit update] do
-      post :activate, on: :member
-      post :duplicate, on: :member
-    end
+    resource :dm_settings, only: %i[edit update]
   end
 
   constraints(sidekiq_authenticated) do

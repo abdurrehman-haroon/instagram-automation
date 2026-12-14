@@ -104,7 +104,9 @@ chats.each do |chat|
     raise ActiveRecord::Rollback
   end
 rescue StandardError => error
-  puts "ERROR #{chat["name"]}: #{error.class}: #{error.message[0, 300]}"
+  # Groq explains a 400 in the response body, such as a reply that broke the JSON schema.
+  body = error.respond_to?(:response) ? error.response&.dig(:body).to_s[0, 300] : nil
+  puts "ERROR #{chat["name"]}: #{error.class}: #{error.message[0, 300]} #{body}"
 end
 
 average = ->(key) { USAGE.empty? ? 0 : USAGE.sum { |usage| usage[key].to_i } / USAGE.size }

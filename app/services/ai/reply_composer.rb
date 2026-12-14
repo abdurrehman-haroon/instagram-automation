@@ -59,7 +59,7 @@ module Ai
       @provider_name = provider_config.fetch(:provider)
       @vision = provider_config[:vision]
       @text_models = provider_config.fetch(:text_models)
-      @prompt_profile = Policy::Resolve.new.prompt_profile
+      @settings = DmSetting.current
     end
 
     def call
@@ -84,7 +84,7 @@ module Ai
 
     private
 
-    attr_reader :batch, :business_context, :conversation, :details, :llm, :model_name, :prompt_profile,
+    attr_reader :batch, :business_context, :conversation, :details, :llm, :model_name, :settings,
       :provider_name, :state, :text_models, :vision
 
     # Photos need a separate model. If it fails for any reason, answer from the text alone instead.
@@ -102,7 +102,8 @@ module Ai
       chat_with_free_model
     end
 
-    # Tries the models in order, skipping any Groq has rate-limited. Only the last one's limit reaches the job.
+    # Tries the models in order, skipping any Groq has rate-limited. A rate limit, or a reply that broke the
+    # JSON schema (Groq's json_validate_failed), moves on to the next model; only the last one's error reaches the job.
     def chat_with_free_model
       candidates = text_models.select { |model, _| Ai::ModelLimits.available?(model) }
       # When all are limited, ask the first anyway: Groq's answer says how long to wait.
@@ -113,6 +114,10 @@ module Ai
       rescue Faraday::TooManyRequestsError => e
         Ai::ModelLimits.limited!(model, e)
         raise if index == candidates.size - 1
+      rescue Faraday::BadRequestError => e
+        raise unless e.response&.dig(:body).to_s.include?("json_validate_failed") && index < candidates.size - 1
+
+        Rails.logger.warn("reply_composer.invalid_json conversation_id=#{conversation.id} model=#{model}")
       end
     end
 
@@ -136,7 +141,7 @@ module Ai
     end
 
     def system_prompt
-      extra_rules = Array(prompt_profile.data["assistant_rules"]).compact_blank.map { |rule| "- #{rule}" }
+      extra_rules = settings.assistant_rules.compact_blank.map { |rule| "- #{rule}" }
       notes = business_context.map { |note| "[#{note.source_kind}] #{note.title}\n#{note.content}" }
 
       [
@@ -193,7 +198,7 @@ module Ai
         .where("COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) >= ?", conversation.started_at || Time.at(0))
         .where.not(id: batch.message_ids)
         .recent_first
-        .limit(prompt_profile.data.fetch("max_context_messages"))
+        .limit(settings.max_context_messages)
         .reverse
       return "- none" if messages.blank?
 

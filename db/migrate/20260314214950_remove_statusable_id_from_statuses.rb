@@ -24,8 +24,8 @@ class RemoveStatusableIdFromStatuses < ActiveRecord::Migration[8.0]
 
     remove_column :statuses, :statusable_id, :bigint
 
-    add_index :statuses, [:statusable_type, :slug], unique: true, name: "index_statuses_on_statusable_type_and_slug"
-    add_index :statuses, [:statusable_type, :position], name: "index_statuses_on_statusable_type_and_position"
+    add_index :statuses, [ :statusable_type, :slug ], unique: true, name: "index_statuses_on_statusable_type_and_slug"
+    add_index :statuses, [ :statusable_type, :position ], name: "index_statuses_on_statusable_type_and_position"
   end
 
   def down
@@ -34,8 +34,8 @@ class RemoveStatusableIdFromStatuses < ActiveRecord::Migration[8.0]
     remove_index :statuses, name: "index_statuses_on_statusable_type_and_slug" if index_name_exists?(:statuses, "index_statuses_on_statusable_type_and_slug")
     remove_index :statuses, name: "index_statuses_on_statusable_type_and_position" if index_name_exists?(:statuses, "index_statuses_on_statusable_type_and_position")
 
-    add_index :statuses, [:statusable_type, :statusable_id, :slug], unique: true, name: "index_statuses_on_statusable_and_slug"
-    add_index :statuses, [:statusable_type, :statusable_id, :position], name: "index_statuses_on_statusable_and_position"
+    add_index :statuses, [ :statusable_type, :statusable_id, :slug ], unique: true, name: "index_statuses_on_statusable_and_slug"
+    add_index :statuses, [ :statusable_type, :statusable_id, :position ], name: "index_statuses_on_statusable_and_position"
   end
 
   private

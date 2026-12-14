@@ -16,11 +16,11 @@ class RemoveLegacySalesFlowArtifacts < ActiveRecord::Migration[8.0]
     end
 
     add_index :instagram_account_checkpoint_flows,
-      [:instagram_account_id, :slug],
+      [ :instagram_account_id, :slug ],
       unique: true,
       name: "idx_account_checkpoint_flows_slug"
     add_index :instagram_account_checkpoint_flows,
-      [:instagram_account_id, :is_active],
+      [ :instagram_account_id, :is_active ],
       name: "idx_account_checkpoint_flows_active"
 
     create_table :conversation_policies do |t|
@@ -37,7 +37,7 @@ class RemoveLegacySalesFlowArtifacts < ActiveRecord::Migration[8.0]
 
     add_index :conversation_policies, :key
     add_index :conversation_policies, :flow_slug
-    add_index :conversation_policies, [:key, :flow_slug, :version], unique: true, name: "idx_conversation_policies_key_flow_version"
+    add_index :conversation_policies, [ :key, :flow_slug, :version ], unique: true, name: "idx_conversation_policies_key_flow_version"
     execute <<~SQL
       CREATE UNIQUE INDEX idx_conversation_policies_active_key_flow
       ON conversation_policies (key, COALESCE(flow_slug, '__default__'))

@@ -1,2 +1,1 @@
 class AuthorizationError < StandardError; end
-

@@ -70,4 +70,3 @@ class EnforceInstagramMessageEnumsAndDropText < ActiveRecord::Migration[8.0]
       name: ROLE_CONSTRAINT_NAME
   end
 end
-

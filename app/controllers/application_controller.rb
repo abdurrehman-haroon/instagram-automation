@@ -22,7 +22,7 @@ class ApplicationController < ActionController::Base
     if api_request?
       render_error_response(
         message: "Unauthorized",
-        errors: ["Login required"],
+        errors: [ "Login required" ],
         status: :unauthorized,
         error_code: "UNAUTHORIZED"
       )
@@ -62,22 +62,11 @@ class ApplicationController < ActionController::Base
     return true if request.path.start_with?("/webhooks/meta/instagram")
     return true if request.path == login_path
     return true if request.path == setup_path || request.path == new_setup_path
-    return true if request.path.in?(["/privacy", "/terms", "/data-deletion", "/meta/data_deletion"])
+    return true if request.path.in?([ "/privacy", "/terms", "/data-deletion", "/meta/data_deletion" ])
 
     false
   rescue ActionController::UrlGenerationError
     false
-  end
-
-  def render_success_response(data: {}, message: "Success", status: :ok, meta: {})
-    return head :no_content if status.to_sym == :no_content
-
-    render json: {
-      success: true,
-      message: message,
-      data: data || {},
-      meta: meta || {}
-    }, status: status
   end
 
   def render_error_response(message: "Something went wrong", errors: [], status: :unprocessable_entity, error_code: nil)
@@ -94,7 +83,7 @@ class ApplicationController < ActionController::Base
 
     render_error_response(
       message: "Resource not found",
-      errors: [exception.message],
+      errors: [ exception.message ],
       status: :not_found,
       error_code: "NOT_FOUND"
     )
@@ -105,7 +94,7 @@ class ApplicationController < ActionController::Base
 
     render_error_response(
       message: "Missing required parameter",
-      errors: [exception.message],
+      errors: [ exception.message ],
       status: :bad_request,
       error_code: "PARAMETER_MISSING"
     )
@@ -127,7 +116,7 @@ class ApplicationController < ActionController::Base
 
     render_error_response(
       message: "Unauthorized",
-      errors: [exception.message],
+      errors: [ exception.message ],
       status: :unauthorized,
       error_code: "UNAUTHORIZED"
     )
@@ -138,7 +127,7 @@ class ApplicationController < ActionController::Base
 
     render_error_response(
       message: "Forbidden",
-      errors: [exception.message],
+      errors: [ exception.message ],
       status: :forbidden,
       error_code: "FORBIDDEN"
     )

@@ -15,8 +15,7 @@ class DashboardController < ApplicationController
       missing_phone: conversations.missing_phone.count,
       missing_city: conversations.missing_city.count,
       latest_webhook_at: IncomingWebhook.maximum(:received_at),
-      active_policy: MessagingPolicy.active.order(updated_at: :desc).first,
-      active_profile: PromptProfile.active.order(updated_at: :desc).first
+      sending: DmSetting.current.send_replies?
     }
 
     @recent_conversations = conversations.ordered_by_last_message.limit(10)

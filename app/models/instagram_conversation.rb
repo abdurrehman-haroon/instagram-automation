@@ -9,25 +9,17 @@ class InstagramConversation < ApplicationRecord
     "product_reference_value" => nil,
     "product_reference_metadata" => {},
     "image_description" => nil,
-    "uk_link_request_count" => 0,
     "customer_details" => {
       "phone" => nil,
       "city" => nil,
-      "size" => nil,
-      "variation" => nil
+      "size" => nil
     },
-    "faq_topics_asked" => [],
     "buyer_intent_strength" => "none",
-    "intake_path" => "unknown",
     "language" => "unknown",
-    "last_objective" => nil,
-    "last_asked_detail" => nil,
-    "asked_details" => [],
     "refused" => [],
     "ask_counts" => {},
     "last_asked" => nil,
     "inappropriate_quiet" => false,
-    "last_plan_reason" => nil,
     "routing_status" => "awaiting_customer",
     "human_review_recommended" => false,
     "ready_for_human_followup" => false
@@ -60,7 +52,7 @@ class InstagramConversation < ApplicationRecord
     awaiting_customer
     soft_closed
   ].freeze
-  BUYER_INTENT_STRENGTHS = %w[none weak strong].freeze
+  BUYER_INTENT_STRENGTHS = %w[none strong].freeze
 
   WORKFLOW_STATUS_BY_ROUTING = {
     "needs_reference" => "needs_reference",
@@ -116,7 +108,8 @@ class InstagramConversation < ApplicationRecord
 
   def self.normalize_conversation_state(value)
     source = value.is_a?(Hash) ? value.deep_stringify_keys : {}
-    state = default_conversation_state.deep_merge(source)
+    # Only known keys are kept, so ones from older designs disappear when a conversation is next saved.
+    state = default_conversation_state.deep_merge(source.slice(*DEFAULT_CONVERSATION_STATE.keys))
 
     state["conversation_kind"] = normalize_enum(
       value: state["conversation_kind"],
@@ -147,31 +140,21 @@ class InstagramConversation < ApplicationRecord
     if %w[external_link instagram_reference].include?(state["product_reference_type"]) && state["product_reference_value"].present?
       state["conversation_kind"] = "product_intake"
     end
-    state["faq_topics_asked"] = Array(state["faq_topics_asked"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
-    state["asked_details"] = Array(state["asked_details"]).map { |item| item.to_s.strip }.reject(&:blank?).uniq
     state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq
     state["ask_counts"] = state["ask_counts"].is_a?(Hash) ? state["ask_counts"].transform_values(&:to_i) : {}
     state["inappropriate_quiet"] = ActiveModel::Type::Boolean.new.cast(state["inappropriate_quiet"]) || false
-    state["uk_link_request_count"] = [ state["uk_link_request_count"].to_i, 0 ].max
     state["buyer_intent_strength"] = normalize_enum(
       value: state["buyer_intent_strength"],
       allowed: BUYER_INTENT_STRENGTHS,
       fallback: "none"
     )
-    state["intake_path"] = state["intake_path"].to_s.strip.presence || "unknown"
-    state["intake_path"] = "custom_order" if state["product_reference_type"] == "external_link"
-    state["intake_path"] = "instagram_item" if state["product_reference_type"] == "instagram_reference"
     state["language"] = state["language"].to_s.strip.presence || "unknown"
-    state["last_objective"] = state["last_objective"].to_s.strip.presence
-    state["last_asked_detail"] = state["last_asked_detail"].to_s.strip.presence
-    state["last_plan_reason"] = state["last_plan_reason"].to_s.strip.presence
 
     details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
     details = default_conversation_state["customer_details"].deep_dup.merge(details)
     details["phone"] = details["phone"].to_s.strip.presence
     details["city"] = details["city"].to_s.strip.presence
     details["size"] = details["size"].to_s.strip.presence
-    details["variation"] = details["variation"].to_s.strip.presence
     state["customer_details"] = details
 
     state["human_review_recommended"] = ActiveModel::Type::Boolean.new.cast(state["human_review_recommended"])
@@ -182,10 +165,6 @@ class InstagramConversation < ApplicationRecord
 
   def title
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
-  end
-
-  def handoff?
-    handoff_active?
   end
 
   def active_status!
@@ -233,10 +212,6 @@ class InstagramConversation < ApplicationRecord
 
   def latest_customer_message
     instagram_messages.customer_scope.inbound_scope.recent_first.first
-  end
-
-  def recent_messages_for_ai(limit:)
-    instagram_messages.ordered_chronologically.limit(limit)
   end
 
   def mark_ai_batch_until!(timestamp)

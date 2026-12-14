@@ -17,11 +17,11 @@ class MakeStatusesPolymorphicAndDropFlows < ActiveRecord::Migration[8.0]
     change_column_null :statuses, :statusable_type, false
     change_column_null :statuses, :statusable_id, false
 
-    add_index :statuses, [:statusable_type, :statusable_id, :slug], unique: true, name: "index_statuses_on_statusable_and_slug"
-    add_index :statuses, [:statusable_type, :statusable_id, :position], name: "index_statuses_on_statusable_and_position"
+    add_index :statuses, [ :statusable_type, :statusable_id, :slug ], unique: true, name: "index_statuses_on_statusable_and_slug"
+    add_index :statuses, [ :statusable_type, :statusable_id, :position ], name: "index_statuses_on_statusable_and_position"
 
-    remove_index :statuses, [:flow_id, :slug] if index_exists?(:statuses, [:flow_id, :slug])
-    remove_index :statuses, [:flow_id, :position] if index_exists?(:statuses, [:flow_id, :position])
+    remove_index :statuses, [ :flow_id, :slug ] if index_exists?(:statuses, [ :flow_id, :slug ])
+    remove_index :statuses, [ :flow_id, :position ] if index_exists?(:statuses, [ :flow_id, :position ])
     remove_index :statuses, :flow_id if index_exists?(:statuses, :flow_id)
 
     remove_reference :statuses, :flow, foreign_key: true if column_exists?(:statuses, :flow_id)

@@ -31,7 +31,7 @@ class AddSalesAssistantFlowTables < ActiveRecord::Migration[8.0]
     add_index :instagram_messages, :source
     add_index :instagram_messages, :role
     add_index :instagram_messages, :external_message_id
-    add_index :instagram_messages, [:instagram_account_id, :external_message_id], unique: true, where: "external_message_id IS NOT NULL", name: "idx_instagram_messages_account_external_id"
+    add_index :instagram_messages, [ :instagram_account_id, :external_message_id ], unique: true, where: "external_message_id IS NOT NULL", name: "idx_instagram_messages_account_external_id"
 
     reversible do |dir|
       dir.up do

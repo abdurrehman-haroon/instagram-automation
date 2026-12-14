@@ -1,0 +1,3 @@
+<%= render "shared/ui/field", label: label, id: "dm_setting_#{field}", hint: local_assigns[:hint] do %>
+  <%= f.number_field field, min: 0, class: "input" %>
+<% end %>

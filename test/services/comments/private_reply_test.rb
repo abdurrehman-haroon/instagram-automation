@@ -39,7 +39,7 @@ module Comments
       create_conversation!(ig_id: "user-1", handoff_active: true, handoff_at: Time.current)
       assert_equal [ "/c1/replies" ], process_comment("price?").pluck(:path)
 
-      MessagingPolicy.create!(key: "default", version: 99, name: "No DMs", is_active: true, policy: { "comment_private_replies" => false })
+      DmSetting.current.update!(comment_private_replies: false)
       assert_equal [ "/c2/replies" ], process_comment("price?", id: "c2", from: "user-2").pluck(:path)
     end
 

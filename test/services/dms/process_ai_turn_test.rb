@@ -217,8 +217,7 @@ module Dms
         "customer_details" => {
           "phone" => nil,
           "city" => nil,
-          "size" => nil,
-          "variation" => nil
+          "size" => nil
         }
       )
 
@@ -244,8 +243,7 @@ module Dms
         "customer_details" => {
           "phone" => "+923000000000",
           "city" => "Karachi",
-          "size" => nil,
-          "variation" => nil
+          "size" => nil
         }
       )
 
@@ -340,7 +338,7 @@ module Dms
         "product_reference_type" => "external_link",
         "product_reference_value" => "https://www.example.co.uk/item",
         "buyer_intent_strength" => "strong",
-        "customer_details" => { "phone" => "+923000000000", "city" => "Karachi", "size" => nil, "variation" => nil }
+        "customer_details" => { "phone" => "+923000000000", "city" => "Karachi", "size" => nil }
       )
     end
 

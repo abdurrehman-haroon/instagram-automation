@@ -89,10 +89,6 @@ class InstagramComment < ApplicationRecord
     payload["action"].to_s.strip.presence
   end
 
-  def business_echo?(account)
-    commenter_id.present? && commenter_id == account&.ig_user_id.to_s
-  end
-
   def reply_thread?
     parent_comment_id.present?
   end

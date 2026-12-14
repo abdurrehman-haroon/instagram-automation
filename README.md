@@ -47,7 +47,7 @@ Replies can carry Instagram quick-reply buttons, edited on the dashboard's Butto
 
 ### DM settings
 
-The single row in `dm_settings` holds how long to wait for more messages before replying and which AI models to use, in order (the next is used while Groq rate-limits one), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, and the voice note settings. `db/seeds/dm_settings.rb` creates it.
+Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent, how long to wait for more messages before replying and which AI models to use, in order (the next is used while Groq rate-limits one), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
 
 ### Voice notes
 
@@ -55,7 +55,7 @@ Voice notes are turned into text with Groq's Whisper before the AI turn (`Ai::Vo
 
 ### Comments
 
-`Comments::ProcessInbound` acts only on questions and buying signals (`Comments::ReplyPlanner`), using fixed templates and no AI. It sends the commenter a DM (`Comments::PrivateReply`) and a short public reply pointing to it. If Meta refuses the DM, the public reply asks them to DM instead. Turn DMs off with `comment_private_replies: false` in the messaging policy.
+`Comments::ProcessInbound` acts only on questions and buying signals (`Comments::ReplyPlanner`), using fixed templates and no AI. It sends the commenter a DM (`Comments::PrivateReply`) and a short public reply pointing to it. If Meta refuses the DM, the public reply asks them to DM instead. Turn these DMs off on the DM settings page.
 
 Meta allows one DM per comment, within 7 days, and nothing more until the person answers.
 
@@ -75,7 +75,7 @@ Instagram's own automated replies (such as instant or away messages) look the sa
 
 ### Dry run
 
-Set `INSTAGRAM_SEND_REPLIES=false`, which overrides everything, or set `default_send_mode` to `dry_run` in the active messaging policy. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
+Set `INSTAGRAM_SEND_REPLIES=false`, which overrides everything, or untick "Send replies to Instagram" on the DM settings page. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
 
 ## Security and privacy
 

@@ -1,8 +1,7 @@
 module Dms
   class Recorder
-    def initialize(account: InstagramAccount.singleton, policy_resolver: Policy::Resolve.new)
+    def initialize(account: InstagramAccount.singleton)
       @account = account
-      @policy_resolver = policy_resolver
     end
 
     def record_inbound!(webhook:)
@@ -107,7 +106,7 @@ module Dms
         payload: response_payload
       )
       message.save!
-      message.record_llm_metadata!(llm_metadata) if messaging_policy.data.fetch("record_llm_metadata")
+      message.record_llm_metadata!(llm_metadata)
 
       conversation_attributes = { last_message_at: timestamp }
       conversation_attributes[:last_human_message_at] = timestamp if role.to_s == "human"
@@ -119,7 +118,7 @@ module Dms
 
     private
 
-    attr_reader :account, :policy_resolver
+    attr_reader :account
 
     def upsert_contact!(sender_id:, timestamp:, payload:)
       result = InstagramContact.upsert_from_instagram_identity!(
@@ -136,7 +135,7 @@ module Dms
       InstagramConversation.find_or_initialize_by(instagram_contact: contact).tap do |conversation|
         conversation.platform_conversation_id ||= entry&.fetch("id", nil).to_s.presence
         conversation.started_at ||= timestamp || Time.current
-        conversation.last_message_at = [conversation.last_message_at, timestamp].compact.max || Time.current
+        conversation.last_message_at = [ conversation.last_message_at, timestamp ].compact.max || Time.current
         conversation.payload = payload if conversation.payload.blank? || conversation.payload == {}
         conversation.save!
       end
@@ -191,10 +190,6 @@ module Dms
       end
 
       conversation.update!(attributes)
-    end
-
-    def messaging_policy
-      @messaging_policy ||= policy_resolver.messaging_policy
     end
 
     def status_for_slug!(slug)

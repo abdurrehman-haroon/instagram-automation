@@ -49,10 +49,10 @@ class RefactorInstagramMessagesForStatusableAndMetadata < ActiveRecord::Migratio
 
   def ensure_message_statuses!(owner_id)
     rows = [
-      ["Message Received", "message_received", 110],
-      ["Message Sent", "message_sent", 120],
-      ["Message Failed", "message_failed", 130],
-      ["Message Draft", "message_draft", 140]
+      [ "Message Received", "message_received", 110 ],
+      [ "Message Sent", "message_sent", 120 ],
+      [ "Message Failed", "message_failed", 130 ],
+      [ "Message Draft", "message_draft", 140 ]
     ]
 
     rows.each do |name, slug, position|
@@ -129,7 +129,7 @@ class RefactorInstagramMessagesForStatusableAndMetadata < ActiveRecord::Migratio
 
   def remove_indexes_for_column!(table, column_name)
     indexes(table)
-      .select { |index| index.columns == [column_name.to_s] }
+      .select { |index| index.columns == [ column_name.to_s ] }
       .each { |index| remove_index(table, name: index.name) }
   end
 end

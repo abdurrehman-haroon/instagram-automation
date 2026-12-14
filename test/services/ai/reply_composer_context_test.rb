@@ -44,6 +44,18 @@ module Ai
       Sidekiq.redis { |redis| redis.call("DEL", *DmSetting.current.ai_models.map { |model| Ai::ModelLimits::KEY_PREFIX + model }) }
     end
 
+    test "a reply that broke the JSON schema is retried on the next model" do
+      create_dm!(@conversation, :customer, "hello")
+      broken = Faraday::BadRequestError.new("bad", { status: 400, body: { "error" => { "code" => "json_validate_failed" } }.to_s })
+      other = Faraday::BadRequestError.new("bad", { status: 400, body: "context_length_exceeded" })
+
+      requests, result = compose_all { |request| request[:model] == "openai/gpt-oss-120b" ? raise(broken) : reply }
+      assert_equal %w[openai/gpt-oss-120b openai/gpt-oss-20b], requests.pluck(:model)
+      assert_equal "openai/gpt-oss-20b", result.dig("llm_metadata", "model")
+
+      assert_raises(Faraday::BadRequestError) { compose_all { raise other } }
+    end
+
     test "when every model is rate-limited, the last limit reaches the job" do
       create_dm!(@conversation, :customer, "hello")
       limit = Faraday::TooManyRequestsError.new("busy", { status: 429, headers: { "retry-after" => "5" } })

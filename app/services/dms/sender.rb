@@ -1,9 +1,8 @@
 module Dms
   class Sender
-    def initialize(conversation:, account: InstagramAccount.singleton, messaging_policy: nil, recorder: nil)
+    def initialize(conversation:, account: InstagramAccount.singleton, recorder: nil)
       @conversation = conversation
       @account = account
-      @messaging_policy = messaging_policy || Policy::Resolve.new.messaging_policy
       @recorder = recorder || Dms::Recorder.new(account: account)
     end
 
@@ -44,10 +43,10 @@ module Dms
 
     private
 
-    attr_reader :account, :conversation, :message_type, :messaging_policy, :recorder
+    attr_reader :account, :conversation, :message_type, :recorder
 
     def live_send?
-      messaging_policy.data.fetch("default_send_mode") == "live"
+      DmSetting.current.send_replies?
     end
 
     def send_live_reply!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:)
@@ -124,8 +123,6 @@ module Dms
 
     def enriched_metadata(metadata:, quick_replies:)
       result = metadata || {}
-      return result unless messaging_policy.data.fetch("include_quick_reply_titles")
-
       result.merge(
         "quick_reply_titles" => Array(quick_replies).map { |item| item["title"] || item[:title] }.compact
       )

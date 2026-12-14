@@ -40,7 +40,7 @@ class ActiveSupport::TestCase
   end
 
   def with_env(values)
-    old_values = values.keys.to_h { |key| [key, ENV[key]] }
+    old_values = values.keys.to_h { |key| [ key, ENV[key] ] }
     values.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
     yield
   ensure

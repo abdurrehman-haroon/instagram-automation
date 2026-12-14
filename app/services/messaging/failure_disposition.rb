@@ -13,4 +13,3 @@ module Messaging
     end
   end
 end
-

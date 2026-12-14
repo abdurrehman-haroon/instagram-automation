@@ -5,18 +5,6 @@ module ApplicationHelper
     value.to_s
   end
 
-  def json_preview(value, length: 120)
-    text = value.is_a?(String) ? value : pretty_json(value)
-    text = text.to_s.gsub(/\s+/, " ").strip
-    text.length > length ? "#{text[0, length]}..." : text
-  end
-
-  def safe_json_parse(text)
-    JSON.parse(text)
-  rescue JSON::ParserError
-    nil
-  end
-
   def active_nav_class(paths)
     current = request.path
     match = Array(paths).any? { |path| current.start_with?(path) }

@@ -183,39 +183,17 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
     assert_equal initial_count + 1, conversation.status_transitions.count
   end
 
-  test "policy profile resolver still returns retained config tables" do
-    MessagingPolicy.where(key: "default").update_all(is_active: false)
-    PromptProfile.where(key: "default").update_all(is_active: false)
+  test "INSTAGRAM_SEND_REPLIES=false stops sending even when the saved setting is on" do
+    settings = DmSetting.current
+    settings.update!(send_replies: true)
 
-    MessagingPolicy.create!(
-      key: "default",
-      version: 99,
-      is_active: true,
-      name: "Test policy",
-      policy: { "default_send_mode" => "dry_run" }
-    )
-    PromptProfile.create!(
-      key: "default",
-      version: 99,
-      is_active: true,
-      name: "Test profile",
-      profile: { "max_context_messages" => 2 }
-    )
+    with_env("INSTAGRAM_SEND_REPLIES" => "false") { assert_not settings.send_replies? }
+    with_env("INSTAGRAM_SEND_REPLIES" => "true") { assert settings.send_replies? }
+    with_env("INSTAGRAM_SEND_REPLIES" => nil) { assert settings.send_replies? }
 
-    resolver = Policy::Resolve.new
-
-    assert_equal "dry_run", resolver.messaging_policy.data.fetch("default_send_mode")
-    assert_equal 2, resolver.prompt_profile.data.fetch("max_context_messages")
-  end
-
-  test "INSTAGRAM_SEND_REPLIES=false stops sending even when the saved policy is live" do
-    mode = -> { Policy::Resolve.new.messaging_policy.data.fetch("default_send_mode") }
-
-    with_env("INSTAGRAM_SEND_REPLIES" => "false") { assert_equal "dry_run", mode.call }
-    MessagingPolicy.create!(key: "default", version: 50, name: "Live", is_active: true, policy: { "default_send_mode" => "live" })
-    with_env("INSTAGRAM_SEND_REPLIES" => "false") { assert_equal "dry_run", mode.call }
-    with_env("INSTAGRAM_SEND_REPLIES" => "true") { assert_equal "live", mode.call }
-    with_env("INSTAGRAM_SEND_REPLIES" => nil) { assert_equal "live", mode.call }
+    settings.update!(send_replies: false)
+    with_env("INSTAGRAM_SEND_REPLIES" => "true") { assert_not settings.send_replies? }
+    assert_not settings.comment_private_replies?
   end
 
   private

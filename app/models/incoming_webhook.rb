@@ -3,10 +3,6 @@ class IncomingWebhook < ApplicationRecord
 
   scope :recent_first, -> { order(received_at: :desc, created_at: :desc) }
 
-  def dm?
-    event_type == "message"
-  end
-
   def event
     payload["event"].is_a?(Hash) ? payload["event"] : {}
   end

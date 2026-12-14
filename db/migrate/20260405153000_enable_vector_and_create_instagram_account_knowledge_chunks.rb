@@ -21,11 +21,11 @@ class EnableVectorAndCreateInstagramAccountKnowledgeChunks < ActiveRecord::Migra
     SQL
 
     add_index :instagram_account_knowledge_chunks,
-      [:instagram_account_id, :source_kind, :source_key],
+      [ :instagram_account_id, :source_kind, :source_key ],
       unique: true,
       name: "idx_account_knowledge_chunks_source"
     add_index :instagram_account_knowledge_chunks,
-      [:instagram_account_id, :source_kind, :position],
+      [ :instagram_account_id, :source_kind, :position ],
       name: "idx_account_knowledge_chunks_lookup"
   end
 

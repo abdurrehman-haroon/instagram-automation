@@ -41,7 +41,7 @@ class MovePayloadsToExternalLogs < ActiveRecord::Migration[8.0]
       end
     end
 
-    add_index :external_logs, [:loggable_type, :loggable_id], unique: true, name: "index_external_logs_on_loggable" unless index_name_exists?(:external_logs, "index_external_logs_on_loggable")
+    add_index :external_logs, [ :loggable_type, :loggable_id ], unique: true, name: "index_external_logs_on_loggable" unless index_name_exists?(:external_logs, "index_external_logs_on_loggable")
   end
 
   def add_external_log_reference!(table)

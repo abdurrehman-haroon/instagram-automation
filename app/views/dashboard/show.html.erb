@@ -16,8 +16,7 @@
 <div class="divider"></div>
 <%= render "shared/ui/card" do %>
   <%= render "shared/ui/section_header", title: "Active Runtime Config" %>
-  <p>Policy: <%= @metrics[:active_policy]&.key || "None" %> <%= @metrics[:active_policy]&.version ? "v#{@metrics[:active_policy].version}" : "" %></p>
-  <p>Prompt profile: <%= @metrics[:active_profile]&.key || "None" %> <%= @metrics[:active_profile]&.version ? "v#{@metrics[:active_profile].version}" : "" %></p>
+  <p>Replies: <%= @metrics[:sending] ? "sent to Instagram" : "saved as drafts, not sent" %></p>
 <% end %>
 
 <div class="divider"></div>

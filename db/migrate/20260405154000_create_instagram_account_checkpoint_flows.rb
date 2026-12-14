@@ -10,11 +10,11 @@ class CreateInstagramAccountCheckpointFlows < ActiveRecord::Migration[8.0]
     end
 
     add_index :instagram_account_checkpoint_flows,
-      [:instagram_account_id, :slug],
+      [ :instagram_account_id, :slug ],
       unique: true,
       name: "idx_account_checkpoint_flows_slug"
     add_index :instagram_account_checkpoint_flows,
-      [:instagram_account_id, :is_active],
+      [ :instagram_account_id, :is_active ],
       name: "idx_account_checkpoint_flows_active"
   end
 end

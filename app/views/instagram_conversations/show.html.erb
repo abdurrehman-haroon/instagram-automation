@@ -68,18 +68,19 @@
 <div class="grid-2">
   <%= render "shared/ui/card" do %>
     <h3>Lead State Summary</h3>
-    <p><strong>Intent:</strong> <%= @state_presenter.intent || "-" %></p>
-    <p><strong>Stage:</strong> <%= @state_presenter.stage || "-" %></p>
-    <p><strong>Product reference:</strong> <%= @state_presenter.product_reference || "-" %></p>
-    <% if (photo = @state_presenter.raw_json["image_description"]).present? %>
-      <p><strong>Photo (described by AI):</strong> <%= photo %></p>
+    <% state = @instagram_conversation.conversation_state %>
+    <p><strong>Lead:</strong> <%= @instagram_conversation.lead_level&.humanize || "-" %></p>
+    <p><strong>Stage:</strong> <%= state["stage"].humanize %></p>
+    <p><strong>Product:</strong> <%= [ state["product_reference_type"], state["product_reference_value"] ].compact.join(": ").presence || "-" %></p>
+    <% if state["image_description"].present? %>
+      <p><strong>Photo (described by AI):</strong> <%= state["image_description"] %></p>
     <% end %>
-    <p><strong>Missing fields:</strong> <%= @state_presenter.missing_fields.join(", ").presence || "-" %></p>
-    <p><strong>Next action:</strong> <%= @state_presenter.next_action || "-" %></p>
-    <p><strong>Handoff reason:</strong> <%= @state_presenter.handoff_reason || "-" %></p>
+    <p><strong>Missing:</strong> <%= %w[phone city].select { |detail| state.dig("customer_details", detail).blank? }.join(", ").presence || "-" %></p>
+    <p><strong>Refused:</strong> <%= state["refused"].join(", ").presence || "-" %></p>
+    <p><strong>Language:</strong> <%= state["language"].humanize %></p>
   <% end %>
 
-  <%= render "shared/ui/json_panel", title: "Raw conversation_state JSON", value: @state_presenter.raw_json %>
+  <%= render "shared/ui/json_panel", title: "Raw conversation_state JSON", value: @instagram_conversation.conversation_state %>
 </div>
 
 <div class="card timeline-card">

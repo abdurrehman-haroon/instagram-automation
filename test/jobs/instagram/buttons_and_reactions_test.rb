@@ -7,10 +7,10 @@ module Instagram
       @conversation = create_conversation!(ig_id: "customer-1")
     end
 
-    test "a tapped button is answered like a typed message" do
+    test "a tapped postback button is answered like a typed message" do
       webhook = create_webhook!({
         "sender" => { "id" => "customer-1" }, "timestamp" => (Time.current.to_f * 1000).to_i,
-        "postback" => { "mid" => "tap-1", "title" => "Delivery info", "payload" => "CITY:Lahore" }
+        "postback" => { "mid" => "tap-1", "title" => "Delivery info", "payload" => "btn:999999" }
       }, type: "postback", id: "tap-1")
       turns = []
       turn = Object.new
@@ -21,10 +21,6 @@ module Instagram
       end
 
       assert_equal [ "Delivery info" ], turns.map(&:content)
-      details = Workflow::Contacts::DetailExtractor.new(
-        inbound_batch: Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      ).call
-      assert_equal "Lahore", details["city_value"]
     end
 
     test "reactions are kept on the message and can be taken back" do

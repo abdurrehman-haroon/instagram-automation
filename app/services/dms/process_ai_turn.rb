@@ -12,7 +12,6 @@ module Dms
       @inbound_message = inbound_message
       @conversation = inbound_message.instagram_conversation
       @account = account
-      @policy_resolver = Policy::Resolve.new
     end
 
     def call
@@ -40,7 +39,6 @@ module Dms
           return Result.new(status: :suppressed)
         end
 
-        messaging_policy = policy_resolver.messaging_policy
         current_state = state_with_contact_details(conversation.conversation_state)
         details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
         business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
@@ -83,11 +81,7 @@ module Dms
         quick_replies = Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
 
         begin
-          Dms::Sender.new(
-            account: account,
-            conversation: conversation,
-            messaging_policy: messaging_policy
-          ).call(
+          Dms::Sender.new(account: account, conversation: conversation).call(
             reply_text: reply_text,
             metadata: metadata,
             quick_replies: quick_replies,
@@ -113,7 +107,7 @@ module Dms
 
     private
 
-    attr_reader :account, :conversation, :inbound_message, :policy_resolver
+    attr_reader :account, :conversation, :inbound_message
 
     def business_content
       @business_content ||= account.business_content || InstagramAccountBusinessContent.new(instagram_account: account)

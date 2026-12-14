@@ -5,6 +5,7 @@
   <%= link_to "Comments", instagram_comments_path, class: active_nav_class(["/instagram_comments"]) %>
   <%= link_to "Handoffs", handoffs_path, class: active_nav_class(["/handoffs"]) %>
   <%= link_to "Knowledge", config_business_content_path, class: active_nav_class(["/config/business_content"]) %>
+  <%= link_to "DM settings", edit_config_dm_settings_path, class: active_nav_class(["/config/dm_settings"]) %>
   <%= link_to "Buttons", config_quick_replies_path, class: active_nav_class(["/config/quick_replies"]) %>
   <%= link_to "Settings", instagram_settings_path, class: active_nav_class(["/instagram_settings"]) %>
 
@@ -12,8 +13,6 @@
   <div class="sidebar-nav-group">
     <p class="meta nav-section-title">Debug</p>
     <%= link_to "Webhooks", incoming_webhooks_path, class: active_nav_class(["/incoming_webhooks"]) %>
-    <%= link_to "Messaging Policies", config_messaging_policies_path, class: active_nav_class(["/config/messaging_policies"]) %>
-    <%= link_to "Prompt Profiles", config_prompt_profiles_path, class: active_nav_class(["/config/prompt_profiles"]) %>
     <%= link_to "Sidekiq", "/sidekiq", class: active_nav_class(["/sidekiq"]) %>
   </div>
 </nav>

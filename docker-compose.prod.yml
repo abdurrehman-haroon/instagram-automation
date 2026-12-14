@@ -15,8 +15,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    # Older databases need this image until migration 20261214140000 has run. After that, postgres:15 works too.
-    image: pgvector/pgvector:pg15
+    image: postgres:15
     env_file:
       - .env.production
     environment:

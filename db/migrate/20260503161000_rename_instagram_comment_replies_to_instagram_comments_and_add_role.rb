@@ -6,4 +6,3 @@ class RenameInstagramCommentRepliesToInstagramCommentsAndAddRole < ActiveRecord:
     add_index :instagram_comments, :role
   end
 end
-

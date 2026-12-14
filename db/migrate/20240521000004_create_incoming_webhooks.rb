@@ -16,7 +16,7 @@ class CreateIncomingWebhooks < ActiveRecord::Migration[8.0]
 
     add_index :incoming_webhooks, :received_at
     add_index :incoming_webhooks, :message_id
-    add_index :incoming_webhooks, [:source, :event_type]
-    add_index :incoming_webhooks, [:object_type, :entry_id]
+    add_index :incoming_webhooks, [ :source, :event_type ]
+    add_index :incoming_webhooks, [ :object_type, :entry_id ]
   end
 end

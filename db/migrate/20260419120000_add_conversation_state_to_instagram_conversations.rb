@@ -67,4 +67,3 @@ class AddConversationStateToInstagramConversations < ActiveRecord::Migration[8.0
     remove_column :instagram_conversations, :conversation_state
   end
 end
-

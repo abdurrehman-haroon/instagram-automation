@@ -185,7 +185,7 @@ Build A, B, C, D, one at a time, each reviewed before the next. Try each in dry 
 
 ## Settings
 
-All of these live in the single `dm_settings` row, created by `db/seeds/dm_settings.rb`:
+All of these live in the single `dm_settings` row, edited on the DM settings page and created by `db/seeds/dm_settings.rb`:
 
 | Setting | Default |
 |---|---|
@@ -200,3 +200,7 @@ All of these live in the single `dm_settings` row, created by `db/seeds/dm_setti
 | `voice_notes_enabled` | true |
 | `voice_models` | whisper-large-v3-turbo, whisper-large-v3 |
 | `voice_note_max_megabytes` | 3 |
+| `quick_replies_enabled` | true |
+| `send_replies`, `comment_private_replies` | true, true |
+| `max_context_messages` | 6 |
+| `assistant_rules` | none |

@@ -13,4 +13,3 @@ class CreateInstagramCommentReplies < ActiveRecord::Migration[8.0]
     add_index :instagram_comment_replies, :comment_id, unique: true
   end
 end
-

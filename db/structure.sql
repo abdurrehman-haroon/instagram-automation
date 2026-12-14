@@ -154,6 +154,10 @@ CREATE TABLE public.dm_settings (
     time_zone character varying DEFAULT 'Asia/Karachi'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    send_replies boolean DEFAULT true NOT NULL,
+    comment_private_replies boolean DEFAULT true NOT NULL,
+    max_context_messages integer DEFAULT 6 NOT NULL,
+    assistant_rules text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT dm_settings_single_row CHECK ((id = 1))
 );
 
@@ -381,7 +385,6 @@ CREATE TABLE public.instagram_contacts (
     ig_scoped_user_id character varying NOT NULL,
     username character varying,
     name character varying,
-    profile_picture_url character varying,
     last_seen_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
@@ -434,7 +437,7 @@ CREATE TABLE public.instagram_conversations (
     team_alerted_at timestamp(6) without time zone,
     lead_level character varying,
     follow_up_sent_at timestamp(6) without time zone,
-    CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY ((ARRAY['interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
+    CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY (ARRAY[('interested'::character varying)::text, ('contactable'::character varying)::text, ('ready'::character varying)::text])))
 );
 
 
@@ -501,7 +504,6 @@ CREATE TABLE public.instagram_messages (
     platform_message_id character varying,
     direction character varying NOT NULL,
     sent_at timestamp(6) without time zone,
-    read_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     role character varying NOT NULL,
@@ -516,7 +518,7 @@ CREATE TABLE public.instagram_messages (
     voice_transcript text,
     message_type character varying DEFAULT 'text'::character varying NOT NULL,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
-    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY ((ARRAY['button_tap'::character varying, 'voice_note'::character varying, 'image'::character varying, 'video'::character varying, 'story_reply'::character varying, 'story_mention'::character varying, 'shared_post'::character varying, 'file'::character varying, 'text'::character varying, 'follow_up'::character varying, 'other'::character varying])::text[]))),
+    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY (ARRAY[('button_tap'::character varying)::text, ('voice_note'::character varying)::text, ('image'::character varying)::text, ('video'::character varying)::text, ('story_reply'::character varying)::text, ('story_mention'::character varying)::text, ('shared_post'::character varying)::text, ('file'::character varying)::text, ('text'::character varying)::text, ('follow_up'::character varying)::text, ('other'::character varying)::text]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
 
@@ -538,78 +540,6 @@ CREATE SEQUENCE public.instagram_messages_id_seq
 --
 
 ALTER SEQUENCE public.instagram_messages_id_seq OWNED BY public.instagram_messages.id;
-
-
---
--- Name: messaging_policies; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.messaging_policies (
-    id bigint NOT NULL,
-    key character varying NOT NULL,
-    version integer DEFAULT 1 NOT NULL,
-    is_active boolean DEFAULT false NOT NULL,
-    name character varying,
-    description text,
-    policy jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
-);
-
-
---
--- Name: messaging_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.messaging_policies_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: messaging_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.messaging_policies_id_seq OWNED BY public.messaging_policies.id;
-
-
---
--- Name: prompt_profiles; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.prompt_profiles (
-    id bigint NOT NULL,
-    key character varying NOT NULL,
-    version integer DEFAULT 1 NOT NULL,
-    is_active boolean DEFAULT false NOT NULL,
-    name character varying,
-    description text,
-    profile jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
-);
-
-
---
--- Name: prompt_profiles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.prompt_profiles_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: prompt_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.prompt_profiles_id_seq OWNED BY public.prompt_profiles.id;
 
 
 --
@@ -786,20 +716,6 @@ ALTER TABLE ONLY public.instagram_messages ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
--- Name: messaging_policies id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_policies ALTER COLUMN id SET DEFAULT nextval('public.messaging_policies_id_seq'::regclass);
-
-
---
--- Name: prompt_profiles id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.prompt_profiles ALTER COLUMN id SET DEFAULT nextval('public.prompt_profiles_id_seq'::regclass);
-
-
---
 -- Name: status_transitions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -926,22 +842,6 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
--- Name: messaging_policies messaging_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.messaging_policies
-    ADD CONSTRAINT messaging_policies_pkey PRIMARY KEY (id);
-
-
---
--- Name: prompt_profiles prompt_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.prompt_profiles
-    ADD CONSTRAINT prompt_profiles_pkey PRIMARY KEY (id);
-
-
---
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -980,13 +880,6 @@ CREATE INDEX idx_instagram_messages_reply_link ON public.instagram_messages USIN
 
 
 --
--- Name: idx_messaging_policies_active_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_messaging_policies_active_key ON public.messaging_policies USING btree (key) WHERE (is_active = true);
-
-
---
 -- Name: idx_on_instagram_account_id_3cc835a303; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -998,13 +891,6 @@ CREATE UNIQUE INDEX idx_on_instagram_account_id_3cc835a303 ON public.instagram_a
 --
 
 CREATE INDEX idx_on_instagram_conversation_id_message_type_17f187952b ON public.instagram_messages USING btree (instagram_conversation_id, message_type);
-
-
---
--- Name: idx_prompt_profiles_active_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_prompt_profiles_active_key ON public.prompt_profiles USING btree (key) WHERE (is_active = true);
 
 
 --
@@ -1358,34 +1244,6 @@ CREATE INDEX index_instagram_messages_on_status_id ON public.instagram_messages 
 
 
 --
--- Name: index_messaging_policies_on_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_messaging_policies_on_key ON public.messaging_policies USING btree (key);
-
-
---
--- Name: index_messaging_policies_on_key_and_version; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX index_messaging_policies_on_key_and_version ON public.messaging_policies USING btree (key, version);
-
-
---
--- Name: index_prompt_profiles_on_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_prompt_profiles_on_key ON public.prompt_profiles USING btree (key);
-
-
---
--- Name: index_prompt_profiles_on_key_and_version; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX index_prompt_profiles_on_key_and_version ON public.prompt_profiles USING btree (key, version);
-
-
---
 -- Name: index_status_transitions_on_changed_by_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1641,6 +1499,8 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261215090600'),
+('20261215090500'),
 ('20261215090400'),
 ('20261215090300'),
 ('20261215090200'),

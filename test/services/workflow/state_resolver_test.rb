@@ -65,10 +65,11 @@ module Workflow
         "intake_path" => "unknown"
       )
 
+      assert_not state.key?("intake_path"), "keys from older designs are dropped"
+
       assert_equal "product_intake", state.fetch("conversation_kind")
       assert_equal "external_link", state.fetch("product_reference_type")
       assert_equal amazon_url, state.fetch("product_reference_value")
-      assert_equal "custom_order", state.fetch("intake_path")
     end
 
     test "syncs workflow stage to conversation status and disposition" do

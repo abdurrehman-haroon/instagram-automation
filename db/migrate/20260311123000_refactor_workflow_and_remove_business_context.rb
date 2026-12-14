@@ -17,8 +17,8 @@ class RefactorWorkflowAndRemoveBusinessContext < ActiveRecord::Migration[8.0]
       t.boolean :requires_disposition, null: false, default: false
       t.timestamps
     end
-    add_index :statuses, [:flow_id, :slug], unique: true
-    add_index :statuses, [:flow_id, :position]
+    add_index :statuses, [ :flow_id, :slug ], unique: true
+    add_index :statuses, [ :flow_id, :position ]
 
     create_table :dispositions do |t|
       t.references :status, null: false, foreign_key: true
@@ -28,8 +28,8 @@ class RefactorWorkflowAndRemoveBusinessContext < ActiveRecord::Migration[8.0]
       t.boolean :is_active, null: false, default: true
       t.timestamps
     end
-    add_index :dispositions, [:status_id, :slug], unique: true
-    add_index :dispositions, [:status_id, :position]
+    add_index :dispositions, [ :status_id, :slug ], unique: true
+    add_index :dispositions, [ :status_id, :position ]
 
     create_table :status_transitions do |t|
       t.string :statusable_type, null: false
@@ -42,7 +42,7 @@ class RefactorWorkflowAndRemoveBusinessContext < ActiveRecord::Migration[8.0]
       t.text :notes
       t.timestamps
     end
-    add_index :status_transitions, [:statusable_type, :statusable_id, :created_at], name: "idx_status_transitions_statusable_created_at"
+    add_index :status_transitions, [ :statusable_type, :statusable_id, :created_at ], name: "idx_status_transitions_statusable_created_at"
     add_index :status_transitions, :changed_by_id
 
     add_reference :instagram_conversations, :status, foreign_key: true
@@ -74,9 +74,9 @@ class RefactorWorkflowAndRemoveBusinessContext < ActiveRecord::Migration[8.0]
     SQL
 
     statuses = [
-      ["Active", "active", 10, true, false, true],
-      ["Escalated", "escalated", 20, false, false, false],
-      ["Closed", "closed", 30, false, true, false]
+      [ "Active", "active", 10, true, false, true ],
+      [ "Escalated", "escalated", 20, false, false, false ],
+      [ "Closed", "closed", 30, false, true, false ]
     ]
 
     status_ids = {}
@@ -97,21 +97,21 @@ class RefactorWorkflowAndRemoveBusinessContext < ActiveRecord::Migration[8.0]
     end
 
     active_dispositions = [
-      ["General", "general", 10],
-      ["Greeting", "greeting", 20],
-      ["FAQ", "faq", 30],
-      ["Product Inquiry", "product_inquiry", 40],
-      ["Pricing Request", "pricing_request", 50],
-      ["Financing Request", "financing_request", 60],
-      ["Location Request", "location_request", 70],
-      ["Human Request", "human_request", 80],
-      ["High Intent", "high_intent", 90],
-      ["Complaint", "complaint", 100]
+      [ "General", "general", 10 ],
+      [ "Greeting", "greeting", 20 ],
+      [ "FAQ", "faq", 30 ],
+      [ "Product Inquiry", "product_inquiry", 40 ],
+      [ "Pricing Request", "pricing_request", 50 ],
+      [ "Financing Request", "financing_request", 60 ],
+      [ "Location Request", "location_request", 70 ],
+      [ "Human Request", "human_request", 80 ],
+      [ "High Intent", "high_intent", 90 ],
+      [ "Complaint", "complaint", 100 ]
     ]
 
     closed_dispositions = [
-      ["Spam", "spam", 10],
-      ["Resolved", "resolved", 20]
+      [ "Spam", "spam", 10 ],
+      [ "Resolved", "resolved", 20 ]
     ]
 
     upsert_dispositions!(status_id: status_ids.fetch("active"), rows: active_dispositions)

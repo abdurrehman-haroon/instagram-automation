@@ -35,16 +35,4 @@ class InstagramContact < ApplicationRecord
 
     UpsertResult.new(contact: contact, created: created, missing_name: contact.name.blank?)
   end
-
-  def timeline_events
-    message_events = instagram_messages.map do |message|
-      { type: "message", record: message, occurred_at: message.best_timestamp }
-    end
-
-    comment_events = instagram_comments.map do |comment|
-      { type: "comment", record: comment, occurred_at: comment.event_timestamp || comment.created_at }
-    end
-
-    (message_events + comment_events).sort_by { |event| event[:occurred_at] || Time.zone.at(0) }.reverse
-  end
 end

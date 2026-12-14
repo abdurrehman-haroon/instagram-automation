@@ -76,8 +76,8 @@ module ActsAsStatusable
   def log_status_transition_change
     return unless previous_changes.key?("status_id") || previous_changes.key?("disposition_id")
 
-    status_change = previous_changes["status_id"] || [status_id, status_id]
-    disposition_change = previous_changes["disposition_id"] || [disposition_id, disposition_id]
+    status_change = previous_changes["status_id"] || [ status_id, status_id ]
+    disposition_change = previous_changes["disposition_id"] || [ disposition_id, disposition_id ]
 
     status_transitions.create!(
       from_status_id: status_change.first,

@@ -98,20 +98,8 @@ class InstagramMessage < ApplicationRecord
     best_timestamp
   end
 
-  def inbound_customer?
-    inbound? && customer?
-  end
-
   def failed?
     status&.slug == "message_failed"
-  end
-
-  def outbound_assistant?
-    outbound? && assistant?
-  end
-
-  def provider_payload
-    payload
   end
 
   def mark_received!

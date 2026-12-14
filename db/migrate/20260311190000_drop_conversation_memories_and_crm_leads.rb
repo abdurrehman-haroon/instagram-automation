@@ -41,4 +41,3 @@ class DropConversationMemoriesAndCrmLeads < ActiveRecord::Migration[8.0]
     add_index :crm_leads, :requested_handoff unless index_exists?(:crm_leads, :requested_handoff)
   end
 end
-

@@ -70,7 +70,7 @@ module Dms
 
       other.destroy!
       assert_nil DmQuickReply.from_payload("btn:#{other.id}")
-      assert_nil DmQuickReply.from_payload("CITY:Lahore")
+      assert_nil DmQuickReply.from_payload("Lahore")
     end
 
     test "labels must fit Instagram's limit" do

@@ -1,7 +1,6 @@
 module Workflow
   module Contacts
     class DetailExtractor
-      QUICK_REPLY_CITY_PREFIX = "CITY:".freeze
       # Only used for messages that also contain a phone number. Any other city still works when we ask for it.
       KNOWN_CITIES = {
         "Karachi" => %w[karachi khi کراچی],
@@ -94,7 +93,7 @@ module Workflow
       end
 
       def resolved_city_value
-        quick_reply_city || city_with_phone
+        city_with_phone
       end
 
       # Skipped when two cities are named, because we cannot tell which one is theirs.
@@ -113,24 +112,6 @@ module Workflow
           pattern = names.map { |name| Regexp.escape(name) }.join("|")
           city if text.to_s.match?(/(?<![[:alpha:]])(?:#{pattern})(?![[:alpha:]])/i)
         end
-      end
-
-      def quick_reply_city
-        @quick_reply_city ||= begin
-          payloads = Array(inbound_batch.messages).filter_map do |message|
-            message.payload.dig("message", "quick_reply", "payload").presence
-          end.uniq
-          return nil if payloads.size != 1
-
-          payload = payloads.first.to_s
-          return nil unless payload.start_with?(QUICK_REPLY_CITY_PREFIX)
-
-          normalize_city(payload.delete_prefix(QUICK_REPLY_CITY_PREFIX))
-        end
-      end
-
-      def normalize_city(value)
-        value.to_s.strip.squish.presence
       end
     end
   end

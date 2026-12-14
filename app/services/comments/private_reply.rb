@@ -30,8 +30,7 @@ module Comments
     attr_reader :account
 
     def enabled?
-      policy = Policy::Resolve.new.messaging_policy.data
-      policy.fetch("default_send_mode") == "live" && policy.fetch("comment_private_replies")
+      DmSetting.current.comment_private_replies?
     end
 
     def send_and_record!(comment:, contact:, topic:)

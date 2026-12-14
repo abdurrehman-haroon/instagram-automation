@@ -11,7 +11,7 @@ class CreateInstagramMessagingTables < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :instagram_contacts, [:instagram_account_id, :ig_scoped_user_id], unique: true, name: "index_instagram_contacts_on_account_and_igsid"
+    add_index :instagram_contacts, [ :instagram_account_id, :ig_scoped_user_id ], unique: true, name: "index_instagram_contacts_on_account_and_igsid"
     add_index :instagram_contacts, :last_seen_at
 
     create_table :instagram_conversations do |t|
@@ -25,7 +25,7 @@ class CreateInstagramMessagingTables < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :instagram_conversations, [:instagram_account_id, :instagram_contact_id], unique: true, name: "index_instagram_conversations_on_account_and_contact"
+    add_index :instagram_conversations, [ :instagram_account_id, :instagram_contact_id ], unique: true, name: "index_instagram_conversations_on_account_and_contact"
     add_index :instagram_conversations, :platform_conversation_id
     add_index :instagram_conversations, :last_message_at
 
@@ -47,9 +47,9 @@ class CreateInstagramMessagingTables < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :instagram_messages, [:instagram_account_id, :platform_message_id], unique: true, where: "platform_message_id IS NOT NULL", name: "index_instagram_messages_on_account_and_platform_id"
+    add_index :instagram_messages, [ :instagram_account_id, :platform_message_id ], unique: true, where: "platform_message_id IS NOT NULL", name: "index_instagram_messages_on_account_and_platform_id"
     add_index :instagram_messages, :sent_at
     add_index :instagram_messages, :event_type
-    add_index :instagram_messages, [:instagram_conversation_id, :sent_at], name: "index_instagram_messages_on_conversation_and_sent_at"
+    add_index :instagram_messages, [ :instagram_conversation_id, :sent_at ], name: "index_instagram_messages_on_conversation_and_sent_at"
   end
 end
