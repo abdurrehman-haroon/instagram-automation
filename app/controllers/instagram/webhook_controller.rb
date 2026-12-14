@@ -102,10 +102,12 @@ module Instagram
 
     def enqueue_message_event!(webhook:, event_type:)
       case event_type
-      when MESSAGE_EVENT_TYPE
+      when MESSAGE_EVENT_TYPE, "postback"
         Instagram::ProcessIncomingMessageJob.perform_later(webhook.id)
       when "comment"
         Instagram::ProcessIncomingCommentJob.perform_later(webhook.id)
+      when "reaction"
+        Instagram::ProcessReactionJob.perform_later(webhook.id)
       else
         return
       end
@@ -153,6 +155,8 @@ module Instagram
           event_type: detect_event_type(event)
         }
       when "comments"
+        # Meta's docs show the ID under either name.
+        value = value.merge("id" => value["id"].presence || value["comment_id"]).compact
         event = {
           "from" => value["from"],
           "media" => value["media"],

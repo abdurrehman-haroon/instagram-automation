@@ -105,7 +105,7 @@ module Dms
       recorder.record_outbound!(
         recipient_id: recipient_id,
         response_payload: {
-          "message_id" => "failed-#{SecureRandom.hex(8)}",
+          "message_id" => "failed-#{reply_to_platform_message_id || SecureRandom.hex(8)}",
           "error" => error_message,
           "quick_replies" => quick_replies
         }.compact,

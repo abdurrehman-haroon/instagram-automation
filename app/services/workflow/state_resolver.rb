@@ -45,6 +45,7 @@ module Workflow
       state["product_reference_type"] = resolved_reference_type(facts: facts)
       state["product_reference_value"] = resolved_reference_value(facts: facts)
       state["product_reference_metadata"] = resolved_reference_metadata(type: state["product_reference_type"], value: state["product_reference_value"])
+      state["image_description"] = facts["image_description"] || state["image_description"]
       state["uk_link_request_count"] = uk_link_request_count
       state["uk_link_request_count"] += 1 if reply_objective == "request_uk_link_for_custom_order"
       state["buyer_intent_strength"] = resolved_buyer_intent_strength(facts: facts)
@@ -128,6 +129,7 @@ module Workflow
         "city" => source["city"].to_s.strip.presence,
         "size" => source["size"].to_s.strip.presence,
         "variation" => source["variation"].to_s.strip.presence,
+        "image_description" => source["image_description"].to_s.strip.presence,
         "customer_ready_for_followup" => ActiveModel::Type::Boolean.new.cast(source["customer_ready_for_followup"])
       }
     end

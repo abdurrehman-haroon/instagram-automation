@@ -156,6 +156,25 @@ module Instagram
       assert_equal "price?", webhook.comment_payload.fetch("text")
     end
 
+    test "button taps and reactions are processed" do
+      events = [
+        { "sender" => { "id" => "u1" }, "postback" => { "mid" => "tap-1", "title" => "Order" } },
+        { "sender" => { "id" => "u1" }, "reaction" => { "mid" => "m1", "action" => "react", "emoji" => "❤️" } }
+      ]
+      body = { object: "instagram", entry: [ { id: "entry-1", messaging: events } ] }.to_json
+
+      with_env("META_WEBHOOK_APP_SECRET" => "secret") do
+        post "/webhooks/meta/instagram", params: body, headers: {
+          "CONTENT_TYPE" => "application/json",
+          "X-Hub-Signature-256" => "sha256=#{OpenSSL::HMAC.hexdigest("SHA256", "secret", body)}"
+        }
+      end
+
+      assert_response :success
+      assert_enqueued_with(job: ProcessIncomingMessageJob, args: [ IncomingWebhook.find_by!(event_type: "postback").id ])
+      assert_enqueued_with(job: ProcessReactionJob, args: [ IncomingWebhook.find_by!(event_type: "reaction").id ])
+    end
+
     private
 
     def payload

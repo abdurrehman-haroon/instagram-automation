@@ -40,6 +40,39 @@ CREATE TABLE public.ar_internal_metadata (
 
 
 --
+-- Name: data_deletion_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.data_deletion_requests (
+    id bigint NOT NULL,
+    confirmation_code character varying NOT NULL,
+    meta_user_id character varying NOT NULL,
+    account_disconnected boolean DEFAULT false NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: data_deletion_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.data_deletion_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: data_deletion_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.data_deletion_requests_id_seq OWNED BY public.data_deletion_requests.id;
+
+
+--
 -- Name: dispositions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -233,7 +266,10 @@ CREATE TABLE public.instagram_accounts (
     facebook_page_id character varying,
     page_access_token text,
     email character varying,
-    password_digest character varying
+    password_digest character varying,
+    meta_user_id character varying,
+    connection_error character varying,
+    connection_alerted_at timestamp(6) without time zone
 );
 
 
@@ -280,7 +316,8 @@ CREATE TABLE public.instagram_comments (
     commenter_id character varying,
     commenter_username character varying,
     comment_text text,
-    instagram_contact_id bigint
+    instagram_contact_id bigint,
+    private_reply_sent_at timestamp(6) without time zone
 );
 
 
@@ -361,7 +398,8 @@ CREATE TABLE public.instagram_conversations (
     last_human_message_at timestamp(6) without time zone,
     ai_batch_until timestamp(6) without time zone,
     last_ai_processed_message_id bigint,
-    conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL
+    conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    team_alerted_at timestamp(6) without time zone
 );
 
 
@@ -439,6 +477,7 @@ CREATE TABLE public.instagram_messages (
     external_log_id bigint,
     in_reply_to_platform_message_id character varying,
     error_message text,
+    reaction character varying,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
@@ -618,6 +657,13 @@ ALTER SEQUENCE public.statuses_id_seq OWNED BY public.statuses.id;
 
 
 --
+-- Name: data_deletion_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.data_deletion_requests ALTER COLUMN id SET DEFAULT nextval('public.data_deletion_requests_id_seq'::regclass);
+
+
+--
 -- Name: dispositions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -728,6 +774,14 @@ ALTER TABLE ONLY public.statuses ALTER COLUMN id SET DEFAULT nextval('public.sta
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: data_deletion_requests data_deletion_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.data_deletion_requests
+    ADD CONSTRAINT data_deletion_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -919,6 +973,13 @@ CREATE UNIQUE INDEX idx_prompt_profiles_active_key ON public.prompt_profiles USI
 --
 
 CREATE INDEX idx_status_transitions_statusable_created_at ON public.status_transitions USING btree (statusable_type, statusable_id, created_at);
+
+
+--
+-- Name: index_data_deletion_requests_on_confirmation_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_data_deletion_requests_on_confirmation_code ON public.data_deletion_requests USING btree (confirmation_code);
 
 
 --
@@ -1542,6 +1603,9 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214130000'),
+('20261214121000'),
+('20261214120000'),
 ('20260607000000'),
 ('20260511120000'),
 ('20260510120000'),

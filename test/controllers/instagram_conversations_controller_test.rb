@@ -37,6 +37,53 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert response.body.index(new_message.content) < response.body.index(old_message.content)
   end
 
+  test "show labels replies that were not sent" do
+    contact = InstagramContact.create!(ig_scoped_user_id: "failed-reply-contact")
+    conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)
+    message = create_message!(conversation: conversation, content: "reply that failed", received_at: 1.hour.ago)
+    get instagram_conversation_path(conversation)
+    assert_not_includes response.body, "Not sent"
+
+    failed = InstagramMessage.status_by_slug!("message_failed")
+    message.update!(direction: "outbound", role: "assistant", status: failed, disposition: failed.dispositions.find_by!(slug: "token_error"))
+    get instagram_conversation_path(conversation)
+
+    assert_response :success
+    assert_includes response.body, "Not sent: #{message.disposition.name}"
+  end
+
+  test "pages warn when the Instagram connection is broken" do
+    get root_path
+    assert_not_includes response.body, "Reconnect Instagram"
+
+    InstagramAccount.singleton.update!(connection_error: "token has expired")
+    get root_path
+
+    assert_includes response.body, "Reconnect Instagram"
+  end
+
+  test "admin can disconnect Instagram" do
+    get instagram_settings_path
+    assert_includes response.body, "Disconnect"
+
+    delete instagram_settings_path
+
+    assert_redirected_to instagram_settings_path
+    assert_not InstagramAccount.singleton.connected?
+    follow_redirect!
+    assert_includes response.body, "Connect with a token"
+  end
+
+  test "show displays reactions and photo descriptions" do
+    conversation = create_conversation!(conversation_state: { "image_description" => "Red leather handbag" })
+    create_dm!(conversation, :assistant, "Would you like it?").update!(reaction: "❤️")
+
+    get instagram_conversation_path(conversation)
+
+    assert_includes response.body, "Red leather handbag"
+    assert_includes response.body, "Customer reacted ❤️"
+  end
+
   private
 
   def create_message!(conversation:, content:, received_at:)

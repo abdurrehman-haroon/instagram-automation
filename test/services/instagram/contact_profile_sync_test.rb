@@ -7,7 +7,7 @@ module Instagram
       contact = InstagramContact.create!(ig_scoped_user_id: "profile-user")
       fake_factory = Class.new do
         def self.new(access_token:)
-          raise "wrong token" unless access_token == "page-token"
+          raise "wrong token" unless access_token == "account-token"
 
           FakeClient.new
         end

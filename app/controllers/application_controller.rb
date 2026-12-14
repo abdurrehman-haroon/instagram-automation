@@ -60,7 +60,6 @@ class ApplicationController < ActionController::Base
   def public_route?
     return true if request.path == "/up"
     return true if request.path.start_with?("/webhooks/meta/instagram")
-    return true if request.path.start_with?("/oauth/meta/")
     return true if request.path == login_path
     return true if request.path == setup_path || request.path == new_setup_path
     return true if request.path.in?(["/privacy", "/terms", "/data-deletion", "/meta/data_deletion"])
@@ -162,5 +161,11 @@ class ApplicationController < ActionController::Base
 
   def api_request?
     request.path.start_with?("/api/") || request.format.json?
+  end
+
+  def connection_flash(subscribed)
+    return { notice: "Instagram account connected" } if subscribed
+
+    { alert: "Instagram is connected, but Meta did not accept the webhook subscription, so new messages may not arrive. Check the webhook setup in the Meta dashboard, then reconnect." }
   end
 end

@@ -5,6 +5,7 @@ module Messaging
         :messages,
         :shared_content,
         :external_product_links,
+        :image_urls,
         :assistant_input,
         :last_message_id,
         :latest_message,
@@ -33,6 +34,7 @@ module Messaging
           messages: messages,
           shared_content: merged_shared_content(messages),
           external_product_links: merged_external_product_links(messages),
+          image_urls: messages.flat_map(&:image_urls).uniq,
           assistant_input: assistant_input_for(messages),
           last_message_id: messages.last.id,
           latest_message: messages.last,
@@ -76,6 +78,7 @@ module Messaging
         messages.map.with_index(1) do |message, index|
           lines = [ "Inbound item #{index}:" ]
           lines << "Customer text: #{message.content}" if message.content.present?
+          lines << "Photos sent: #{message.image_urls.size}" if message.image_urls.any?
           Array(message.payload["shared_content"]).each do |item|
             next unless item.is_a?(Hash)
 
@@ -97,6 +100,7 @@ module Messaging
           messages: [],
           shared_content: [],
           external_product_links: [],
+          image_urls: [],
           assistant_input: "",
           last_message_id: nil,
           latest_message: nil,

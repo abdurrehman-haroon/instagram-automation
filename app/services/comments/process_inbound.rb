@@ -1,5 +1,7 @@
 module Comments
   class ProcessInbound
+    SENT_DM_REPLY = "Hi! We’ve just sent you a DM about this. If you can’t see it, please check your message requests.".freeze
+
     def self.call(incoming_webhook_id:)
       new(incoming_webhook_id: incoming_webhook_id).call
     end
@@ -55,7 +57,8 @@ module Comments
 
       return skip!(plan["reason"]) if plan["should_reply"] != true
 
-      send_reply!(plan.fetch("reply_text"))
+      sent_dm = PrivateReply.new(account: account).call(comment: reply, topic: plan.fetch("topic"))
+      send_reply!(sent_dm ? SENT_DM_REPLY : plan.fetch("reply_text"))
     end
 
     def self_authored?

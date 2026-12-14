@@ -20,7 +20,7 @@ class ActiveSupport::TestCase
       account.update!(
         ig_user_id: "17841400000000000",
         access_token: "account-token",
-        page_access_token: "page-token",
+        page_access_token: nil,
         token_expires_at: 30.days.from_now,
         email: email,
         password: "password123",
@@ -41,5 +41,31 @@ class ActiveSupport::TestCase
     yield
   ensure
     old_values.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
+  end
+end
+
+class ActiveSupport::TestCase
+  def create_conversation!(ig_id: "customer-#{SecureRandom.hex(4)}", **attributes)
+    contact = InstagramContact.create!(ig_scoped_user_id: ig_id)
+    InstagramConversation.create!(instagram_contact: contact, started_at: 1.day.ago, **attributes)
+  end
+
+  def create_dm!(conversation, role, content, at: Time.current, payload: {}, webhook: nil, status: nil)
+    inbound = role.to_s == "customer"
+    status = InstagramMessage.status_by_slug!(status || (inbound ? "message_received" : "message_sent"))
+    InstagramMessage.create!(
+      instagram_contact: conversation.instagram_contact, instagram_conversation: conversation,
+      direction: inbound ? "inbound" : "outbound", role: role, content: content, payload: payload,
+      platform_message_id: webhook&.message_id || "mid-#{SecureRandom.hex(4)}", incoming_webhook: webhook,
+      status: status, disposition: (status.dispositions.first if status.requires_disposition?),
+      received_at: (at if inbound), sent_at: (at unless inbound)
+    )
+  end
+
+  def create_webhook!(event, type: "message", id: "mid-#{SecureRandom.hex(4)}")
+    IncomingWebhook.create!(
+      source: "meta_instagram", object_type: "instagram", event_type: type, entry_id: "entry-1", message_id: id,
+      signature_valid: true, received_at: Time.current, payload: { "entry" => { "id" => "entry-1" }, "event" => event }
+    )
   end
 end

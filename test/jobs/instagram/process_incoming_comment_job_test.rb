@@ -203,6 +203,22 @@ module Instagram
       assert_equal "duplicate_comment_reply", comment.payload["reason"]
     end
 
+    test "dry run records the planned reply without posting it" do
+      connected_account
+      webhook = comment_webhook(text: "price?", comment_id: "comment-dry-run")
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        MetaGraph::Client.stub(:new, ->(**) { raise "comment reply should not send" }) do
+          ProcessIncomingCommentJob.perform_now(webhook.id)
+        end
+      end
+
+      comment = InstagramComment.find_by!(comment_id: "comment-dry-run")
+      assert_equal "comment_reply_skipped", comment.status.slug
+      assert_equal "dry_run", comment.skip_reason
+      assert_includes comment.reply_text, "DM us"
+    end
+
     private
 
     def comment_webhook(text:, comment_id:, from_id: "commenter-1", media_id: "media-1", username: "example_commenter")

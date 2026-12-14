@@ -16,7 +16,10 @@ class IncomingWebhook < ApplicationRecord
   end
 
   def message_payload
-    event["message"].is_a?(Hash) ? event["message"] : {}
+    return event["message"] if event["message"].is_a?(Hash)
+    return postback_as_message if event["postback"].is_a?(Hash)
+
+    {}
   end
 
   def comment_payload
@@ -24,7 +27,7 @@ class IncomingWebhook < ApplicationRecord
   end
 
   def message_event?
-    event_type == "message"
+    event_type.in?(%w[message postback])
   end
 
   def comment_event?
@@ -45,5 +48,17 @@ class IncomingWebhook < ApplicationRecord
     return payload.keys.join(", ") if payload.is_a?(Hash)
 
     payload.to_s
+  end
+
+  private
+
+  # A tapped button means the same as typing its label.
+  def postback_as_message
+    postback = event["postback"]
+    {
+      "mid" => postback["mid"].presence || "postback-#{id}",
+      "text" => postback["title"].presence || postback["payload"],
+      "quick_reply" => { "payload" => postback["payload"] }
+    }
   end
 end

@@ -3,11 +3,10 @@
 <%= render "shared/ui/card" do %>
   <div class="key-value-grid">
     <p><strong>IG User ID:</strong> <%= @instagram_account.ig_user_id || "-" %></p>
-    <p><strong>Facebook Page ID:</strong> <%= @instagram_account.facebook_page_id || "-" %></p>
     <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
-    <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || "-" %></p>
+    <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || (@instagram_account.connected? ? "No expiry date given" : "-") %></p>
     <p><strong>Access token present:</strong> <span class="<%= badge_class(@instagram_account.access_token.present? ? :success : :danger) %>"><%= @instagram_account.access_token.present? ? "Yes" : "No" %></span></p>
-    <p><strong>Page token present:</strong> <span class="<%= badge_class(@instagram_account.page_access_token.present? ? :success : :danger) %>"><%= @instagram_account.page_access_token.present? ? "Yes" : "No" %></span></p>
+    <p><strong>Connection:</strong> <%= @instagram_account.safe_connection_status.humanize %><%= " (old Facebook Login)" if @instagram_account.legacy_connection? %></p>
   </div>
 
   <% if @instagram_account.email.blank? %>
@@ -15,8 +14,24 @@
   <% end %>
 
   <div class="actions-row">
-    <%= link_to "Reconnect Instagram", oauth_meta_start_path, class: button_class(:secondary) %>
+    <% if ENV["META_LOGIN_CONFIG_ID"].present? %>
+      <%= link_to @instagram_account.connected? ? "Reconnect Instagram" : "Connect Instagram", oauth_meta_start_path, class: button_class(:secondary) %>
+    <% end %>
+    <% if @instagram_account.connected? %>
+      <%= button_to "Disconnect", instagram_settings_path, method: :delete, class: button_class(:danger), form: { data: { turbo_confirm: "Disconnect Instagram? The bot will stop answering DMs and comments." } } %>
+    <% end %>
   </div>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <h2>Connect with a token</h2>
+  <p class="meta">In the Meta dashboard, open Instagram &gt; API setup with Unified login, generate a token for your account and paste it here. It replaces the current connection.</p>
+
+  <%= form_with url: instagram_settings_path, method: :patch do |form| %>
+    <%= form.label :access_token, "Access token" %>
+    <%= form.password_field :access_token, required: true, autocomplete: "off" %>
+    <div class="actions-row"><%= form.submit "Connect", class: button_class(:primary) %></div>
+  <% end %>
 <% end %>
 
 <%= render "shared/ui/card" do %>

@@ -40,9 +40,7 @@ module ApplicationHelper
     {
       "instagram_basic" => "Meta OAuth account connection",
       "instagram_manage_messages" => "Instagram DM webhooks and DM replies",
-      "instagram_manage_comments" => "Instagram comment webhooks and owned-media comment replies",
-      "pages_show_list" => "Facebook Page lookup during Meta OAuth",
-      "pages_read_engagement" => "Facebook Page and Instagram account linkage lookup"
+      "instagram_manage_comments" => "Instagram comment webhooks and owned-media comment replies"
     }.fetch(permission.to_s, "Meta integration")
   end
 

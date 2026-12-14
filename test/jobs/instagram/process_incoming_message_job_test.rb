@@ -115,9 +115,73 @@ module Instagram
       assert_equal "message_sent", message.status.slug
     end
 
+    test "human reply pauses the bot until the cool off period ends" do
+      connected_account
+      ProcessIncomingMessageJob.perform_now(echo_webhook(recipient_id: "customer-1").id)
+
+      conversation = InstagramContact.find_by!(ig_scoped_user_id: "customer-1").instagram_conversations.first
+      assert conversation.handoff_active?
+      assert_empty ActionMailer::Base.deliveries
+
+      Ai::ReplyComposer.stub(:new, ->(**) { raise "AI should be paused" }) do
+        ProcessIncomingMessageJob.perform_now(incoming_message_webhook(text: "what is price?").id)
+      end
+
+      travel 3.hours
+      ResetExpiredHandoffsJob.perform_now
+      assert conversation.reload.handoff_active?
+
+      travel 2.hours
+      ResetExpiredHandoffsJob.perform_now
+      assert_not conversation.reload.handoff_active?
+    end
+
+    test "echo of a bot reply saved while waiting for the lock does not pause the bot" do
+      connected_account
+      webhook = echo_webhook(recipient_id: "customer-1")
+      contact = InstagramContact.create!(ig_scoped_user_id: "customer-1")
+      conversation = InstagramConversation.create!(instagram_contact: contact)
+      save_bot_reply = lambda do
+        InstagramMessage.create!(
+          instagram_contact: contact, instagram_conversation: conversation, direction: "outbound", role: "assistant",
+          platform_message_id: webhook.message_id, content: "bot reply", payload: {},
+          status: InstagramMessage.status_by_slug!("message_sent")
+        )
+      end
+      original = InstagramConversation.instance_method(:with_lock)
+      InstagramConversation.define_method(:with_lock) { |*args, &block| save_bot_reply.call; original.bind_call(self, *args, &block) }
+
+      begin
+        ProcessIncomingMessageJob.perform_now(webhook.id)
+      ensure
+        InstagramConversation.remove_method(:with_lock)
+      end
+
+      assert_equal "assistant", InstagramMessage.find_by!(platform_message_id: webhook.message_id).role
+      assert_not conversation.reload.handoff_active?
+    end
+
+    test "an old human reply does not expire a new handoff" do
+      contact = InstagramContact.create!(ig_scoped_user_id: "customer-1")
+      conversation = InstagramConversation.create!(
+        instagram_contact: contact, handoff_at: 3.days.ago, last_human_message_at: 2.days.ago
+      )
+      conversation.activate_handoff!(reason: "user_requested_human")
+      connected_account
+
+      ResetExpiredHandoffsJob.perform_now
+
+      assert conversation.reload.handoff_active?
+    end
+
     private
 
-    def incoming_message_webhook(text:, echo: false, sender_id: "customer-1")
+    # Echoes are sent by the business, so the customer is the recipient.
+    def echo_webhook(recipient_id:)
+      incoming_message_webhook(text: "manual reply", echo: true, sender_id: "business-1", recipient_id: recipient_id)
+    end
+
+    def incoming_message_webhook(text:, echo: false, sender_id: "customer-1", recipient_id: "business-1")
       mid = "mid-#{SecureRandom.hex(4)}"
       IncomingWebhook.create!(
         source: "meta_instagram",
@@ -125,7 +189,7 @@ module Instagram
         event_type: "message",
         entry_id: "entry-1",
         sender_id: sender_id,
-        recipient_id: "business-1",
+        recipient_id: recipient_id,
         message_id: mid,
         signature_valid: true,
         received_at: Time.current,
@@ -133,7 +197,7 @@ module Instagram
           "entry" => { "id" => "entry-1" },
           "event" => {
             "sender" => { "id" => sender_id },
-            "recipient" => { "id" => "business-1" },
+            "recipient" => { "id" => recipient_id },
             "timestamp" => (Time.current.to_f * 1000).to_i,
             "message" => { "mid" => mid, "text" => text, "is_echo" => echo }
           }

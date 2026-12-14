@@ -8,6 +8,7 @@ class InstagramConversation < ApplicationRecord
     "product_reference_type" => "none",
     "product_reference_value" => nil,
     "product_reference_metadata" => {},
+    "image_description" => nil,
     "uk_link_request_count" => 0,
     "customer_details" => {
       "phone" => nil,
@@ -79,6 +80,13 @@ class InstagramConversation < ApplicationRecord
     "handoff_active" => "handoff_active",
     "soft_closed" => "soft_closed"
   }.freeze
+
+  # Meta only allows free-form replies for 24 hours after the customer's last message.
+  REPLY_WINDOW = 23.hours
+  CLOSING_WORDS = %w[
+    ok okay oki oky k thanks thank you so much a lot alot thx shukriya shukria theek hai thik acha bye allah hafiz
+    jazakallah شکریہ ٹھیک ہے اچھا
+  ].freeze
 
   belongs_to :instagram_contact
   has_many :instagram_messages, dependent: :destroy
@@ -181,7 +189,7 @@ class InstagramConversation < ApplicationRecord
 
   def activate_handoff!(reason: nil)
     attrs = { handoff_active: true, ai_batch_until: nil }
-    attrs[:handoff_at] = Time.current if handoff_at.blank?
+    attrs[:handoff_at] = Time.current unless handoff_active? && handoff_at.present?
 
     handoff_status = self.class.statuses.find_by(slug: "handoff_active")
     if handoff_status.present?
@@ -195,7 +203,8 @@ class InstagramConversation < ApplicationRecord
   end
 
   def resolve_handoff!
-    attrs = { handoff_active: false }
+    # The admin has dealt with everything so far, so the bot should not answer it again.
+    attrs = { handoff_active: false, last_ai_processed_message_id: instagram_messages.maximum(:id) }
     if (closed = self.class.statuses.find_by(slug: "closed"))
       attrs[:status] = closed
       attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
@@ -230,7 +239,8 @@ class InstagramConversation < ApplicationRecord
   def handoff_cooldown_active?(business_content:)
     return false unless handoff_active?
 
-    anchor_time = last_human_message_at || handoff_at
+    # A human reply from before this handoff must not expire it early.
+    anchor_time = [ last_human_message_at, handoff_at ].compact.max
     return false if anchor_time.blank?
 
     expires_at = anchor_time + business_content.cool_off_period_hours.hours
@@ -241,8 +251,34 @@ class InstagramConversation < ApplicationRecord
     return false unless handoff_active?
     return false if handoff_cooldown_active?(business_content: business_content)
 
-    reset_handoff_state!
+    unanswered_customer_messages.any? ? resume_unanswered! : reset_handoff_state!
     true
+  end
+
+  # Customer messages nobody has replied to yet, while Meta still lets us answer them.
+  # Ignores a trailing "ok" or "thanks", which needs no reply.
+  def unanswered_customer_messages
+    last_reply_id = instagram_messages.outbound_scope.not_failed.maximum(:id) || 0
+    waiting = instagram_messages.inbound_scope.customer_scope.where("instagram_messages.id > ?", last_reply_id).order(:id).to_a
+    return [] if waiting.empty? || waiting.last.best_timestamp < REPLY_WINDOW.ago
+    return [] if waiting.all? { |message| closing_message?(message.content) }
+
+    waiting
+  end
+
+  # Ends the pause but keeps what is known about the customer, and leaves their messages for the bot to answer.
+  def resume_unanswered!
+    active_status = active_status!
+    update!(
+      handoff_active: false, handoff_at: nil, last_human_message_at: nil, ai_batch_until: nil,
+      last_ai_processed_message_id: unanswered_customer_messages.first.id - 1,
+      status: active_status, disposition: active_status.dispositions.active.find_by(slug: "general")
+    )
+  end
+
+  def awaiting_requested_person?
+    handoff_active? && disposition&.slug == "user_requested_human" &&
+      (last_human_message_at.nil? || last_human_message_at < handoff_at)
   end
 
   def reset_handoff_state!
@@ -275,6 +311,13 @@ class InstagramConversation < ApplicationRecord
   end
 
   private
+
+  # Only words like "ok" and "thanks", or just emoji. A bare "??" is a nudge, not a goodbye.
+  def closing_message?(text)
+    return false if text.blank? || text.match?(/[?؟]/)
+
+    (text.downcase.scan(/[[:alpha:]]+/) - CLOSING_WORDS).empty? && !text.match?(/\d/)
+  end
 
   def assign_default_status_and_disposition
     return if status.present?

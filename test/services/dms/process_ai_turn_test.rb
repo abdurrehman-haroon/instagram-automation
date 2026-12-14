@@ -180,7 +180,78 @@ module Dms
       assert_equal "Mardan", city
     end
 
+    test "failed send keeps the failure on record and leaves the message for the next turn" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
+      state_before = conversation.conversation_state
+      status_before = conversation.status
+
+      error = assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
+
+      assert_equal "token expired", error.message
+      failed = conversation.instagram_messages.find_by!(direction: "outbound")
+      assert_equal "message_failed", failed.status.slug
+      assert_equal "token_error", failed.disposition.slug
+      assert_includes failed.content, "Which item do you mean?"
+      assert_equal inbound.platform_message_id, failed.in_reply_to_platform_message_id
+
+      conversation.reload
+      assert_equal state_before, conversation.conversation_state
+      assert_equal status_before, conversation.status
+      assert_nil conversation.last_ai_processed_message_id
+    end
+
+    test "failed send keeps a handoff that the team was already emailed about" do
+      conversation = create_conversation!
+      conversation.update!(conversation_state: ready_for_handoff_state)
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "yes i want to order")
+
+      assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
+
+      conversation.reload
+      assert_equal 1, ActionMailer::Base.deliveries.length
+      assert conversation.handoff_active?
+      assert_equal "handoff_active", conversation.status.slug
+      assert conversation.conversation_state["ready_for_human_followup"]
+    end
+
+    test "failed reply does not use up the first reply disclaimer" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
+      assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
+
+      reply = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
+        .send(:append_first_ai_message_disclaimer, "Thanks.")
+
+      assert_includes reply, ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER
+    end
+
     private
+
+    def run_turn_with_failing_send(inbound)
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Which item do you mean?", "extracted_facts" => {}, "llm_metadata" => {} }
+      end
+      graph = Object.new
+      graph.define_singleton_method(:post_json) { |*, **| raise MetaGraph::Error, "token expired" }
+
+      Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+        MetaGraph::Client.stub(:new, ->(**) { graph }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+    end
+
+    def ready_for_handoff_state
+      InstagramConversation.default_conversation_state.merge(
+        "conversation_kind" => "product_intake",
+        "product_reference_type" => "external_link",
+        "product_reference_value" => "https://www.example.co.uk/item",
+        "buyer_intent_strength" => "strong",
+        "customer_details" => { "phone" => "+923000000000", "city" => "Karachi", "size" => nil, "variation" => nil }
+      )
+    end
 
     def create_conversation!
       contact = InstagramContact.create!(ig_scoped_user_id: "dm-turn-user")
