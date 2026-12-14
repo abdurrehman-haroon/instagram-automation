@@ -2,6 +2,8 @@
 
 Rails 8.1 app that answers the DMs and comments of one Instagram Professional account. `README.md` explains how it works.
 
+The app is in development and not released yet. Don't describe it as live or in production, and don't treat changes as going live.
+
 ## Never add personal or private information
 
 This repository is **public**, but the app is built for a **private entity**. Anything committed here can be read by anyone and stays in the git history.
@@ -22,7 +24,7 @@ Some existing files already contain business details. Do not copy them into new 
 
 - Before writing or reviewing code, read `docs/code-practice.md` and follow it.
 - Commit or push only when asked.
-- The Docker containers mount the main checkout, so edits there reach the running app. It may be sending real replies.
+- The Docker containers mount the main checkout, so edits there reach the running development app.
 - Ask before running a migration that drops data.
 
 ## Commands
