@@ -34,8 +34,14 @@ upsert_env_var() {
   fi
 
   if grep -q "^${key}=" "$ENV_FILE"; then
-    sed -i "s|^${key}=.*|${key}=\"${value}\"|" "$ENV_FILE"
+    # A backup suffix is the only form of -i that both macOS and Linux accept.
+    sed -i.bak "s|^${key}=.*|${key}=\"${value}\"|" "$ENV_FILE"
+    rm -f "$ENV_FILE.bak"
   else
+    # Without this, a file that does not end in a newline gets the setting glued onto its last line.
+    if [[ -s "$ENV_FILE" && -n "$(tail -c1 "$ENV_FILE")" ]]; then
+      echo >> "$ENV_FILE"
+    fi
     printf '%s="%s"\n' "$key" "$value" >> "$ENV_FILE"
   fi
 }
@@ -55,37 +61,45 @@ ensure_webhook_verify_token() {
   fi
 
   local token
-  token="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(16)')"
+  token="$(openssl rand -hex 16)"
   upsert_env_var "META_WEBHOOK_VERIFY_TOKEN" "$token"
   echo "$token"
 }
 
-ensure_ngrok_authtoken() {
-  local token
-  token="$(read_env_var "NGROK_AUTHTOKEN")"
-
-  if [[ -z "$token" ]]; then
-    echo "Missing NGROK_AUTHTOKEN in .env"
-    echo "Add your ngrok auth token to .env before running this script."
+check_prerequisites() {
+  if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not running. Open OrbStack or Docker Desktop, then try again."
     exit 1
   fi
-}
 
-free_host_port() {
-  local port="$1"
-  local pids=""
-
-  if command -v lsof >/dev/null 2>&1; then
-    pids="$(lsof -ti tcp:${port} 2>/dev/null || true)"
-  elif command -v fuser >/dev/null 2>&1; then
-    pids="$(fuser ${port}/tcp 2>/dev/null || true)"
+  if [[ ! -f "$ENV_FILE" ]]; then
+    echo "Missing .env. Create it first: the README lists the settings."
+    exit 1
   fi
 
-  if [[ -n "$pids" ]]; then
-    echo "Freeing host port ${port} by stopping PID(s): $pids"
-    kill $pids 2>/dev/null || true
-    sleep 1
-    kill -9 $pids 2>/dev/null || true
+  local key
+  local missing=""
+  for key in SMTP_ADDRESS SMTP_DOMAIN SMTP_USERNAME SMTP_PASSWORD; do
+    [[ -n "$(read_env_var "$key")" ]] || missing="$missing $key"
+  done
+  if [[ -n "$missing" ]]; then
+    echo "Fill in these settings in .env first:$missing"
+    exit 1
+  fi
+
+  for key in GROQ_API_KEY META_APP_SECRET; do
+    [[ -n "$(read_env_var "$key")" ]] || echo "Note: $key is empty, so the bot cannot answer messages yet."
+  done
+}
+
+# Only reports: the port may belong to another app, or to Docker itself.
+ensure_port_free() {
+  local port="$1"
+
+  if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port ${port} is used by another program. Close it, then try again:"
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN
+    exit 1
   fi
 }
 
@@ -97,11 +111,7 @@ wait_for_ngrok_url() {
   for _ in $(seq 1 "$attempts"); do
     json="$(curl -fsS "$NGROK_API_URL" 2>/dev/null || true)"
     if [[ -n "$json" ]]; then
-      url="$(ruby -rjson -e '
-        payload = JSON.parse(STDIN.read)
-        tunnel = Array(payload["tunnels"]).find { |t| t["public_url"].to_s.start_with?("https://") }
-        puts tunnel["public_url"] if tunnel
-      ' <<<"$json" 2>/dev/null || true)"
+      url="$(grep -oE '"public_url":"https://[^"]+"' <<<"$json" | head -n1 | cut -d'"' -f4 || true)"
       if [[ -n "$url" ]]; then
         echo "$url"
         return 0
@@ -142,7 +152,6 @@ update_meta_redirect_uri() {
     echo
     echo "Update Meta Dashboard with these exact values:"
     echo "  App Domains:"
-    echo "    ngrok-free.dev"
     echo "    ${ngrok_base_url#https://}"
     echo "  Instagram > API setup with Unified login > Redirect URL (also in the login configuration):"
     echo "    $callback_url"
@@ -171,13 +180,39 @@ update_meta_redirect_uri() {
 cleanup_previous_run() {
   echo "Stopping existing IG Scheduler containers..."
   compose down --remove-orphans || true
-  free_host_port "$RAILS_PORT"
-  free_host_port "$NGROK_API_PORT"
+  ensure_port_free "$RAILS_PORT"
+  ensure_port_free "$NGROK_API_PORT"
 }
 
 start_infrastructure() {
   echo "Starting Docker infrastructure..."
   compose up -d postgres redis
+}
+
+prepare_app() {
+  echo "Building the app and preparing the database. The first run takes a few minutes..."
+  compose build web sidekiq
+  if ! compose run --rm web bin/rails db:prepare; then
+    echo
+    echo "Preparing the database failed. Fix the error above, then run:"
+    echo "  docker compose run --rm web bin/rails db:prepare db:seed"
+    exit 1
+  fi
+  compose run --rm web bin/rails tailwindcss:build
+}
+
+wait_for_web() {
+  echo "Waiting for the app to start..."
+  for _ in $(seq 1 60); do
+    if curl -fsS "http://localhost:${RAILS_PORT}/up" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  echo "The app did not start. Its last log lines:"
+  compose logs --tail 40 web
+  exit 1
 }
 
 start_app_services() {
@@ -205,21 +240,27 @@ show_status() {
   echo "  docker compose down"
 }
 
-ensure_ngrok_authtoken
+check_prerequisites
 cleanup_previous_run
 start_infrastructure
+prepare_app
 start_app_services
-start_ngrok
 
-if NGROK_BASE_URL="$(wait_for_ngrok_url)"; then
-  update_meta_redirect_uri "$NGROK_BASE_URL"
-  echo "Restarting web and sidekiq so they pick up updated .env values..."
-  compose restart web sidekiq
+if [[ -z "$(read_env_var "NGROK_AUTHTOKEN")" ]]; then
+  echo "NGROK_AUTHTOKEN is empty, so Meta cannot send messages to this computer. The dashboard still works."
 else
-  echo "Warning: Could not detect ngrok URL from $NGROK_API_URL"
-  echo "Check the ngrok container logs:"
-  echo "  docker compose logs -f ngrok"
-  exit 1
+  start_ngrok
+  if NGROK_BASE_URL="$(wait_for_ngrok_url)"; then
+    update_meta_redirect_uri "$NGROK_BASE_URL"
+    echo "Recreating web and sidekiq so they pick up the updated .env values..."
+    compose up -d --force-recreate --no-deps web sidekiq
+  else
+    echo "Warning: Could not detect ngrok URL from $NGROK_API_URL"
+    echo "Check the ngrok container logs:"
+    echo "  docker compose logs -f ngrok"
+    exit 1
+  fi
 fi
 
+wait_for_web
 show_status

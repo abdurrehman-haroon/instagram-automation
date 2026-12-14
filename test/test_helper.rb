@@ -1,6 +1,9 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+
+# A developer's .env may switch sending off, which would change what these tests see.
+ENV.delete("INSTAGRAM_SEND_REPLIES")
 require "minitest/mock"
 
 ActiveJob::Base.queue_adapter = :test

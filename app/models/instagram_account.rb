@@ -1,6 +1,5 @@
 class InstagramAccount < ApplicationRecord
   has_one :business_content, class_name: "InstagramAccountBusinessContent", dependent: :destroy
-  has_many :knowledge_chunks, class_name: "InstagramAccountKnowledgeChunk", dependent: :destroy
 
   WEBHOOK_FIELDS = %w[messages messaging_postbacks message_reactions comments].freeze
 

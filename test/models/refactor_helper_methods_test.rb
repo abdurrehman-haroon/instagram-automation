@@ -208,19 +208,14 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
     assert_equal 2, resolver.prompt_profile.data.fetch("max_context_messages")
   end
 
-  test "knowledge retriever keeps fallback retrieval without remote embeddings for blank query" do
-    account = connected_account
-    account.knowledge_chunks.create!(
-      source_kind: "faq",
-      source_key: "faq-delivery",
-      title: "Delivery",
-      content: "Delivery guidance",
-      embedding: Array.new(768, 0.0)
-    )
+  test "INSTAGRAM_SEND_REPLIES=false stops sending even when the saved policy is live" do
+    mode = -> { Policy::Resolve.new.messaging_policy.data.fetch("default_send_mode") }
 
-    chunks = Knowledge::Retriever.new(account: account).call(query: "")
-
-    assert_equal [ "Delivery" ], chunks.map(&:title)
+    with_env("INSTAGRAM_SEND_REPLIES" => "false") { assert_equal "dry_run", mode.call }
+    MessagingPolicy.create!(key: "default", version: 50, name: "Live", is_active: true, policy: { "default_send_mode" => "live" })
+    with_env("INSTAGRAM_SEND_REPLIES" => "false") { assert_equal "dry_run", mode.call }
+    with_env("INSTAGRAM_SEND_REPLIES" => "true") { assert_equal "live", mode.call }
+    with_env("INSTAGRAM_SEND_REPLIES" => nil) { assert_equal "live", mode.call }
   end
 
   private

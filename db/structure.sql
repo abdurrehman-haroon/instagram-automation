@@ -9,20 +9,6 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
---
--- Name: vector; Type: EXTENSION; Schema: -; Owner: -
---
-
-CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
-
-
---
--- Name: EXTENSION vector; Type: COMMENT; Schema: -; Owner: -
---
-
-COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access methods';
-
-
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -212,44 +198,6 @@ CREATE SEQUENCE public.instagram_account_business_contents_id_seq
 --
 
 ALTER SEQUENCE public.instagram_account_business_contents_id_seq OWNED BY public.instagram_account_business_contents.id;
-
-
---
--- Name: instagram_account_knowledge_chunks; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.instagram_account_knowledge_chunks (
-    id bigint NOT NULL,
-    instagram_account_id bigint NOT NULL,
-    source_kind character varying NOT NULL,
-    source_key character varying NOT NULL,
-    title character varying NOT NULL,
-    content text NOT NULL,
-    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
-    "position" integer DEFAULT 0 NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
-    embedding public.vector(768) NOT NULL
-);
-
-
---
--- Name: instagram_account_knowledge_chunks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.instagram_account_knowledge_chunks_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: instagram_account_knowledge_chunks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.instagram_account_knowledge_chunks_id_seq OWNED BY public.instagram_account_knowledge_chunks.id;
 
 
 --
@@ -692,13 +640,6 @@ ALTER TABLE ONLY public.instagram_account_business_contents ALTER COLUMN id SET 
 
 
 --
--- Name: instagram_account_knowledge_chunks id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_knowledge_chunks ALTER COLUMN id SET DEFAULT nextval('public.instagram_account_knowledge_chunks_id_seq'::regclass);
-
-
---
 -- Name: instagram_accounts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -817,14 +758,6 @@ ALTER TABLE ONLY public.instagram_account_business_contents
 
 
 --
--- Name: instagram_account_knowledge_chunks instagram_account_knowledge_chunks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_knowledge_chunks
-    ADD CONSTRAINT instagram_account_knowledge_chunks_pkey PRIMARY KEY (id);
-
-
---
 -- Name: instagram_accounts instagram_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -913,20 +846,6 @@ ALTER TABLE ONLY public.statuses
 
 
 --
--- Name: idx_account_knowledge_chunks_lookup; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_account_knowledge_chunks_lookup ON public.instagram_account_knowledge_chunks USING btree (instagram_account_id, source_kind, "position");
-
-
---
--- Name: idx_account_knowledge_chunks_source; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_account_knowledge_chunks_source ON public.instagram_account_knowledge_chunks USING btree (instagram_account_id, source_kind, source_key);
-
-
---
 -- Name: idx_instagram_messages_platform_id_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -952,13 +871,6 @@ CREATE UNIQUE INDEX idx_messaging_policies_active_key ON public.messaging_polici
 --
 
 CREATE UNIQUE INDEX idx_on_instagram_account_id_3cc835a303 ON public.instagram_account_business_contents USING btree (instagram_account_id);
-
-
---
--- Name: idx_on_instagram_account_id_5d3fe0d5aa; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_on_instagram_account_id_5d3fe0d5aa ON public.instagram_account_knowledge_chunks USING btree (instagram_account_id);
 
 
 --
@@ -1405,14 +1317,6 @@ ALTER TABLE ONLY public.instagram_comments
 
 
 --
--- Name: instagram_account_knowledge_chunks fk_rails_0cc2b9fd4a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_account_knowledge_chunks
-    ADD CONSTRAINT fk_rails_0cc2b9fd4a FOREIGN KEY (instagram_account_id) REFERENCES public.instagram_accounts(id);
-
-
---
 -- Name: instagram_messages fk_rails_2d7a771489; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1603,6 +1507,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214140000'),
 ('20261214130000'),
 ('20261214121000'),
 ('20261214120000'),

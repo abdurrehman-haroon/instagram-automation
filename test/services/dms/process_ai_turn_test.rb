@@ -160,6 +160,28 @@ module Dms
       assert_nil city
     end
 
+    test "hands over to the team when phone and city arrive in one message" do
+      conversation = create_conversation!
+      conversation.update!(conversation_state: ready_for_handoff_state.deep_merge("customer_details" => { "phone" => nil, "city" => nil }))
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "Lahore, 03000000000")
+      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
+      batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation, batch_cutoff: Time.current).call
+      details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
+      resolver = Workflow::StateResolver.new(
+        current_state: conversation.conversation_state,
+        classification: Workflow::IntentClassifier.new(batch: batch).call,
+        latest_message: batch.latest_message,
+        batch: batch
+      )
+      city = turn.send(:city_fact_for, extracted_city: nil, deterministic_city: details["city_value"],
+        city_with_phone: details["city_with_phone"], plan: resolver.plan)
+      state = resolver.apply(extracted_facts: { "phone" => details["phone_number"], "city" => city })
+
+      assert_equal "confirm_human_followup", resolver.plan["reply_objective"]
+      assert_equal "Lahore", state.dig("customer_details", "city")
+      assert state["ready_for_human_followup"]
+    end
+
     test "accepts any city text at city collection step" do
       conversation = create_conversation!
       inbound = create_message!(

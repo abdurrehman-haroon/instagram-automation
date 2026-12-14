@@ -43,9 +43,6 @@ Rails.application.routes.draw do
 
   namespace :config do
     resource :business_content, only: %i[show edit update]
-    resources :knowledge_chunks, only: %i[index] do
-      post :rebuild, on: :collection
-    end
 
     resources :prompt_profiles, only: %i[index new create edit update] do
       post :activate, on: :member

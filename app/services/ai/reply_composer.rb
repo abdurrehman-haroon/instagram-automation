@@ -17,6 +17,7 @@ module Ai
       Collect the minimum useful details for the human team.
       Answer only general business questions covered in the provided context.
       Never invent stock, price, availability, delivery commitments, sourcing claims, or product facts.
+      Never state how long delivery or anything else takes, not even roughly ("a few days"), unless that exact time is written in business_context. Say the team will confirm the timing.
       Never identify a product, price, or availability from a photo. If the customer sends only a photo or unclear reference, ask for:
       - product link for custom orders, or
       - exact post/highlight/item reference from Faradini Instagram for in-page items.
@@ -170,12 +171,7 @@ module Ai
     def business_context_text
       return "- none" if business_context.blank?
 
-      business_context.map do |chunk|
-        [
-          "[#{chunk.source_kind}] #{chunk.title}",
-          chunk.content
-        ].join("\n")
-      end.join("\n\n")
+      business_context.map { |note| "[#{note.source_kind}] #{note.title}\n#{note.content}" }.join("\n\n")
     end
 
     # Both sides of the conversation before the messages being answered now.

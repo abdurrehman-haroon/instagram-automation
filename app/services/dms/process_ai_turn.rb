@@ -35,14 +35,14 @@ module Dms
           batch: preflight.batch
         )
         plan = resolver.plan
-        retrieved_chunks = plan["needs_business_context"] ? retrieve_context(query: preflight.batch.assistant_input) : []
+        business_notes = plan["needs_business_context"] ? Knowledge::BusinessNotes.new(business_content: business_content).call : []
         composer_result = Ai::ReplyComposer.new(
           account: account,
           conversation: conversation,
           batch: preflight.batch,
           state_summary: current_state,
           reply_objective: plan["reply_objective"],
-          business_context: retrieved_chunks,
+          business_context: business_notes,
           classification: classification,
           reply_plan: plan
         ).call
@@ -53,6 +53,7 @@ module Dms
         extracted_facts["city"] = city_fact_for(
           extracted_city: extracted_facts["city"],
           deterministic_city: deterministic_details["city_value"],
+          city_with_phone: deterministic_details["city_with_phone"],
           plan: plan
         )
         new_state = resolver.apply(extracted_facts: extracted_facts)
@@ -62,22 +63,16 @@ module Dms
         conversation.apply_workflow_status!(state: new_state)
         route_to_human_if_ready!(batch: preflight.batch, state: new_state)
 
-        reply_text = Workflow::ReplyGuardrails.new(reply_text: composer_result["reply_text"]).call
+        reply_text = Workflow::ReplyGuardrails.new(
+          reply_text: composer_result["reply_text"],
+          approved_text: business_notes.map(&:content).join("\n")
+        ).call
         reply_text = append_first_ai_message_disclaimer(reply_text)
         llm_result = {
           "llm_metadata" => (composer_result["llm_metadata"] || {}).merge(
             "classification" => classification,
             "resolver_plan" => plan,
-            "conversation_state" => new_state,
-            "retrieved_chunks" => retrieved_chunks.map do |chunk|
-              {
-                "id" => chunk.id,
-                "source_kind" => chunk.source_kind,
-                "source_key" => chunk.source_key,
-                "title" => chunk.title,
-                "score" => chunk.score
-              }.compact
-            end
+            "conversation_state" => new_state
           )
         }
 
@@ -118,10 +113,6 @@ module Dms
 
     def business_content
       @business_content ||= account.business_content || InstagramAccountBusinessContent.new(instagram_account: account)
-    end
-
-    def retrieve_context(query:)
-      Knowledge::Retriever.new(account: account).call(query: query.to_s)
     end
 
     def append_first_ai_message_disclaimer(reply_text)
@@ -181,7 +172,9 @@ module Dms
       attrs[contact_field] = value if contact.public_send(contact_field) != value
     end
 
-    def city_fact_for(extracted_city:, deterministic_city:, plan:)
+    def city_fact_for(extracted_city:, deterministic_city:, plan:, city_with_phone: nil)
+      # "Lahore, 0300..." answers both questions at once, even if we had only asked for the phone.
+      return city_with_phone if city_with_phone.present?
       return nil unless plan["next_required_detail"].to_s == "city" || plan["reply_objective"].to_s == "collect_city"
 
       deterministic_city.to_s.strip.presence || extracted_city.to_s.strip.presence

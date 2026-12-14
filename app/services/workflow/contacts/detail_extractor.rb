@@ -2,6 +2,32 @@ module Workflow
   module Contacts
     class DetailExtractor
       QUICK_REPLY_CITY_PREFIX = "CITY:".freeze
+      # Only used for messages that also contain a phone number. Any other city still works when we ask for it.
+      KNOWN_CITIES = {
+        "Karachi" => %w[karachi khi کراچی],
+        "Lahore" => %w[lahore lhr لاہور],
+        "Islamabad" => [ "islamabad", "isb", "اسلام آباد" ],
+        "Rawalpindi" => %w[rawalpindi pindi راولپنڈی],
+        "Faisalabad" => [ "faisalabad", "فیصل آباد" ],
+        "Multan" => %w[multan ملتان],
+        "Peshawar" => %w[peshawar پشاور],
+        "Gujranwala" => %w[gujranwala گوجرانوالہ],
+        "Sialkot" => %w[sialkot سیالکوٹ],
+        "Hyderabad" => [ "hyderabad", "حیدرآباد" ],
+        "Quetta" => %w[quetta کوئٹہ],
+        "Bahawalpur" => %w[bahawalpur بہاولپور],
+        "Sargodha" => %w[sargodha سرگودھا],
+        "Sukkur" => %w[sukkur سکھر],
+        "Gujrat" => %w[gujrat گجرات],
+        "Jhelum" => %w[jhelum جہلم],
+        "Sahiwal" => %w[sahiwal ساہیوال],
+        "Abbottabad" => [ "abbottabad", "ایبٹ آباد" ],
+        "Mardan" => %w[mardan مردان],
+        "Rahim Yar Khan" => [ "rahim yar khan", "رحیم یار خان" ],
+        "Sheikhupura" => %w[sheikhupura شیخوپورہ],
+        "Okara" => %w[okara اوکاڑہ],
+        "Larkana" => %w[larkana لاڑکانہ]
+      }.freeze
       PHONE_REGEX = /
         (?<!\d)
         (?:
@@ -19,7 +45,8 @@ module Workflow
       def call
         {
           "phone_number" => resolved_phone_number,
-          "city_value" => resolved_city_value
+          "city_value" => resolved_city_value,
+          "city_with_phone" => city_with_phone
         }
       end
 
@@ -66,7 +93,25 @@ module Workflow
       end
 
       def resolved_city_value
-        quick_reply_city || explicit_city_value
+        quick_reply_city || city_with_phone || explicit_city_value
+      end
+
+      # Skipped when two cities are named, because we cannot tell which one is theirs.
+      def city_with_phone
+        return @city_with_phone if defined?(@city_with_phone)
+
+        cities = Array(inbound_batch.messages)
+          .select { |message| extract_phone_numbers(message.content).any? }
+          .flat_map { |message| known_cities_in(message.content) }
+          .uniq
+        @city_with_phone = cities.size == 1 ? cities.first : nil
+      end
+
+      def known_cities_in(text)
+        KNOWN_CITIES.filter_map do |city, names|
+          pattern = names.map { |name| Regexp.escape(name) }.join("|")
+          city if text.to_s.match?(/(?<![[:alpha:]])(?:#{pattern})(?![[:alpha:]])/i)
+        end
       end
 
       def quick_reply_city

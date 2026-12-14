@@ -6,12 +6,22 @@ module Workflow
       [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, "our team can confirm availability" ],
       [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, "availability can be confirmed by our team" ],
       [ /\b(?:100%|guaranteed)\s+(?:authentic|original|genuine)\b/i, "sourcing details can be confirmed by our team" ],
-      [ /\bdelivery\s+(?:will\s+)?(?:takes?|is|in)\s+\d+\s*(?:days?|weeks?)\b/i, "delivery timing depends on the order and will be confirmed by our team" ],
       [ /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+/i, "final price will be confirmed by our team" ]
     ].freeze
 
-    def initialize(reply_text:)
+    # "3-5 business days", "a few weeks", "24 hours", "2 se 3 din", "next day".
+    COUNT = /(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a few|few|a couple of|couple of|several|a|چند)/i
+    UNIT = /(?:hours?|days?|weeks?|months?|ghant[ae]y?|din|haft[ae]y?|دن|ہفت[ہے]|گھنٹ[ہے])/i
+    DURATION = /
+      (?<![[:alnum:]\/_-])#{COUNT}(?:\s*(?:-|to|or|se|سے)\s*#{COUNT})?[\s-]*(?:business\s+|working\s+)?#{UNIT}(?![[:alnum:]])
+      |\b(?:same|next)[\s-]day\b
+    /ix
+    TIMING_REPLACEMENT = "Our team will confirm the exact timing.".freeze
+
+    # approved_text is what the business wrote about itself. Only times found there may be promised.
+    def initialize(reply_text:, approved_text: "")
       @reply_text = reply_text.to_s
+      @approved_text = approved_text.to_s
     end
 
     def call
@@ -19,13 +29,14 @@ module Workflow
       raise BlankReplyError, "Reply text is blank" if text.blank?
       text = limit_questions(text)
       text = remove_unsafe_claims(text)
+      text = remove_unapproved_times(text)
       text = text.gsub(/\s+/, " ").strip
       text.truncate(320)
     end
 
     private
 
-    attr_reader :reply_text
+    attr_reader :approved_text, :reply_text
 
     def limit_questions(text)
       first_idx = text.index("?")
@@ -40,6 +51,29 @@ module Workflow
     def remove_unsafe_claims(text)
       UNSAFE_REPLACEMENTS.reduce(text) do |body, (pattern, replacement)|
         body.gsub(pattern, replacement)
+      end
+    end
+
+    # Replaces the whole sentence, because cutting out only the number leaves broken text.
+    def remove_unapproved_times(text)
+      replaced = false
+      sentences = text.split(/(?<=[.?!؟۔])\s+/).filter_map do |sentence|
+        next sentence if (durations_in(sentence) - approved_durations).empty?
+        next if replaced
+
+        replaced = true
+        TIMING_REPLACEMENT
+      end
+      sentences.join(" ")
+    end
+
+    def approved_durations
+      @approved_durations ||= durations_in(approved_text)
+    end
+
+    def durations_in(text)
+      text.gsub(/[‐‑‒–—−]/, "-").scan(DURATION).map do |duration|
+        duration.downcase.gsub(/\b(?:business|working)\b/, "").gsub(/\s*(?:-|\bto\b)\s*/, "-").squish
       end
     end
   end

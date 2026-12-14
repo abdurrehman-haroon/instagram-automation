@@ -15,7 +15,7 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 2. `Instagram::ProcessIncomingMessageJob` (Sidekiq) calls `Dms::ProcessInbound`, which records the message.
 3. `Dms::ProcessAiTurn` groups messages sent close together and works under a lock on the conversation:
    - `Workflow::IntentClassifier` and `Workflow::StateResolver` decide what to say next (rules, no AI)
-   - `Knowledge::Retriever` finds relevant business content (pgvector, Gemini embeddings)
+   - `Knowledge::BusinessNotes` adds all the business content, edited under Knowledge in the dashboard
    - `Ai::ReplyComposer` words the reply (Groq), using the recent messages from both sides, and `Ai::OutputValidator` checks its structure
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
@@ -49,7 +49,7 @@ Instagram's own automated replies (such as instant or away messages) look the sa
 
 ### Dry run
 
-Set `default_send_mode` to `dry_run` in the active messaging policy, or `INSTAGRAM_SEND_REPLIES=false` when no policy is active. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
+Set `INSTAGRAM_SEND_REPLIES=false`, which overrides everything, or set `default_send_mode` to `dry_run` in the active messaging policy. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
 
 ## Security and privacy
 
@@ -75,18 +75,17 @@ A connection made with the old Facebook Login keeps working until you reconnect.
 Required:
 
 - Meta: `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, and for the sign-in button `META_APP_ID`, `META_LOGIN_CONFIG_ID`, `META_REDIRECT_URI`
-- AI: `GROQ_API_KEY`, `GEMINI_API_KEY` (embeddings)
+- AI: `GROQ_API_KEY`
 - Public pages: `PUBLIC_CONTACT_EMAIL` (contact address on the privacy, terms and data deletion pages)
 - Email: `SMTP_ADDRESS`, `SMTP_DOMAIN`, `SMTP_USERNAME`, `SMTP_PASSWORD`
 - Production: `APP_HOST`, `APP_DOMAIN` (Caddy), `IG_SCHEDULER_DATABASE_PASSWORD`, and `RAILS_MASTER_KEY` or `SECRET_KEY_BASE`
-- `start_ig_scheduler.sh` only: `NGROK_AUTHTOKEN`
+- `start_ig_scheduler.sh` only: `NGROK_AUTHTOKEN` (leave empty to run without receiving Instagram messages)
 
 Optional, with defaults:
 
 - `META_WEBHOOK_APP_SECRET` (extra secret accepted for webhook signatures)
 - `META_GRAPH_BASE` (`https://graph.facebook.com`), `GRAPH_API_VERSION` (`v27.0`)
 - `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_MODEL` (`openai/gpt-oss-120b`), `GROQ_VISION_MODEL` (`qwen/qwen3.8-27b`), `GROQ_MAX_TOKENS` (`2000`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
-- `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`), `AI_EMBEDDING_DIMENSIONS` (`768`)
 - `INSTAGRAM_SEND_REPLIES` (`true`), `INSTAGRAM_AI_EVENT_COALESCE_SECONDS` (`0.5`)
 - `MAIL_FROM`, `MAIL_FROM_NAME`, `SMTP_PORT` (`587`), `SMTP_AUTHENTICATION` (`plain`)
 - `REDIS_URL`, `SIDEKIQ_CONCURRENCY`, and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
@@ -112,7 +111,7 @@ Then open `/setup/new` to create the admin login, and connect Instagram from Ins
 
 ## Tests
 
-Needs Postgres with the pgvector extension, and Redis.
+Needs Postgres and Redis.
 
 ```bash
 bin/rails test
