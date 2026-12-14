@@ -117,8 +117,6 @@ Needs Postgres and Redis.
 bin/rails test
 ```
 
-CI runs the same suite on every pull request and push to `main`.
-
 ## Deploy
 
 `docker-compose.prod.yml` runs Caddy, the web app, Sidekiq, Postgres and Redis, configured by `.env.production`. Migrations are not run automatically:
