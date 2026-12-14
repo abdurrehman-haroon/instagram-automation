@@ -74,6 +74,22 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Connect with a token"
   end
 
+  test "show displays a voice note's transcript and recording, or why it wasn't transcribed" do
+    conversation = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "voice-contact"), last_message_at: Time.current)
+    audio = { "message" => { "attachments" => [ { "type" => "audio", "payload" => { "url" => "https://cdn.example.com/voice.mp4" } } ] } }
+    heard = create_dm!(conversation, :customer, nil, payload: audio.merge("voice_note" => { "status" => "transcribed", "model" => "whisper-large-v3-turbo" }))
+    heard.update!(voice_transcript: "main Multan se hoon")
+    create_dm!(conversation, :customer, nil, payload: audio.merge("voice_note" => { "status" => "too_large" }))
+
+    get instagram_conversation_path(conversation)
+
+    assert_response :success
+    assert_includes response.body, "main Multan se hoon"
+    assert_includes response.body, "whisper-large-v3-turbo"
+    assert_includes response.body, "Not transcribed: too large"
+    assert_select "a[href=?]", "https://cdn.example.com/voice.mp4", text: "Play recording"
+  end
+
   test "show displays reactions and photo descriptions" do
     conversation = create_conversation!(conversation_state: { "image_description" => "Red leather handbag" })
     create_dm!(conversation, :assistant, "Would you like it?").update!(reaction: "❤️")

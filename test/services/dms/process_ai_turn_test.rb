@@ -140,6 +140,33 @@ module Dms
       assert_equal 1, conversation.instagram_messages.outbound_scope.count
     end
 
+    test "a city said in a voice note moves the lead on, the same as a typed one" do
+      conversation = create_conversation!
+      conversation.update!(conversation_state: ready_for_handoff_state.deep_merge("customer_details" => { "city" => nil }))
+      audio = { "message" => { "attachments" => [ { "type" => "audio", "payload" => { "url" => "https://cdn.example.com/a.mp4" } } ] } }
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: nil, payload: audio)
+      transcriber = Object.new
+      transcriber.define_singleton_method(:call) { |message| message.update!(voice_transcript: "main Multan se hoon") }
+      # The model reads the transcript; here it reports the city only if the transcript reached it.
+      composer = ->(batch:, **) do
+        heard = batch.messages.first.voice_transcript.to_s
+        Struct.new(:call).new({ "reply_text" => "Shukriya!", "facts" => { "city" => heard.include?("Multan") ? "Multan" : nil }, "llm_metadata" => {} })
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::VoiceTranscriber.stub(:new, -> { transcriber }) do
+          Ai::ReplyComposer.stub(:new, composer) do
+            ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+          end
+        end
+      end
+
+      conversation.reload
+      assert_equal "Multan", conversation.instagram_contact.city
+      assert_equal "ready", conversation.lead_level
+      assert conversation.handoff_active?
+    end
+
     test "passes the chat to the team at the hourly reply limit" do
       conversation = create_conversation!
       DmSetting.current.update!(ai_replies_per_hour: 1)

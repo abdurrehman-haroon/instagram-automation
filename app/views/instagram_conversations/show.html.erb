@@ -96,7 +96,22 @@
         </div>
         <small><%= message.timestamp&.to_fs(:long) %></small>
       </div>
-      <p><%= message.content.presence || message.summary %></p>
+      <% if message.audio_url.present? %>
+        <% voice = message.payload["voice_note"] || {} %>
+        <div class="voice-note">
+          <span class="<%= badge_class(:info) %>">Voice note</span>
+          <% if message.voice_transcript.present? %>
+            <p><%= message.voice_transcript %></p>
+            <small class="meta">Transcribed by <%= voice["model"] || "Whisper" %>. Check anything important against the recording.</small>
+          <% else %>
+            <p class="meta">Not transcribed<%= ": #{voice["status"].humanize.downcase}" if voice["status"].present? %>. The bot asked the customer to type it.</p>
+          <% end %>
+          <p><%= link_to "Play recording", message.audio_url, target: "_blank", rel: "noopener" %> <small class="meta">(Instagram's link expires after a while)</small></p>
+        </div>
+        <% if message.content.present? %><p><%= message.content %></p><% end %>
+      <% else %>
+        <p><%= message.content.presence || message.summary %></p>
+      <% end %>
       <% if message.reaction.present? %>
         <p class="meta">Customer reacted <%= message.reaction %></p>
       <% end %>
