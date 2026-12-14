@@ -35,6 +35,7 @@ module Dms
         role: :customer,
         platform_message_id: webhook.message_payload["mid"],
         content: webhook.message_payload["text"],
+        message_type: InstagramMessage.type_for(webhook.message_payload),
         status: status_for_slug!("message_received"),
         received_at: timestamp,
         sent_at: timestamp,
@@ -71,7 +72,7 @@ module Dms
       )
     end
 
-    def record_outbound!(recipient_id:, response_payload:, content: nil, in_reply_to_platform_message_id: nil, role: :assistant, status_slug: "message_sent", disposition_slug: nil, llm_metadata: {}, sent_at: Time.current, incoming_webhook: nil)
+    def record_outbound!(recipient_id:, response_payload:, content: nil, in_reply_to_platform_message_id: nil, role: :assistant, status_slug: "message_sent", disposition_slug: nil, llm_metadata: {}, sent_at: Time.current, incoming_webhook: nil, message_type: nil)
       return unless account.connected?
       return if recipient_id.blank?
 
@@ -98,6 +99,8 @@ module Dms
         platform_message_id: message_id,
         in_reply_to_platform_message_id: in_reply_to_platform_message_id,
         content: content,
+        # The team's own messages (echoes) carry Instagram's message object; the bot's replies are text.
+        message_type: message_type || InstagramMessage.type_for(response_payload["message"]),
         status: status,
         disposition: disposition,
         sent_at: timestamp,

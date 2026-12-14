@@ -90,6 +90,20 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "https://cdn.example.com/voice.mp4", text: "Play recording"
   end
 
+  test "the list can show only chats with a given message type, and each message shows its type" do
+    voice_chat = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "type-voice", username: "voice_sender"), last_message_at: Time.current)
+    text_chat = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "type-text", username: "text_sender"), last_message_at: Time.current)
+    create_dm!(voice_chat, :customer, nil).update!(message_type: "voice_note")
+    create_dm!(text_chat, :customer, "hi")
+
+    get instagram_conversations_path(message_type: "voice_note")
+    assert_includes response.body, "voice_sender"
+    assert_not_includes response.body, "text_sender"
+
+    get instagram_conversation_path(voice_chat)
+    assert_includes response.body, "Voice note"
+  end
+
   test "show displays reactions and photo descriptions" do
     conversation = create_conversation!(conversation_state: { "image_description" => "Red leather handbag" })
     create_dm!(conversation, :assistant, "Would you like it?").update!(reaction: "❤️")

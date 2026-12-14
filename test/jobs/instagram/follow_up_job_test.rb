@@ -21,6 +21,7 @@ module Instagram
 
       sent = @conversation.instagram_messages.outbound_scope.order(:id).last
       assert_equal FollowUpJob::MESSAGES.dig("roman_urdu", "city"), sent.content
+      assert_equal "follow_up", sent.message_type
       assert @conversation.reload.follow_up_sent_at
       assert_equal 3, @conversation.instagram_messages.count
     end

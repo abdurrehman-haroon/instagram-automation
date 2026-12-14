@@ -90,6 +90,7 @@
         <div>
           <span class="<%= badge_class(message.customer? ? :info : (message.human? ? :warning : :muted)) %>"><%= message.role %></span>
           <span class="<%= badge_class(message.inbound? ? :default : :success) %>"><%= message.direction %></span>
+          <% unless message.message_type_text? %><span class="<%= badge_class(:info) %>"><%= message.message_type.humanize %></span><% end %>
           <% if message.failed? %>
             <span class="<%= badge_class(:danger) %>">Not sent<%= ": #{message.disposition.name}" if message.disposition %></span>
           <% end %>
@@ -99,7 +100,6 @@
       <% if message.audio_url.present? %>
         <% voice = message.payload["voice_note"] || {} %>
         <div class="voice-note">
-          <span class="<%= badge_class(:info) %>">Voice note</span>
           <% if message.voice_transcript.present? %>
             <p><%= message.voice_transcript %></p>
             <small class="meta">Transcribed by <%= voice["model"] || "Whisper" %>. Check anything important against the recording.</small>

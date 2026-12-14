@@ -514,7 +514,9 @@ CREATE TABLE public.instagram_messages (
     error_message text,
     reaction character varying,
     voice_transcript text,
+    message_type character varying DEFAULT 'text'::character varying NOT NULL,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
+    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY ((ARRAY['button_tap'::character varying, 'voice_note'::character varying, 'image'::character varying, 'video'::character varying, 'story_reply'::character varying, 'story_mention'::character varying, 'shared_post'::character varying, 'file'::character varying, 'text'::character varying, 'follow_up'::character varying, 'other'::character varying])::text[]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
 
@@ -989,6 +991,13 @@ CREATE UNIQUE INDEX idx_messaging_policies_active_key ON public.messaging_polici
 --
 
 CREATE UNIQUE INDEX idx_on_instagram_account_id_3cc835a303 ON public.instagram_account_business_contents USING btree (instagram_account_id);
+
+
+--
+-- Name: idx_on_instagram_conversation_id_message_type_17f187952b; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_instagram_conversation_id_message_type_17f187952b ON public.instagram_messages USING btree (instagram_conversation_id, message_type);
 
 
 --
@@ -1632,6 +1641,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261215090400'),
 ('20261215090300'),
 ('20261215090200'),
 ('20261215090100'),

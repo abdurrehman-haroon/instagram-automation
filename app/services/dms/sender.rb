@@ -7,7 +7,8 @@ module Dms
       @recorder = recorder || Dms::Recorder.new(account: account)
     end
 
-    def call(reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil)
+    def call(reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil, message_type: nil)
+      @message_type = message_type
       recipient_id = conversation.instagram_contact&.ig_scoped_user_id
       raise ArgumentError, "Conversation missing Instagram contact recipient id" if recipient_id.blank?
 
@@ -43,7 +44,7 @@ module Dms
 
     private
 
-    attr_reader :account, :conversation, :messaging_policy, :recorder
+    attr_reader :account, :conversation, :message_type, :messaging_policy, :recorder
 
     def live_send?
       messaging_policy.data.fetch("default_send_mode") == "live"
@@ -76,6 +77,7 @@ module Dms
       end
 
       recorder.record_outbound!(
+        message_type: message_type,
         recipient_id: recipient_id,
         response_payload: response,
         content: reply_text,
@@ -88,6 +90,7 @@ module Dms
 
     def record_draft!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:)
       recorder.record_outbound!(
+        message_type: message_type,
         recipient_id: recipient_id,
         response_payload: {
           "message_id" => "dryrun-#{SecureRandom.hex(8)}",
@@ -103,6 +106,7 @@ module Dms
 
     def record_failed!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:, error_message:)
       recorder.record_outbound!(
+        message_type: message_type,
         recipient_id: recipient_id,
         response_payload: {
           "message_id" => "failed-#{reply_to_platform_message_id || SecureRandom.hex(8)}",

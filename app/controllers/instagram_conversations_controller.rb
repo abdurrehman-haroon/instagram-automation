@@ -83,6 +83,9 @@ class InstagramConversationsController < ApplicationController
     filtered = filtered.where(status_id: params[:status_id]) if params[:status_id].present?
     filtered = filtered.where(disposition_id: params[:disposition_id]) if params[:disposition_id].present?
     filtered = filtered.where(handoff_active: ActiveModel::Type::Boolean.new.cast(params[:handoff_active])) if params[:handoff_active].present?
+    if params[:message_type].presence_in(InstagramMessage::MESSAGE_TYPES)
+      filtered = filtered.where(id: InstagramMessage.where(message_type: params[:message_type]).select(:instagram_conversation_id))
+    end
     filtered = filtered.missing_phone if params[:missing_phone] == "1"
     filtered = filtered.missing_city if params[:missing_city] == "1"
     filtered = filtered.recent if params[:recent] == "1"

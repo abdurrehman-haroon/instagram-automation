@@ -37,6 +37,10 @@ When the bot has asked for a phone number or city, or a product came up, it book
 
 The bot asks for each detail at most twice and never after a refusal. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
 
+### Message types
+
+Each message has a `message_type`: `text`, `button_tap`, `voice_note`, `image`, `video`, `story_reply`, `story_mention`, `shared_post`, `file`, `follow_up` or `other`. It is set when the message is saved, shown as a badge on the conversation page, and the conversation list can filter by it. Messages saved before the column existed are filled in with `bin/rails messages:backfill_types`.
+
 ### Buttons
 
 Replies can carry Instagram quick-reply buttons, edited on the dashboard's Buttons page (`dm_quick_replies`). After a shared post or link the customer sees "I want this" and "I have a question"; when the bot asks for the city, the common cities. A tap is answered with a fixed reply and no AI call, except buttons whose action is `ask_ai`. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.

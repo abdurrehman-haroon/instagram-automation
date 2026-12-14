@@ -48,7 +48,8 @@ module Instagram
         state = conversation.conversation_state
         Dms::Sender.new(conversation: conversation).call(
           reply_text: message_for(state),
-          metadata: { "follow_up" => true }
+          metadata: { "follow_up" => true },
+          message_type: "follow_up"
         )
         conversation.update!(follow_up_sent_at: Time.current)
       end

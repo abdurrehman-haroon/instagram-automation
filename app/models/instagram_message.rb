@@ -12,6 +12,10 @@ class InstagramMessage < ApplicationRecord
     outbound: "outbound"
   }, validate: true
 
+  # One kind per message. When a message is several things, the first that applies in type_for wins.
+  MESSAGE_TYPES = %w[button_tap voice_note image video story_reply story_mention shared_post file text follow_up other].freeze
+  enum :message_type, MESSAGE_TYPES.index_by(&:itself), prefix: true, validate: true
+
   enum :role, {
     customer: "customer",
     assistant: "assistant",
@@ -32,6 +36,24 @@ class InstagramMessage < ApplicationRecord
   scope :assistant_scope, -> { where(role: "assistant") }
   scope :human_scope, -> { where(role: "human") }
   scope :not_failed, -> { where.not(status_id: statuses.where(slug: "message_failed").select(:id)) }
+
+  # The kind of message, from Instagram's message object (payload["message"]). Bot replies have none, so they are text.
+  def self.type_for(message)
+    message = message.to_h.deep_stringify_keys
+    types = Array(message["attachments"]).filter_map { |item| item["type"].to_s if item.is_a?(Hash) }
+
+    return "button_tap" if message.dig("quick_reply", "payload").present?
+    return "voice_note" if types.include?("audio")
+    return "image" if (types & %w[image animated_image]).any?
+    return "video" if types.include?("video")
+    return "story_reply" if message["story"].present? || message.dig("reply_to", "story").present?
+    return "story_mention" if types.include?("story_mention")
+    return "shared_post" if (types & %w[share ig_post ig_reel reel template]).any?
+    return "file" if types.include?("file")
+    return "other" if types.any? || message["is_unsupported"]
+
+    "text"
+  end
 
   # What the customer typed, or else what they said in a voice note.
   def customer_text

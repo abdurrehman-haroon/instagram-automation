@@ -7,6 +7,7 @@
       <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, IG ID", class: "input" %>
       <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
       <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, params[:disposition_id]), include_blank: "All dispositions", class: "select" %>
+      <%= select_tag :message_type, options_for_select(InstagramMessage::MESSAGE_TYPES.map { |type| [ "Has #{type.humanize.downcase}", type ] }, params[:message_type]), include_blank: "Any message type", class: "select" %>
       <%= select_tag :handoff_active, options_for_select([["Any handoff", ""], ["Active", "true"], ["Inactive", "false"]], params[:handoff_active]), class: "select" %>
       <label class="meta check-row"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
       <label class="meta check-row"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
