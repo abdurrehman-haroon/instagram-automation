@@ -288,7 +288,7 @@ module Dms
       conversation = create_conversation!
       given = nil
       composer = Object.new
-      composer.define_singleton_method(:call) { { "reply_text" => "Would you like to order it?", "facts" => { "language" => "english" }, "llm_metadata" => {} } }
+      composer.define_singleton_method(:call) { { "reply_text" => "The price is £65. Would you like to order it?", "facts" => { "language" => "english" }, "llm_metadata" => {} } }
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
         Ai::ReplyComposer.stub(:new, ->(**args) { given = args[:link_prices]; composer }) do
@@ -302,6 +302,7 @@ module Dms
       reply = conversation.instagram_messages.outbound_scope.last.content
       assert reply.start_with?("Here are the prices on the website:\n• Matte Lipstick: £34.00 (£28.33 + £5.67 UK VAT)\n")
       assert_includes reply, "Our team will send you the final price in rupees, with shipping to Pakistan.\n\nWould you like to order it?"
+      assert_not_includes reply, Workflow::ReplyGuardrails::PRICE_REPLACEMENT
       assert_equal [ "34.00" ], conversation.reload.conversation_state["custom_order_prices"].map { |price| price["amount"] }
     ensure
       TestProductPages::PAGES.clear

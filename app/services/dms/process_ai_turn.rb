@@ -101,6 +101,8 @@ module Dms
         ).call
         # The prices from their links go first, exactly as the websites show them.
         price_reply = CustomOrders::PriceReply.new(prices: link_prices, language: facts["language"]).call unless not_a_lead
+        # The price check already says the team sends the final price, so the guardrail's version of that goes.
+        reply_text = reply_text.sub(Workflow::ReplyGuardrails::PRICE_REPLACEMENT, "").squish if price_reply
         reply_text = [ price_reply, reply_text ].compact_blank.join("\n\n")
         reply_text = append_first_ai_message_disclaimer(reply_text)
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
