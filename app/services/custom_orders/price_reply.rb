@@ -10,7 +10,7 @@ module CustomOrders
         intro: "Here are the prices on the website:",
         item: "%{name}: £%{amount} (£%{net} + £%{vat} UK VAT)",
         estimate: ", about Rs %{pkr} in Pakistan",
-        unread: "I couldn't read the price on the %{host} link. Please send a screenshot that shows the price.",
+        unread: "I couldn't read the price on the %{host} link. If it's a UK website, please send a screenshot that shows the price.",
         not_uk: "The %{host} link shows the price in %{currency}. We only order from UK websites, so please send the UK link for this item.",
         team_quote: "Our team will send you the final price in rupees, with shipping to Pakistan.",
         team_confirm: "Our team will confirm the final price."
@@ -19,7 +19,7 @@ module CustomOrders
         intro: "Website par prices yeh hain:",
         item: "%{name}: £%{amount} (£%{net} + £%{vat} UK VAT)",
         estimate: ", Pakistan mein taqreeban Rs %{pkr}",
-        unread: "%{host} wale link se price nahi parh saka. Please price wala screenshot bhej dein.",
+        unread: "%{host} wale link se price nahi parh saka. Agar yeh UK website hai to please price wala screenshot bhej dein.",
         not_uk: "%{host} wala link price %{currency} mein dikha raha hai. Hum sirf UK websites se order karte hain, please is item ka UK link bhej dein.",
         team_quote: "Hamari team aap ko rupees mein final price shipping ke saath bhej degi.",
         team_confirm: "Hamari team final price confirm karegi."
@@ -28,7 +28,7 @@ module CustomOrders
         intro: "ویب سائٹ پر قیمتیں یہ ہیں:",
         item: "%{name}: £%{amount} (£%{net} + £%{vat} UK VAT)",
         estimate: "، پاکستان میں تقریباً Rs %{pkr}",
-        unread: "%{host} والے لنک سے قیمت نہیں پڑھی جا سکی۔ براہ کرم قیمت والا اسکرین شاٹ بھیج دیں۔",
+        unread: "%{host} والے لنک سے قیمت نہیں پڑھی جا سکی۔ اگر یہ UK ویب سائٹ ہے تو براہ کرم قیمت والا اسکرین شاٹ بھیج دیں۔",
         not_uk: "%{host} والا لنک قیمت %{currency} میں دکھا رہا ہے۔ ہم صرف UK ویب سائٹس سے آرڈر کرتے ہیں، براہ کرم اس آئٹم کا UK لنک بھیج دیں۔",
         team_quote: "ہماری ٹیم آپ کو روپے میں حتمی قیمت شپنگ کے ساتھ بھیج دے گی۔",
         team_confirm: "ہماری ٹیم حتمی قیمت کی تصدیق کرے گی۔"
