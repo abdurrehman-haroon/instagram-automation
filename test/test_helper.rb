@@ -17,6 +17,23 @@ module TestPostCaptions
 end
 Instagram::OwnPostDetails.prepend(TestPostCaptions)
 
+# Tests never open real web pages: CustomOrders::LinkPrice reads these, by link. Any other link is blocked.
+module TestProductPages
+  PAGES = {}
+  # What the AI answers for a page without product data, in order. Empty means it finds no price.
+  AI_ANSWERS = []
+
+  def ask_ai(_page_text)
+    AI_ANSWERS.shift
+  end
+
+  def fetch_page(link)
+    page = PAGES.fetch(link) { raise CustomOrders::PageFetcher::Refused, "status 403" }
+    page.is_a?(Exception) ? raise(page) : page
+  end
+end
+CustomOrders::LinkPrice.prepend(TestProductPages)
+
 ActiveJob::Base.queue_adapter = :test
 
 class ActiveSupport::TestCase

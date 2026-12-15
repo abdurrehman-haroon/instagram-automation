@@ -30,6 +30,7 @@ module Ai
       - A product is a link, a shared post or story, or a clear description of an item. If unclear, ask which item they mean. A photo alone is not enough to say what it is.
       - If "our post says" gives a price, tell it when asked, and say the team will confirm it is still available.
       - Custom orders need a product link. Links from UK websites are preferred.
+      - If "our price check" was sent before your reply, it already gives the prices, or asks for a screenshot or a UK link: never repeat or change prices, and don't ask for those again. Just continue, for example ask if they want to order.
       - Ask about size or colour only if they raise it or the item clearly needs it.
       - When product, phone and city are all known, say the team will follow up, and ask them to send their full delivery address here. Ask nothing else.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
@@ -51,8 +52,9 @@ module Ai
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.
     TEXT
 
-    def initialize(conversation:, batch:, state:, details:, business_context:, post_details: [])
+    def initialize(conversation:, batch:, state:, details:, business_context:, post_details: [], link_prices: [])
       @post_details = post_details
+      @link_prices = link_prices
       @conversation = conversation
       @batch = batch
       @state = state
@@ -89,7 +91,7 @@ module Ai
 
     private
 
-    attr_reader :batch, :business_context, :conversation, :details, :llm, :model_name, :post_details, :settings,
+    attr_reader :batch, :business_context, :conversation, :details, :link_prices, :llm, :model_name, :post_details, :settings,
       :provider_name, :state, :text_models, :vision
 
     # Photos need a separate model. If it fails for any reason, answer from the text alone instead.
@@ -252,9 +254,12 @@ module Ai
       end
       post_details.each { |line| lines << "[our post says: #{line}]" }
       batch.external_product_links.to_a.each do |url|
-        uk = Workflow::LinkQualityEvaluator.signal_for([ url ]) == true
+        # A price in pounds means a UK shop, even on a .com site.
+        price = link_prices.find { |item| item["link"] == url }
+        uk = price&.dig("currency") == "GBP" || Workflow::LinkQualityEvaluator.signal_for([ url ]) == true
         lines << "[sent a link from #{uk ? "a UK" : "a non-UK"} website: #{url.truncate(HISTORY_LINE_LENGTH)}]"
       end
+      lines << "[our price check for these links is sent before your reply]" if link_prices.any?
       lines << "[sent #{image_urls.size} photo(s)]" if image_urls.any?
       lines.join("\n").presence || "[no text]"
     end

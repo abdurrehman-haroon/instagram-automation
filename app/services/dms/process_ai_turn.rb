@@ -45,6 +45,7 @@ module Dms
         details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
         business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
         post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(preflight.batch.shared_content)
+        link_prices = button || to_other_page ? [] : CustomOrders::LinkPrice.new.call(preflight.batch.external_product_links)
         composer_result = if button
           Dms::QuickReplyAction.new(button: button, state: current_state).call
         elsif to_other_page
@@ -56,7 +57,8 @@ module Dms
             state: current_state,
             details: details,
             business_context: business_notes,
-            post_details: post_details
+            post_details: post_details,
+            link_prices: link_prices
           ).call
         end
         fix_language!(composer_result, preflight.batch)
@@ -76,6 +78,7 @@ module Dms
         resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
         new_state = resolver.call
         new_state["conversation_kind"] = "other_page" if for_other_page
+        new_state["custom_order_prices"] = remembered_prices(current_state, link_prices) unless not_a_lead
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, details: details, facts: facts)
@@ -96,6 +99,9 @@ module Dms
           reply_text: composer_result["reply_text"],
           approved_text: [ *business_notes.map(&:content), *post_details ].join("\n")
         ).call
+        # The prices from their links go first, exactly as the websites show them.
+        price_reply = CustomOrders::PriceReply.new(prices: link_prices, language: facts["language"]).call unless not_a_lead
+        reply_text = [ price_reply, reply_text ].compact_blank.join("\n\n")
         reply_text = append_first_ai_message_disclaimer(reply_text)
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
         quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
@@ -181,6 +187,12 @@ module Dms
       language = Dms::MessageLanguage.guess(text)
       language ||= "roman_urdu" if facts["language"] == "urdu" && text.present?
       facts["language"] = language if language
+    end
+
+    # Every item priced so far in this chat, newest last, for the team's summary.
+    def remembered_prices(state, link_prices)
+      found = link_prices.select { |price| price["found"] }
+      (state["custom_order_prices"].to_a + found).reverse.uniq { |price| price["link"] }.reverse.last(10)
     end
 
     def mark_processed!(batch)

@@ -8,6 +8,8 @@ class InstagramConversation < ApplicationRecord
     "product_reference_type" => "none",
     "product_reference_value" => nil,
     "product_reference_metadata" => {},
+    # Prices read from the customer's product links, one hash per item (CustomOrders::LinkPrice).
+    "custom_order_prices" => [],
     "image_description" => nil,
     "customer_details" => {
       "phone" => nil,
@@ -141,6 +143,7 @@ class InstagramConversation < ApplicationRecord
         state["conversation_kind"] != "other_page"
       state["conversation_kind"] = "product_intake"
     end
+    state["custom_order_prices"] = Array.wrap(state["custom_order_prices"]).grep(Hash)
     state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq
     state["ask_counts"] = state["ask_counts"].is_a?(Hash) ? state["ask_counts"].transform_values(&:to_i) : {}
     state["inappropriate_quiet"] = ActiveModel::Type::Boolean.new.cast(state["inappropriate_quiet"]) || false
