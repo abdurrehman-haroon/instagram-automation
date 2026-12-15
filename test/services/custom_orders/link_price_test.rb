@@ -30,6 +30,20 @@ module CustomOrders
       assert_equal [ [ "Boots", "120.00" ], [ "Scarf", "19.50" ] ], prices.map { |price| price.values_at("name", "amount") }
     end
 
+    test "a product in several colours gives the price of the colour the link points to" do
+      page("https://h.example.co.uk/scarf/red/p1", product_data({ "@type" => "ProductGroup", "name" => "Cashmere Scarf", "hasVariant" => [
+        { "@type" => "Product", "name" => "Cashmere Scarf, Blue", "url" => "https://h.example.co.uk/scarf/blue/p1", "offers" => { "price" => "50.00", "priceCurrency" => "GBP" } },
+        { "@type" => "Product", "url" => "https://h.example.co.uk/scarf/red/p1?size=one", "offers" => { "price" => "45.00", "priceCurrency" => "GBP" } }
+      ] }))
+      page("https://h.example.co.uk/scarf", product_data({ "@type" => "ProductGroup", "name" => "Scarf", "hasVariant" => [
+        { "@type" => "Product", "name" => "Scarf, Green", "offers" => { "price" => "30", "priceCurrency" => "GBP" } }
+      ] }))
+
+      prices = LinkPrice.new.call([ "https://h.example.co.uk/scarf/red/p1", "https://h.example.co.uk/scarf" ])
+
+      assert_equal [ [ "Cashmere Scarf", "45.00" ], [ "Scarf, Green", "30.00" ] ], prices.map { |price| price.values_at("name", "amount") }
+    end
+
     test "falls back to the page's price meta tags" do
       page("https://b.example.co.uk/bag", <<~HTML)
         <meta property="og:title" content="Leather Tote Bag">

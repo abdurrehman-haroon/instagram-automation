@@ -36,7 +36,7 @@ module CustomOrders
 
     def read(link)
       document = Nokogiri::HTML(fetch_page(link))
-      price = from_product_data(document) || from_meta_tags(document) || from_page_text(document)
+      price = from_product_data(document, link) || from_meta_tags(document) || from_page_text(document)
       return { "link" => link, "found" => false } unless price
 
       { "link" => link, "found" => true, **price }
@@ -57,19 +57,33 @@ module CustomOrders
     end
 
     # <script type="application/ld+json"> with a schema.org Product and its offers.
-    def from_product_data(document)
+    # A product sold in several colours or sizes is a ProductGroup, with a priced Product for each variant:
+    # the variant the link points to is used, otherwise the first one with a price.
+    def from_product_data(document, link)
       document.css('script[type="application/ld+json"]').each do |script|
-        nodes = json_nodes(script.text)
-        product = nodes.find { |node| Array.wrap(node["@type"]).include?("Product") }
-        next unless product
+        json_nodes(script.text).each do |node|
+          types = Array.wrap(node["@type"])
+          next unless types.include?("Product") || types.include?("ProductGroup")
 
-        offer = Array.wrap(product["offers"]).flat_map { |item| item.is_a?(Hash) && item["offers"] ? Array.wrap(item["offers"]) : [ item ] }
-          .find { |item| item.is_a?(Hash) && offer_amount(item) }
-        next unless offer
+          variants = types.include?("ProductGroup") ? Array.wrap(node["hasVariant"]).grep(Hash) : [ node ]
+          priced = variants.filter_map { |product| [ product, offer_for(product) ] if offer_for(product) }
+          product, offer = priced.find { |variant, _| same_page?(variant["url"], link) } || priced.first
+          next unless offer
 
-        return price_hash(name: product["name"], amount: offer_amount(offer), currency: offer_currency(offer), source: "product_data")
+          price = price_hash(name: product["name"] || node["name"], amount: offer_amount(offer), currency: offer_currency(offer), source: "product_data")
+          return price if price
+        end
       end
       nil
+    end
+
+    def offer_for(product)
+      Array.wrap(product["offers"]).flat_map { |item| item.is_a?(Hash) && item["offers"] ? Array.wrap(item["offers"]) : [ item ] }
+        .find { |item| item.is_a?(Hash) && offer_amount(item) }
+    end
+
+    def same_page?(url, link)
+      url.present? && url.to_s.split("?").first.chomp("/") == link.split("?").first.chomp("/")
     end
 
     # Pages often hold several objects, as a list or inside "@graph".
