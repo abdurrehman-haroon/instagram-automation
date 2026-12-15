@@ -81,7 +81,9 @@ module Ai
 
     test "photos are sent to the vision model and described" do
       photo!
-      requests, result = compose_all { reply("image_description" => "Red leather handbag") }
+      requests, result = compose_all do
+        reply("image_description" => "Red leather handbag", "photo_item" => "Leather Tote", "photo_price" => "45.00", "photo_currency" => "gbp")
+      end
 
       assert_equal 1, requests.size
       assert_equal "qwen/qwen3.8-27b", requests.first[:model]
@@ -90,6 +92,7 @@ module Ai
       assert_includes text[:text], "photo_rules:"
       assert_equal "https://cdn.example/a.jpg", image.dig(:image_url, :url)
       assert_equal "Red leather handbag", result.dig("facts", "image_description")
+      assert_equal [ "Leather Tote", "45.00", "GBP" ], result["facts"].values_at("photo_item", "photo_price", "photo_currency")
     end
 
     test "still answers when the photo cannot be read" do
@@ -97,13 +100,14 @@ module Ai
       requests, result = compose_all do |request|
         raise Faraday::BadRequestError, "cannot fetch image" if request[:model].start_with?("qwen")
 
-        reply("image_description" => "made up")
+        reply("image_description" => "made up", "photo_price" => "45.00")
       end
 
       assert_equal %w[qwen/qwen3.8-27b openai/gpt-oss-120b], requests.pluck(:model)
       assert_not_includes requests.last.dig(:messages, 1, :content), "photo_rules:"
       assert_equal "Hello!", result["reply_text"]
       assert_nil result.dig("facts", "image_description")
+      assert_nil result.dig("facts", "photo_price")
       assert_equal "openai/gpt-oss-120b", result.dig("llm_metadata", "model")
     end
 

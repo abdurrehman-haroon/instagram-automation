@@ -72,7 +72,7 @@ module CustomOrders
     def item_line(price)
       amount = BigDecimal(price["amount"])
       vat = (amount * VAT_RATE / (1 + VAT_RATE)).round(2)
-      line = format(texts[:item], name: price["name"] || host(price), amount: money(amount), net: money(amount - vat), vat: money(vat))
+      line = format(texts[:item], name: price["name"] || host(price).presence || "This item", amount: money(amount), net: money(amount - vat), vat: money(vat))
       pkr = Quote.estimate_pkr(amount)
       pkr ? line + format(texts[:estimate], pkr: ActiveSupport::NumberHelper.number_to_delimited(pkr.round)) : line
     end

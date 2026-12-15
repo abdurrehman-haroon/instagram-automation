@@ -72,6 +72,7 @@ module Dms
           composer_result = Dms::OrderStatusReply.new.call(language: composer_result.dig("facts", "language"))
         end
         facts = composer_result.fetch("facts")
+        prices = link_prices + screenshot_prices(facts)
         for_other_page = facts["other_page"] && other_page.enabled?
         # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
         not_a_lead = for_other_page || facts["existing_order"]
@@ -79,7 +80,7 @@ module Dms
         resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
         new_state = resolver.call
         new_state["conversation_kind"] = "other_page" if for_other_page
-        new_state["custom_order_prices"] = remembered_prices(current_state, link_prices) unless not_a_lead
+        new_state["custom_order_prices"] = remembered_prices(current_state, prices) unless not_a_lead
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, details: details, facts: facts)
@@ -101,7 +102,7 @@ module Dms
           approved_text: [ *business_notes.map(&:content), *post_details ].join("\n")
         ).call
         # The prices from their links go first, exactly as the websites show them.
-        price_reply = CustomOrders::PriceReply.new(prices: link_prices, language: facts["language"]).call unless not_a_lead
+        price_reply = CustomOrders::PriceReply.new(prices: prices, language: facts["language"]).call unless not_a_lead
         reply_text = without_price_talk(reply_text) if price_reply
         reply_text = [ price_reply, reply_text ].compact_blank.join("\n\n")
         reply_text = append_first_ai_message_disclaimer(reply_text)
@@ -191,15 +192,22 @@ module Dms
       facts["language"] = language if language
     end
 
+    # A screenshot of a UK product page, read by the vision model. Only pounds: a price in rupees is from
+    # one of our own posts, and any other currency is not a UK shop.
+    def screenshot_prices(facts)
+      price = CustomOrders::LinkPrice.price(name: facts["photo_item"], amount: facts["photo_price"], currency: facts["photo_currency"], source: "screenshot")
+      price && price["currency"] == "GBP" ? [ { "link" => nil, "found" => true, **price } ] : []
+    end
+
     # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
     def without_price_talk(reply_text)
       reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) }.join(" ")
     end
 
     # Every item priced so far in this chat, newest last, for the team's summary.
-    def remembered_prices(state, link_prices)
-      found = link_prices.select { |price| price["found"] }
-      (state["custom_order_prices"].to_a + found).reverse.uniq { |price| price["link"] }.reverse.last(10)
+    def remembered_prices(state, prices)
+      found = prices.select { |price| price["found"] }
+      (state["custom_order_prices"].to_a + found).reverse.uniq { |price| price["link"] || price.values_at("name", "amount") }.reverse.last(10)
     end
 
     def mark_processed!(batch)

@@ -5,7 +5,7 @@ module Handoffs
     # Prices read from the customer's product links, as the websites show them (UK prices include VAT).
     def self.website_prices(conversation_state)
       Array(conversation_state["custom_order_prices"]).map do |price|
-        "#{price["name"] || "Item"}: #{price["currency"] == "GBP" ? "£" : "#{price["currency"]} "}#{price["amount"]} (#{price["link"]})"
+        "#{price["name"] || "Item"}: #{price["currency"] == "GBP" ? "£" : "#{price["currency"]} "}#{price["amount"]} (#{price["link"] || "from a screenshot"})"
       end
     end
 

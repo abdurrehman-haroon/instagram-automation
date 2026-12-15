@@ -41,12 +41,14 @@ module Handoffs
       conversation = create_conversation!
       state = InstagramConversation.default_conversation_state.merge("custom_order_prices" => [
         { "link" => "https://shop.example.co.uk/lipstick", "found" => true, "name" => "Matte Lipstick", "amount" => "34.00", "currency" => "GBP" },
-        { "link" => "https://shop.example.com/sneakers", "found" => true, "name" => nil, "amount" => "99.00", "currency" => "USD" }
+        { "link" => "https://shop.example.com/sneakers", "found" => true, "name" => nil, "amount" => "99.00", "currency" => "USD" },
+        { "link" => nil, "found" => true, "name" => "Leather Tote", "amount" => "45.00", "currency" => "GBP", "source" => "screenshot" }
       ])
 
       summary = SummaryBuilder.new(conversation: conversation, conversation_state: state).call
 
-      assert_equal [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)", "Item: USD 99.00 (https://shop.example.com/sneakers)" ],
+      assert_equal [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)", "Item: USD 99.00 (https://shop.example.com/sneakers)",
+        "Leather Tote: £45.00 (from a screenshot)" ],
         summary.fetch("website_prices")
     end
 

@@ -25,6 +25,16 @@ module CustomOrders
       }
     }.freeze
 
+    # Amounts come as "45", "45.00", "£45.00" or "1,299.99". Zero or nonsense is no price.
+    # Also used for a price the vision model read from a screenshot.
+    def self.price(name:, amount:, currency:, source:)
+      currency = "GBP" if currency.blank? && amount.to_s.include?("£")
+      value = BigDecimal(amount.to_s.gsub(/[^\d.]/, ""), exception: false)
+      return if value.nil? || value <= 0
+
+      { "name" => name.to_s.squish.truncate(80).presence, "amount" => format("%.2f", value), "currency" => currency.to_s.upcase.presence, "source" => source }
+    end
+
     # One hash per link: { "link", "found", "name", "amount", "currency", "source" }.
     def call(links)
       Array(links).compact_blank.uniq.first(MAX_LINKS).map do |link|
@@ -70,7 +80,7 @@ module CustomOrders
           product, offer = priced.find { |variant, _| same_page?(variant["url"], link) } || priced.first
           next unless offer
 
-          price = price_hash(name: product["name"] || node["name"], amount: offer_amount(offer), currency: offer_currency(offer), source: "product_data")
+          price = self.class.price(name: product["name"] || node["name"], amount: offer_amount(offer), currency: offer_currency(offer), source: "product_data")
           return price if price
         end
       end
@@ -107,7 +117,7 @@ module CustomOrders
       return if amount.blank?
 
       currency = meta(document, "product:price:currency", "og:price:currency") || document.at_css('[itemprop="priceCurrency"]')&.[]("content")
-      price_hash(name: meta(document, "og:title") || document.at_css("title")&.text, amount: amount, currency: currency, source: "meta_tags")
+      self.class.price(name: meta(document, "og:title") || document.at_css("title")&.text, amount: amount, currency: currency, source: "meta_tags")
     end
 
     def meta(document, *names)
@@ -128,7 +138,7 @@ module CustomOrders
       digits = answer&.dig("amount").to_s.gsub(/[^\d.]/, "").sub(/\.0+\z/, "")
       return if digits.blank? || !text.delete(",").include?(digits)
 
-      price_hash(name: answer["name"], amount: answer["amount"], currency: answer["currency"], source: "page_text")
+      self.class.price(name: answer["name"], amount: answer["amount"], currency: answer["currency"], source: "page_text")
     end
 
     def visible_text(document)
@@ -153,15 +163,6 @@ module CustomOrders
     rescue Faraday::Error, JSON::ParserError => e
       Rails.logger.warn("custom_orders.link_price.ai_failed model=#{model} error=#{e.class}")
       nil
-    end
-
-    # Amounts come as "45", "45.00", "£45.00" or "1,299.99". Zero or nonsense is no price.
-    def price_hash(name:, amount:, currency:, source:)
-      currency = "GBP" if currency.blank? && amount.to_s.include?("£")
-      value = BigDecimal(amount.to_s.gsub(/[^\d.]/, ""), exception: false)
-      return if value.nil? || value <= 0
-
-      { "name" => name.to_s.squish.truncate(80).presence, "amount" => format("%.2f", value), "currency" => currency.to_s.upcase.presence, "source" => source }
     end
   end
 end

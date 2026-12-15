@@ -307,6 +307,19 @@ module Dms
       TestProductPages::PAGES.clear
     end
 
+    test "a screenshot of a UK price is priced like a link, and a price in rupees is left alone" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "how much?", facts: { "language" => "english", "photo_item" => "Leather Tote", "photo_price" => "£45", "photo_currency" => "GBP" })
+      reply = conversation.instagram_messages.outbound_scope.last.content
+      assert reply.start_with?("Here are the prices on the website:\n• Leather Tote: £45.00 (£37.50 + £7.50 UK VAT)\n")
+      assert_equal [ "screenshot" ], conversation.reload.conversation_state["custom_order_prices"].map { |price| price["source"] }
+
+      run_turn(conversation, "and this?", facts: { "language" => "english", "photo_item" => "Wallet", "photo_price" => "37000", "photo_currency" => "PKR" })
+      assert_equal "Sure!", conversation.instagram_messages.outbound_scope.last.content
+      assert_equal 1, conversation.reload.conversation_state["custom_order_prices"].size
+    end
+
     test "a link whose price can't be read asks for a screenshot" do
       conversation = create_conversation!
 

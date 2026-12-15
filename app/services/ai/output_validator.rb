@@ -26,7 +26,10 @@ module Ai
       existing_order: { type: "boolean" },
       city: OPTIONAL_TEXT,
       size: OPTIONAL_TEXT,
-      image_description: OPTIONAL_TEXT
+      image_description: OPTIONAL_TEXT,
+      photo_item: OPTIONAL_TEXT,
+      photo_price: OPTIONAL_TEXT,
+      photo_currency: OPTIONAL_TEXT
     }.freeze
 
     RESPONSE_FORMAT = {
@@ -43,7 +46,8 @@ module Ai
       {
         "language" => language, "product_reference" => nil, "wants_to_buy" => "unclear", "refused" => "none",
         "asked" => "none", "wants_human" => false, "inappropriate" => false, "other_page" => false,
-        "existing_order" => false, "city" => nil, "size" => nil, "image_description" => nil
+        "existing_order" => false, "city" => nil, "size" => nil, "image_description" => nil,
+        "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
     end
 
@@ -67,7 +71,10 @@ module Ai
           "existing_order" => payload["existing_order"] == true,
           "city" => payload["city"].to_s.squish.presence,
           "size" => payload["size"].to_s.squish.presence,
-          "image_description" => payload["image_description"].to_s.squish.truncate(200).presence
+          "image_description" => payload["image_description"].to_s.squish.truncate(200).presence,
+          "photo_item" => payload["photo_item"].to_s.squish.truncate(80).presence,
+          "photo_price" => payload["photo_price"].to_s.squish.presence,
+          "photo_currency" => payload["photo_currency"].to_s.squish.upcase.presence
         }
       }
     rescue JSON::ParserError => e
