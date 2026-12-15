@@ -2,6 +2,7 @@ module Ai
   # Turns a customer's voice note into text with Groq's Whisper models, trying the next one while one is rate-limited.
   # Never raises: when it fails, the AI is told a voice note could not be heard and asks the customer to type.
   class VoiceTranscriber
+    HINDI_SCRIPT = /\p{Devanagari}/
     def initialize(settings: DmSetting.current, client: nil)
       @settings = settings
       @client = client
@@ -31,8 +32,10 @@ module Ai
       return record(message, status: "failed", error: "every voice model is rate-limited") if models.empty?
 
       models.each do |model|
-        audio.rewind
-        text = client.audio.transcribe(parameters: { model: model, file: audio, response_format: "json" })["text"].to_s.squish
+        text = transcription(audio, model: model)
+        # Spoken Urdu and Hindi sound alike, and Whisper sometimes writes Urdu in Hindi script. Our customers
+        # never write Hindi, so that is heard again as Urdu. Urdu is not set from the start: it garbles English.
+        text = transcription(audio, model: model, language: "ur") if text.match?(HINDI_SCRIPT)
         return record(message, status: "transcribed", model: model, transcript: text.presence)
       rescue Faraday::TooManyRequestsError => e
         Ai::ModelLimits.limited!(model, e)
@@ -62,6 +65,12 @@ module Ai
     end
 
     class FileTooLarge < StandardError; end
+
+    def transcription(audio, model:, language: nil)
+      audio.rewind
+      parameters = { model: model, file: audio, response_format: "json", language: language }.compact
+      client.audio.transcribe(parameters: parameters)["text"].to_s.squish
+    end
 
     def record(message, status:, model: nil, transcript: nil, error: nil)
       message.payload = message.payload.merge("voice_note" => { "status" => status, "model" => model, "error" => error })

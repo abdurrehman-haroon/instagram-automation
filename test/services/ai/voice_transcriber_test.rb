@@ -23,6 +23,19 @@ module Ai
       assert_equal({ "status" => "transcribed", "model" => "whisper-large-v3-turbo", "error" => nil }, @message.payload["voice_note"])
     end
 
+    test "Urdu that Whisper wrote in Hindi script is heard again as Urdu" do
+      languages = []
+      client = fake_client do |_model, language|
+        languages << language
+        { "text" => language == "ur" ? "مجھے یہ بیگ چاہیے" : "मुझे ये बैग चाहिए" }
+      end
+
+      transcribe_with(client)
+
+      assert_equal [ nil, "ur" ], languages
+      assert_equal "مجھے یہ بیگ چاہیے", @message.reload.voice_transcript
+    end
+
     test "uses the next model while the first is rate-limited" do
       limit = Faraday::TooManyRequestsError.new("busy", { status: 429, headers: { "retry-after" => "30" } })
       client = fake_client { |model| model == "whisper-large-v3-turbo" ? raise(limit) : { "text" => "Lahore se" } }
@@ -97,7 +110,7 @@ module Ai
     # A Groq client whose transcription answers with the block's result for each model.
     def fake_client(&answer)
       audio = Object.new
-      audio.define_singleton_method(:transcribe) { |parameters:| answer.call(parameters[:model]) }
+      audio.define_singleton_method(:transcribe) { |parameters:| answer.call(parameters[:model], parameters[:language]) }
       Struct.new(:audio).new(audio)
     end
   end
