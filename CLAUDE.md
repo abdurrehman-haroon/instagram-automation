@@ -26,9 +26,10 @@ Use made-up values such as `owner@example.com` and `03000000000`. If you find pe
 ## Working rules
 
 - Before writing or reviewing code, read `docs/code-practice.md` and follow it.
-- Commit or push only when asked.
+- Work on `main` in the main checkout, not on side branches. Commit each finished, tested change as you go and push it from `main`.
 - The Docker containers mount the main checkout, so edits there reach the running development app.
 - Ask before running a migration that drops data.
+- Research notes (DMs, posts, pricing, customer patterns) go in `~/Desktop/p/research/<business>/`, never in this repository. The rules are in `~/Desktop/p/research/README.md`.
 
 ## Commands
 
