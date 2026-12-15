@@ -25,6 +25,12 @@ Ai::ReplyComposer.prepend(RecordUsage)
 CAPTIONS = {}
 Instagram::OwnPostDetails.prepend(Module.new { def fetch_caption(media_id) = CAPTIONS[media_id] })
 
+# A chat's "pages" stand in for the product pages behind its links; any other link is treated as blocked.
+PAGES = {}
+CustomOrders::LinkPrice.prepend(Module.new do
+  def fetch_page(link) = PAGES.fetch(link) { raise CustomOrders::PageFetcher::Refused, "status 403" }
+end)
+
 def customer_message(conversation, turn)
   turn = { "text" => turn } if turn.is_a?(String)
   payload = {}
@@ -33,7 +39,9 @@ def customer_message(conversation, turn)
     CAPTIONS[media_id] = turn["caption"]
     payload["shared_content"] = [ { "content_type" => "post", "media_id" => media_id, "title" => turn["post"] } ]
   end
-  payload["external_product_links"] = [ turn["link"] ] if turn["link"]
+  links = Array(turn["links"] || turn["link"])
+  payload["external_product_links"] = links if links.any?
+  PAGES.merge!(turn["pages"].to_h)
 
   InstagramMessage.create!(
     instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, direction: "inbound",
@@ -101,7 +109,7 @@ chats.each do |chat|
 
       answer(message, account)
       reply = conversation.instagram_messages.outbound_scope.order(:id).last&.content.to_s
-      replies << reply.split("\n\n").first.to_s
+      replies << reply.delete_suffix("\n\n#{Dms::ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER}")
     end
 
     problems = failures(chat["expect"], conversation.reload, replies)

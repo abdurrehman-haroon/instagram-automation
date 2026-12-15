@@ -115,3 +115,26 @@
 - name: English question gets an English answer
   messages: ["Hi, what are your delivery charges for Lahore?"]
   expect: { language: english, in_reply: '350', not_in_reply: '\b(hai|ke liye|ka|ki)\b' }
+- name: UK link with a price
+  messages:
+    - text: "how much is this?"
+      link: "https://shop.example.co.uk/lipstick"
+      pages: { "https://shop.example.co.uk/lipstick": '<script type="application/ld+json">{"@type": "Product", "name": "Matte Lipstick", "offers": {"price": "34.00", "priceCurrency": "GBP"}}</script>' }
+  expect: { in_reply: '£34\.00 \(£28\.33 \+ £5\.67 UK VAT\)', not_in_reply: 'Rs\.?\s*\d|confirm the final price' }
+- name: two UK links priced one by one
+  messages:
+    - text: "I want both of these"
+      links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"]
+      pages:
+        "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">'
+        "https://shop.example.co.uk/bag": '<script type="application/ld+json">{"@type": "Product", "name": "Leather Tote", "offers": {"price": "245", "priceCurrency": "GBP"}}</script>'
+  expect: { lead: interested, in_reply: 'Silk Scarf: £99\.00.*\n.*Leather Tote: £245\.00' }
+- name: UK link that can't be read
+  messages: [{ link: "https://blocked.example.co.uk/item", text: "can you get this?" }]
+  expect: { in_reply: 'screenshot' }
+- name: Roman Urdu price of a UK link
+  messages:
+    - text: "iski price kya hai?"
+      link: "https://shop.example.co.uk/perfume"
+      pages: { "https://shop.example.co.uk/perfume": '<script type="application/ld+json">{"@type": "Product", "name": "Eau de Parfum 50ml", "offers": {"price": "120.00", "priceCurrency": "GBP"}}</script>' }
+  expect: { language: roman_urdu, in_reply: 'Website par prices yeh hain:' }
