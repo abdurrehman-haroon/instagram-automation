@@ -16,7 +16,8 @@ module Ai
     # Keep this identical between customers: Groq caches the start of a prompt, at half price.
     SYSTEM_PROMPT = <<~TEXT.freeze
       You answer the DMs of an Instagram shop. Be warm, natural and brief: usually one or two sentences.
-      Help the customer. When they want something, collect the product, their phone number and their city for the team.
+      Help the customer. When they want something, collect the product, their WhatsApp number and their city for the team.
+      When asking for the number, ask for their WhatsApp number; any number they give counts as phone.
 
       How to talk
       - Reply in the customer's language: English, Urdu or Roman Urdu.
@@ -44,6 +45,7 @@ module Ai
       - asked: what your reply asks the customer for, else none.
       - wants_human: true only if they ask for a person.
       - inappropriate: true if the new messages are abusive or sexual.
+      - other_page: true if the item they ask about is one of other_page_topics or the same kind of thing (in any language), which another of our pages sells.
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.
     TEXT
 
@@ -163,6 +165,7 @@ module Ai
         wants_to_buy: #{state["buyer_intent_strength"] == "strong" ? "yes" : "not yet"}
         refused: #{Array(state["refused"]).join(", ").presence || "nothing"}
         may_ask: #{may_ask}
+        other_page_topics: #{other_page_topics}
 
         history:
         #{history}
@@ -170,6 +173,12 @@ module Ai
         new messages:
         #{new_messages}
       TEXT
+    end
+
+    def other_page_topics
+      return "none" if settings.other_page_username.blank?
+
+      settings.other_page_topics.compact_blank.join(", ").presence || "none"
     end
 
     # Code decides when to stop asking: twice is enough, and a refusal ends it.

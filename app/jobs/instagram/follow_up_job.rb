@@ -8,20 +8,20 @@ module Instagram
 
     MESSAGES = {
       "english" => {
-        "phone_and_city" => "Just checking in, are you still interested? Send your phone number and city whenever you're ready, and our team will take it from there.",
-        "phone" => "Just checking in, are you still interested? Send your phone number whenever you're ready, and our team will take it from there.",
+        "phone_and_city" => "Just checking in, are you still interested? Send your WhatsApp number and city whenever you're ready, and our team will take it from there.",
+        "phone" => "Just checking in, are you still interested? Send your WhatsApp number whenever you're ready, and our team will take it from there.",
         "city" => "Just checking in, are you still interested? Tell us your city whenever you're ready, and our team will take it from there.",
         "nothing" => "Just checking in, are you still interested? Our team is happy to help whenever you're ready."
       },
       "roman_urdu" => {
-        "phone_and_city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna phone number aur shehar bhej dein, hamari team aage dekh legi.",
-        "phone" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna phone number bhej dein, hamari team aage dekh legi.",
+        "phone_and_city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna WhatsApp number aur shehar bhej dein, hamari team aage dekh legi.",
+        "phone" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna WhatsApp number bhej dein, hamari team aage dekh legi.",
         "city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna shehar bata dein, hamari team aage dekh legi.",
         "nothing" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon hamari team madad ke liye hazir hai."
       },
       "urdu" => {
-        "phone_and_city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا فون نمبر اور شہر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
-        "phone" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا فون نمبر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "phone_and_city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا واٹس ایپ نمبر اور شہر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "phone" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا واٹس ایپ نمبر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
         "city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا شہر بتا دیں، ہماری ٹیم آگے دیکھ لے گی۔",
         "nothing" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب آپ تیار ہوں، ہماری ٹیم مدد کے لیے حاضر ہے۔"
       }

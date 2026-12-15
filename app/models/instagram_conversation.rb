@@ -41,7 +41,7 @@ class InstagramConversation < ApplicationRecord
   ].freeze
   # Lowest to highest. Each level is announced to the team once.
   LEAD_LEVELS = %w[interested contactable ready].freeze
-  CONVERSATION_KINDS = %w[product_intake faq unclear].freeze
+  CONVERSATION_KINDS = %w[product_intake faq other_page unclear].freeze
   PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
   ROUTING_STATUSES = %w[
     needs_reference
@@ -137,7 +137,8 @@ class InstagramConversation < ApplicationRecord
     if state["product_reference_type"] == "text_reference" && external_url?(state["product_reference_value"])
       state["product_reference_type"] = "external_link"
     end
-    if %w[external_link instagram_reference].include?(state["product_reference_type"]) && state["product_reference_value"].present?
+    if %w[external_link instagram_reference].include?(state["product_reference_type"]) && state["product_reference_value"].present? &&
+        state["conversation_kind"] != "other_page"
       state["conversation_kind"] = "product_intake"
     end
     state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq

@@ -2,6 +2,7 @@
 # It uses your Groq quota, sends nothing to Instagram and keeps nothing in the database.
 #
 #   RAILS_ENV=test INSTAGRAM_SEND_REPLIES=false bin/rails runner script/dm_eval.rb [chat name]
+# Set EVAL_SHOW=1 to print every chat, not just the failing ones.
 #
 # To try one model only, set EVAL_MODEL, such as EVAL_MODEL=openai/gpt-oss-20b.
 abort "Run this with RAILS_ENV=test and INSTAGRAM_SEND_REPLIES=false" unless Rails.env.test? && ENV["INSTAGRAM_SEND_REPLIES"] == "false"
@@ -54,6 +55,7 @@ def failures(expect, conversation, replies)
     when "handoff" then conversation.handoff_active?
     when "city" then state.dig("customer_details", "city") || "none"
     when "language" then state["language"]
+    when "kind" then state["conversation_kind"]
     when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
     when "asks" then last.match?(/#{wanted}|shehar|شہر/i) ? wanted : "not asked"
     when "no_question" then !last.match?(/[?؟]/)
@@ -73,6 +75,7 @@ chats.each do |chat|
     Status.ensure_conversation_defaults_for!
     Status.ensure_message_defaults_for!
     DmSetting.current.update!(ai_models: [ ENV["EVAL_MODEL"] ]) if ENV["EVAL_MODEL"].present?
+    DmSetting.current.update!(other_page_username: "home.example")
     account = InstagramAccount.singleton
     account.update!(ig_user_id: "17841400000000000", access_token: "eval", email: "owner@example.com",
       password: "password123", password_confirmation: "password123")
@@ -97,7 +100,7 @@ chats.each do |chat|
     problems = failures(chat["expect"], conversation.reload, replies)
     passed += 1 if problems.empty?
     puts "#{problems.empty? ? "PASS" : "FAIL"} #{chat["name"]}"
-    if problems.any?
+    if problems.any? || ENV["EVAL_SHOW"].present?
       problems.each { |problem| puts "  #{problem}" }
       chat["messages"].zip(replies).each { |turn, reply| puts "  customer: #{turn.is_a?(Hash) ? turn["text"] : turn}\n  bot: #{reply}" }
     end

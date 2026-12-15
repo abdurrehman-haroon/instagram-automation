@@ -13,7 +13,7 @@ class InstagramMessage < ApplicationRecord
   }, validate: true
 
   # One kind per message. When a message is several things, the first that applies in type_for wins.
-  MESSAGE_TYPES = %w[button_tap voice_note image video story_reply story_mention shared_post file text follow_up other].freeze
+  MESSAGE_TYPES = %w[button_tap voice_note image video story_reply story_mention shared_post ad_reply file text follow_up other].freeze
   enum :message_type, MESSAGE_TYPES.index_by(&:itself), prefix: true, validate: true
 
   enum :role, {
@@ -49,6 +49,7 @@ class InstagramMessage < ApplicationRecord
     return "story_reply" if message["story"].present? || message.dig("reply_to", "story").present?
     return "story_mention" if types.include?("story_mention")
     return "shared_post" if (types & %w[share ig_post ig_reel reel template]).any?
+    return "ad_reply" if message.dig("referral", "source").to_s.casecmp?("ADS")
     return "file" if types.include?("file")
     return "other" if types.any? || message["is_unsupported"]
 

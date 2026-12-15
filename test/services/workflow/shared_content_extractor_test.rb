@@ -26,6 +26,17 @@ module Workflow
         assert_includes items.first.fetch("source_attachment_types"), "template"
       end
 
+      test "a message that starts from an ad carries the ad's title" do
+        items = SharedContentExtractor.new.call(
+          message_payload: {
+            "text" => "price?",
+            "referral" => { "source" => "ADS", "type" => "OPEN_THREAD", "ad_id" => "ad-1", "ads_context_data" => { "ad_title" => "Serving trolley" } }
+          }
+        )
+
+        assert_equal [ { "content_type" => "ad", "media_id" => "ad-1", "title" => "Serving trolley", "source_attachment_types" => [ "ad" ] } ], items
+      end
+
       test "extracts instagram post attachment references" do
         post_url = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=18100000000000002&signature=abc"
 

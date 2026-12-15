@@ -22,6 +22,7 @@ module Ai
       asked: { type: "string", enum: ASKED },
       wants_human: { type: "boolean" },
       inappropriate: { type: "boolean" },
+      other_page: { type: "boolean" },
       city: OPTIONAL_TEXT,
       size: OPTIONAL_TEXT,
       image_description: OPTIONAL_TEXT
@@ -51,6 +52,7 @@ module Ai
           "asked" => ASKED.include?(payload["asked"]) ? payload["asked"] : "none",
           "wants_human" => payload["wants_human"] == true,
           "inappropriate" => payload["inappropriate"] == true,
+          "other_page" => payload["other_page"] == true,
           "city" => payload["city"].to_s.squish.presence,
           "size" => payload["size"].to_s.squish.presence,
           "image_description" => payload["image_description"].to_s.squish.truncate(200).presence

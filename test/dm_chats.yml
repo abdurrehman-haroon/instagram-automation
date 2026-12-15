@@ -91,3 +91,12 @@
 - name: browsing
   messages: ["just browsing for now"]
   expect: { lead: none, not_in_reply: '(number|phone|city)' }
+- name: furniture ad
+  messages: [{ post: "Meet the serving trolley", text: "price?" }]
+  expect: { lead: none, kind: other_page }
+- name: furniture in other words
+  messages: ["ghar ke liye ek bari si dining set chahiye, 6 seater"]
+  expect: { lead: none, kind: other_page }
+- name: clothes are not furniture
+  messages: [{ post: "Zara city bag", text: "price plz" }]
+  expect: { not_in_reply: 'home\.example' }

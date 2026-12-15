@@ -158,6 +158,8 @@ CREATE TABLE public.dm_settings (
     comment_private_replies boolean DEFAULT true NOT NULL,
     max_context_messages integer DEFAULT 6 NOT NULL,
     assistant_rules text[] DEFAULT '{}'::text[] NOT NULL,
+    other_page_username character varying,
+    other_page_topics character varying[] DEFAULT '{furniture,sofa,"bubble sofa","sofa set","dining table","coffee table","side table","console table",trolley,trolly,"serving trolley",bed,wardrobe,cabinet,bookshelf,"home decor",almari,almirah,kursi,kursiyan,mez}'::character varying[] NOT NULL,
     CONSTRAINT dm_settings_single_row CHECK ((id = 1))
 );
 
@@ -518,7 +520,7 @@ CREATE TABLE public.instagram_messages (
     voice_transcript text,
     message_type character varying DEFAULT 'text'::character varying NOT NULL,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
-    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY (ARRAY[('button_tap'::character varying)::text, ('voice_note'::character varying)::text, ('image'::character varying)::text, ('video'::character varying)::text, ('story_reply'::character varying)::text, ('story_mention'::character varying)::text, ('shared_post'::character varying)::text, ('file'::character varying)::text, ('text'::character varying)::text, ('follow_up'::character varying)::text, ('other'::character varying)::text]))),
+    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY ((ARRAY['button_tap'::character varying, 'voice_note'::character varying, 'image'::character varying, 'video'::character varying, 'story_reply'::character varying, 'story_mention'::character varying, 'shared_post'::character varying, 'ad_reply'::character varying, 'file'::character varying, 'text'::character varying, 'follow_up'::character varying, 'other'::character varying])::text[]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
 
@@ -1499,6 +1501,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261215090700'),
 ('20261215090600'),
 ('20261215090500'),
 ('20261215090400'),

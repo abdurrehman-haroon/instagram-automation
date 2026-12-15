@@ -37,6 +37,18 @@ module Workflow
           }.compact
         end
 
+        # A message that starts from an Instagram ad says which ad.
+        ad = message_payload["referral"]
+        if ad.is_a?(Hash) && ad["source"].to_s.casecmp?("ADS")
+          grouped["ad_#{ad["ad_id"] || grouped.length + 1}"] = {
+            "content_type" => "ad",
+            "media_id" => ad["ad_id"].presence,
+            "title" => ad.dig("ads_context_data", "ad_title").presence || "Instagram ad",
+            "asset_url" => ad.dig("ads_context_data", "photo_url").presence,
+            "source_attachment_types" => [ "ad" ]
+          }.compact
+        end
+
         if message_payload["reply_to"].is_a?(Hash)
           reply_to = message_payload["reply_to"]
           reply_id = reply_to["mid"].presence || reply_to["id"].presence

@@ -3,24 +3,24 @@ module Dms
   class QuickReplyAction
     REPLIES = {
       "english" => {
-        "phone_and_city" => "Great! Please send your phone number and city, and our team will confirm the price and delivery.",
-        "phone" => "Great! Please send your phone number, and our team will confirm the price and delivery.",
+        "phone_and_city" => "Great! Please send your WhatsApp number and city, and our team will confirm the price and delivery.",
+        "phone" => "Great! Please send your WhatsApp number, and our team will confirm the price and delivery.",
         "city" => "Great! Which city should we deliver to?",
         "product" => "Great! Which item would you like? Please share the post or link.",
         "done" => "Thank you! Our team will contact you shortly to confirm everything.",
         "question" => "Sure, what would you like to know?"
       },
       "roman_urdu" => {
-        "phone_and_city" => "Zabardast! Apna phone number aur shehar bhej dein, hamari team price aur delivery confirm kar degi.",
-        "phone" => "Zabardast! Apna phone number bhej dein, hamari team price aur delivery confirm kar degi.",
+        "phone_and_city" => "Zabardast! Apna WhatsApp number aur shehar bhej dein, hamari team price aur delivery confirm kar degi.",
+        "phone" => "Zabardast! Apna WhatsApp number bhej dein, hamari team price aur delivery confirm kar degi.",
         "city" => "Zabardast! Delivery kis shehar mein karni hai?",
         "product" => "Zabardast! Aap ko kaun sa item chahiye? Post ya link share kar dein.",
         "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi.",
         "question" => "Zaroor, aap kya poochna chahte hain?"
       },
       "urdu" => {
-        "phone_and_city" => "بہت خوب! اپنا فون نمبر اور شہر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
-        "phone" => "بہت خوب! اپنا فون نمبر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
+        "phone_and_city" => "بہت خوب! اپنا واٹس ایپ نمبر اور شہر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
+        "phone" => "بہت خوب! اپنا واٹس ایپ نمبر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
         "city" => "بہت خوب! ڈیلیوری کس شہر میں کرنی ہے؟",
         "product" => "بہت خوب! آپ کو کون سا آئٹم چاہیے؟ پوسٹ یا لنک شیئر کر دیں۔",
         "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔",

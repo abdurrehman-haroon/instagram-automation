@@ -15,7 +15,7 @@ module Config
 
     private
 
-    LIST_FIELDS = %i[ai_models voice_models assistant_rules].freeze
+    LIST_FIELDS = %i[ai_models voice_models assistant_rules other_page_topics].freeze
 
     def settings_params
       permitted = params.require(:dm_setting).permit(
@@ -23,7 +23,7 @@ module Config
         :reply_wait_short_seconds, :reply_wait_seconds, :reply_wait_long_seconds, :reply_wait_max_seconds,
         :ai_replies_per_hour, :max_context_messages, :follow_up_enabled, :follow_up_after_ask_minutes,
         :follow_up_after_product_minutes, :quiet_hours_start, :quiet_hours_end, :time_zone,
-        :voice_notes_enabled, :voice_note_max_megabytes, :quick_replies_enabled, *LIST_FIELDS
+        :voice_notes_enabled, :voice_note_max_megabytes, :quick_replies_enabled, :other_page_username, *LIST_FIELDS
       )
       # Lists are edited one item per line.
       LIST_FIELDS.each do |field|

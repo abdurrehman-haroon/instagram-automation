@@ -31,19 +31,23 @@ module Dms
           mark_processed!(preflight.batch)
           return Result.new(status: :noop)
         end
-        # A tapped button needs no AI, so it is answered even when the AI reply limit is reached.
+        current_state = state_with_contact_details(conversation.conversation_state)
+        # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
         button = Dms::QuickReplyAction.button_for(preflight.batch)
-        if button.nil? && reply_limit_reached?
+        other_page = Dms::OtherPageRedirect.new(batch: preflight.batch, state: current_state)
+        to_other_page = button.nil? && other_page.matches?
+        if button.nil? && !to_other_page && reply_limit_reached?
           mark_processed!(preflight.batch)
           Handoffs::Activate.call(conversation: conversation, account: account, reason: "reply_limit", batch: preflight.batch)
           return Result.new(status: :suppressed)
         end
 
-        current_state = state_with_contact_details(conversation.conversation_state)
         details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
         business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
         composer_result = if button
           Dms::QuickReplyAction.new(button: button, state: current_state).call
+        elsif to_other_page
+          other_page.call
         else
           Ai::ReplyComposer.new(
             conversation: conversation,
@@ -53,15 +57,21 @@ module Dms
             business_context: business_notes
           ).call
         end
+        # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
+        if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
+          composer_result = other_page.call(language: composer_result.dig("facts", "language"))
+        end
         facts = composer_result.fetch("facts")
+        for_other_page = facts["other_page"] && other_page.enabled?
 
         resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
         new_state = resolver.call
+        new_state["conversation_kind"] = "other_page" if for_other_page
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, details: details, facts: facts)
         conversation.apply_workflow_status!(state: new_state)
-        level = resolver.lead_level(new_state)
+        level = resolver.lead_level(new_state) unless for_other_page
         conversation.raise_lead_level!(level) if level
         route_to_human!(batch: preflight.batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
         route_to_human!(batch: preflight.batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
@@ -78,7 +88,7 @@ module Dms
         ).call
         reply_text = append_first_ai_message_disclaimer(reply_text)
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
-        quick_replies = Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
+        quick_replies = for_other_page ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
 
         begin
           Dms::Sender.new(account: account, conversation: conversation).call(
@@ -96,7 +106,7 @@ module Dms
         end
 
         mark_processed!(preflight.batch)
-        book_follow_up!(state: new_state)
+        book_follow_up!(state: new_state) unless for_other_page
 
         Result.new(status: :processed)
       end

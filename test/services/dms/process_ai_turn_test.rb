@@ -192,6 +192,43 @@ module Dms
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
     end
 
+    test "a question about the other page's items gets its link, without the AI, and is no lead" do
+      DmSetting.current.update!(other_page_username: "home.example")
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price of this sofa?")
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      conversation.reload
+      assert_includes conversation.instagram_messages.outbound_scope.last.content, "@home.example"
+      assert_equal "other_page", conversation.conversation_state["conversation_kind"]
+      assert_nil conversation.lead_level
+      assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
+    end
+
+    test "the AI can spot a question for the other page that no topic word caught" do
+      DmSetting.current.update!(other_page_username: "home.example")
+      conversation = create_conversation!
+
+      run_turn(conversation, "ghar ke liye kuch lena hai", facts: { "other_page" => true, "language" => "roman_urdu", "wants_to_buy" => "yes" })
+
+      conversation.reload
+      assert_includes conversation.instagram_messages.outbound_scope.last.content, "Yeh item hamare home aur furniture page ka hai"
+      assert_nil conversation.lead_level
+    end
+
+    test "without an other page username, furniture questions go to the AI as usual" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "price of this sofa?")
+
+      assert_equal "Sure!", conversation.reload.instagram_messages.outbound_scope.last.content.split("\n").first
+    end
+
     test "answers one abusive message, then stays quiet until a normal one" do
       conversation = create_conversation!
 

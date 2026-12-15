@@ -14,6 +14,7 @@ class InstagramMessageTypeTest < ActiveSupport::TestCase
       { "attachments" => [ { "type" => "story_mention" } ] } => "story_mention",
       { "attachments" => [ { "type" => "ig_reel" } ] } => "shared_post",
       { "attachments" => [ { "type" => "share" } ] } => "shared_post",
+      { "text" => "price?", "referral" => { "source" => "ADS", "ad_id" => "ad-1" } } => "ad_reply",
       { "attachments" => [ { "type" => "file" } ] } => "file",
       { "attachments" => [ { "type" => "sticker" } ] } => "other",
       { "is_unsupported" => true } => "other",

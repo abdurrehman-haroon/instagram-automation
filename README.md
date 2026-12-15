@@ -39,7 +39,7 @@ The bot asks for each detail at most twice and never after a refusal. After one 
 
 ### Message types
 
-Each message has a `message_type`: `text`, `button_tap`, `voice_note`, `image`, `video`, `story_reply`, `story_mention`, `shared_post`, `file`, `follow_up` or `other`. It is set when the message is saved, shown as a badge on the conversation page, and the conversation list can filter by it. Messages saved before the column existed are filled in with `bin/rails messages:backfill_types`.
+Each message has a `message_type`: `text`, `button_tap`, `voice_note`, `image`, `video`, `story_reply`, `story_mention`, `shared_post`, `ad_reply` (the chat started from an Instagram ad), `file`, `follow_up` or `other`. It is set when the message is saved, shown as a badge on the conversation page, and the conversation list can filter by it. Messages saved before the column existed are filled in with `bin/rails messages:backfill_types`.
 
 ### Buttons
 
@@ -48,6 +48,8 @@ Replies can carry Instagram quick-reply buttons, edited on the dashboard's Butto
 ### DM settings
 
 Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent, how long to wait for more messages before replying and which AI models to use, in order (the next is used while Groq rate-limits one), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
+
+The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 
 ### Voice notes
 

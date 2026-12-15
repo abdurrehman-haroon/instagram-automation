@@ -204,3 +204,5 @@ All of these live in the single `dm_settings` row, edited on the DM settings pag
 | `send_replies`, `comment_private_replies` | true, true |
 | `max_context_messages` | 6 |
 | `assistant_rules` | none |
+| `other_page_username` | blank (off) |
+| `other_page_topics` | furniture words in English and Roman Urdu |

@@ -52,5 +52,14 @@
     <p><label class="meta"><%= f.check_box :quick_replies_enabled %> Show buttons under replies (edit them under Buttons)</label></p>
   <% end %>
 
+  <%= render "shared/ui/card" do %>
+    <h2>Other page</h2>
+    <p class="meta">Questions about these topics are sent to another of your Instagram pages, with a fixed reply and the page link. They are not counted as leads.</p>
+    <%= render "shared/ui/field", label: "Other page username", id: "dm_setting_other_page_username" do %>
+      <%= f.text_field :other_page_username, class: "input", placeholder: "Leave blank to turn this off" %>
+    <% end %>
+    <%= render "list", f: f, field: :other_page_topics, label: "Topics", hint: "One per line, such as furniture or sofa. Whole words, plurals included." %>
+  <% end %>
+
   <p><%= f.submit "Save DM settings", class: button_class(:primary) %></p>
 <% end %>
