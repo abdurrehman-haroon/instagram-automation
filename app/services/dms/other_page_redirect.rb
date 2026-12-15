@@ -31,15 +31,9 @@ module Dms
     # The same shape the AI returns. language is the AI's guess when it ran, otherwise worked out here.
     def call(language: nil)
       language = language.presence_in(REPLIES.keys) || guess_language
-      facts = {
-        "language" => language, "product_reference" => nil, "wants_to_buy" => "unclear", "refused" => "none",
-        "asked" => "none", "wants_human" => false, "inappropriate" => false, "city" => nil, "size" => nil,
-        "image_description" => nil, "other_page" => true
-      }
-
       {
         "reply_text" => reply_text(language),
-        "facts" => facts,
+        "facts" => Ai::OutputValidator.neutral_facts(language).merge("other_page" => true),
         "llm_metadata" => { "other_page" => username }
       }
     end

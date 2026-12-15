@@ -169,6 +169,7 @@ module Handoffs
 
     def conversation_handoff_reason
       return "Customer asked to speak with a human." if reason.to_s == "user_requested_human"
+      return "Existing customer asking about their order (where it is, when it arrives, or a payment)." if reason.to_s == Dms::OrderStatusReply::REASON
       return "Interested buyer with required contact details collected for human follow-up." if ready_for_followup?
 
       "Customer inquiry needs human follow-up."

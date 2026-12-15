@@ -56,6 +56,20 @@ module Ai
       assert_raises(Faraday::BadRequestError) { compose_all { raise other } }
     end
 
+    test "the last model gets one more try after a broken reply" do
+      create_dm!(@conversation, :customer, "hello")
+      broken = Faraday::BadRequestError.new("bad", { status: 400, body: { "error" => { "code" => "json_validate_failed" } }.to_s })
+      tries = 0
+
+      requests, result = compose_all { |request| request[:model] != "qwen/qwen3.8-27b" || (tries += 1) == 1 ? raise(broken) : reply }
+      assert_equal %w[openai/gpt-oss-120b openai/gpt-oss-20b qwen/qwen3.8-27b qwen/qwen3.8-27b], requests.pluck(:model)
+      assert_equal "qwen/qwen3.8-27b", result.dig("llm_metadata", "model")
+
+      requests = []
+      assert_raises(Faraday::BadRequestError) { compose_all { |request| requests << request[:model]; raise broken } }
+      assert_equal 4, requests.size
+    end
+
     test "when every model is rate-limited, the last limit reaches the job" do
       create_dm!(@conversation, :customer, "hello")
       limit = Faraday::TooManyRequestsError.new("busy", { status: 429, headers: { "retry-after" => "5" } })

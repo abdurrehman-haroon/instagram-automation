@@ -51,6 +51,10 @@ Every setting lives in the single `dm_settings` row, edited on the dashboard's D
 
 The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 
+When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again.
+
+When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI the item, size, colour and price lines, such as `Price: Rs 8,700`. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price.
+
 ### Voice notes
 
 Voice notes are turned into text with Groq's Whisper before the AI turn (`Ai::VoiceTranscriber`), and the text is saved in `instagram_messages.voice_transcript`. The bot then treats it like a typed message. If a note cannot be heard, or is over the size limit, the bot asks the customer to type it. Turn this off, or change the models and size limit, in `dm_settings`.

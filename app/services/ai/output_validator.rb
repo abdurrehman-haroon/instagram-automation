@@ -23,6 +23,7 @@ module Ai
       wants_human: { type: "boolean" },
       inappropriate: { type: "boolean" },
       other_page: { type: "boolean" },
+      existing_order: { type: "boolean" },
       city: OPTIONAL_TEXT,
       size: OPTIONAL_TEXT,
       image_description: OPTIONAL_TEXT
@@ -36,6 +37,15 @@ module Ai
         schema: { type: "object", properties: PROPERTIES, required: PROPERTIES.keys.map(&:to_s), additionalProperties: false }
       }
     }.freeze
+
+    # Facts for a fixed reply sent without the AI: nothing learned about the customer.
+    def self.neutral_facts(language)
+      {
+        "language" => language, "product_reference" => nil, "wants_to_buy" => "unclear", "refused" => "none",
+        "asked" => "none", "wants_human" => false, "inappropriate" => false, "other_page" => false,
+        "existing_order" => false, "city" => nil, "size" => nil, "image_description" => nil
+      }
+    end
 
     def self.call(raw_text)
       payload = JSON.parse(raw_text.to_s)
@@ -53,6 +63,7 @@ module Ai
           "wants_human" => payload["wants_human"] == true,
           "inappropriate" => payload["inappropriate"] == true,
           "other_page" => payload["other_page"] == true,
+          "existing_order" => payload["existing_order"] == true,
           "city" => payload["city"].to_s.squish.presence,
           "size" => payload["size"].to_s.squish.presence,
           "image_description" => payload["image_description"].to_s.squish.truncate(200).presence

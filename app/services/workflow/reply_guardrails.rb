@@ -2,11 +2,15 @@ module Workflow
   class ReplyGuardrails
     class BlankReplyError < StandardError; end
 
-    UNSAFE_REPLACEMENTS = [
-      [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, "our team can confirm availability" ],
-      [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, "availability can be confirmed by our team" ],
-      [ /\b(?:100%|guaranteed)\s+(?:authentic|original|genuine)\b/i, "sourcing details can be confirmed by our team" ],
-      [ /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+/i, "final price will be confirmed by our team" ]
+    AVAILABILITY_REPLACEMENT = "Our team will confirm if it is available.".freeze
+    GUARANTEED_AUTHENTIC = /\b(?:100%|guaranteed)\s+(authentic|original|genuine)\b/i
+    PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+/i
+    # A sentence with one of these claims is replaced whole, because cutting out only the claim leaves broken text.
+    UNSAFE_CLAIMS = [
+      [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, AVAILABILITY_REPLACEMENT ],
+      [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, AVAILABILITY_REPLACEMENT ],
+      [ GUARANTEED_AUTHENTIC, "Our team can share the sourcing details.".freeze ],
+      [ PRICE_CLAIM, "Our team will confirm the final price.".freeze ]
     ].freeze
 
     # "3-5 business days", "a few weeks", "24 hours", "2 se 3 din", "next day".
@@ -48,23 +52,47 @@ module Workflow
       "#{text[0..first_idx]} Please share one detail so I can help better."
     end
 
+    # A price may stay when its amount is one the business wrote, such as the price in one of its posts.
+    # When the business says its items are authentic, "100% authentic" just loses the "100%".
     def remove_unsafe_claims(text)
-      UNSAFE_REPLACEMENTS.reduce(text) do |body, (pattern, replacement)|
-        body.gsub(pattern, replacement)
-      end
+      text = text.gsub(GUARANTEED_AUTHENTIC, '\1') if approved_text.match?(/\bauthentic\b/i)
+      used = []
+      sentences(text).filter_map do |sentence|
+        _pattern, replacement = UNSAFE_CLAIMS.find do |pattern, _|
+          sentence.match?(pattern) && !(pattern == PRICE_CLAIM && approved_amount?(sentence[pattern]))
+        end
+        next sentence if replacement.nil?
+        next if used.include?(replacement)
+
+        used << replacement
+        replacement
+      end.join(" ")
+    end
+
+    def sentences(text)
+      text.split(/(?<=[.?!؟۔])\s+/)
+    end
+
+    def approved_amount?(claim)
+      amounts = amounts_in(claim)
+      amounts.any? && (amounts - amounts_in(approved_text)).empty?
+    end
+
+    def amounts_in(text)
+      text.scan(/\d[\d,]{2,}/).map { |amount| amount.delete(",") }
     end
 
     # Replaces the whole sentence, because cutting out only the number leaves broken text.
     def remove_unapproved_times(text)
       replaced = false
-      sentences = text.split(/(?<=[.?!؟۔])\s+/).filter_map do |sentence|
+      kept = sentences(text).filter_map do |sentence|
         next sentence if (durations_in(sentence) - approved_durations).empty?
         next if replaced
 
         replaced = true
         TIMING_REPLACEMENT
       end
-      sentences.join(" ")
+      kept.join(" ")
     end
 
     def approved_durations

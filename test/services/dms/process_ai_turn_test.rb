@@ -229,6 +229,50 @@ module Dms
       assert_equal "Sure!", conversation.reload.instagram_messages.outbound_scope.last.content.split("\n").first
     end
 
+    test "a question about an order already placed gets a fixed reply and goes to the team" do
+      conversation = create_conversation!
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "mera order kab aayega?", facts: { "existing_order" => true, "language" => "roman_urdu", "asked" => "phone" })
+      end
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_nil conversation.lead_level
+      assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
+      assert_match "Existing customer asking about their order", ActionMailer::Base.deliveries.last.text_part.body.to_s
+    end
+
+    test "Roman Urdu the AI called Urdu is kept as Roman Urdu" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "mera order kab aayega?", facts: { "existing_order" => true, "language" => "urdu" })
+
+      assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
+    end
+
+    test "the AI gets the price from our own post, and may say it" do
+      TestPostCaptions::CAPTIONS["own-1"] = "Zara city bag\nColor: Black\nPrice: Rs 11,500"
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?",
+        payload: { "shared_content" => [ { "content_type" => "post", "media_id" => "own-1", "title" => "Zara city bag" } ] })
+      given = nil
+      composer = Object.new
+      composer.define_singleton_method(:call) { { "reply_text" => "The price is Rs 11,500.", "facts" => {}, "llm_metadata" => {} } }
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**args) { given = args[:post_details]; composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      assert_equal [ "Zara city bag | Color: Black | Price: Rs 11,500" ], given
+      assert_equal "The price is Rs 11,500.", conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+    ensure
+      TestPostCaptions::CAPTIONS.clear
+    end
+
     test "answers one abusive message, then stays quiet until a normal one" do
       conversation = create_conversation!
 

@@ -44,6 +44,7 @@ module Dms
 
         details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
         business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
+        post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(preflight.batch.shared_content)
         composer_result = if button
           Dms::QuickReplyAction.new(button: button, state: current_state).call
         elsif to_other_page
@@ -54,15 +55,23 @@ module Dms
             batch: preflight.batch,
             state: current_state,
             details: details,
-            business_context: business_notes
+            business_context: business_notes,
+            post_details: post_details
           ).call
         end
+        fix_language!(composer_result, preflight.batch)
         # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
         if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
           composer_result = other_page.call(language: composer_result.dig("facts", "language"))
         end
+        # An existing customer asking about their order: the team answers, never the AI.
+        if composer_result.dig("facts", "existing_order") && !composer_result.dig("facts", "other_page")
+          composer_result = Dms::OrderStatusReply.new.call(language: composer_result.dig("facts", "language"))
+        end
         facts = composer_result.fetch("facts")
         for_other_page = facts["other_page"] && other_page.enabled?
+        # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
+        not_a_lead = for_other_page || facts["existing_order"]
 
         resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
         new_state = resolver.call
@@ -71,9 +80,10 @@ module Dms
         conversation.update!(conversation_state: new_state)
         sync_contact_details!(state: new_state, details: details, facts: facts)
         conversation.apply_workflow_status!(state: new_state)
-        level = resolver.lead_level(new_state) unless for_other_page
+        level = resolver.lead_level(new_state) unless not_a_lead
         conversation.raise_lead_level!(level) if level
         route_to_human!(batch: preflight.batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
+        route_to_human!(batch: preflight.batch, state: new_state, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
         route_to_human!(batch: preflight.batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
 
         # They were already answered politely once; another such message gets no reply.
@@ -84,11 +94,11 @@ module Dms
 
         reply_text = Workflow::ReplyGuardrails.new(
           reply_text: composer_result["reply_text"],
-          approved_text: business_notes.map(&:content).join("\n")
+          approved_text: [ *business_notes.map(&:content), *post_details ].join("\n")
         ).call
         reply_text = append_first_ai_message_disclaimer(reply_text)
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
-        quick_replies = for_other_page ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
+        quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
 
         begin
           Dms::Sender.new(account: account, conversation: conversation).call(
@@ -106,7 +116,7 @@ module Dms
         end
 
         mark_processed!(preflight.batch)
-        book_follow_up!(state: new_state) unless for_other_page
+        book_follow_up!(state: new_state) unless not_a_lead
 
         Result.new(status: :processed)
       end
@@ -161,6 +171,15 @@ module Dms
       ActiveRecord.after_all_transactions_commit do
         Instagram::FollowUpJob.set(wait: minutes.minutes).perform_later(conversation.id, reply_id)
       end
+    end
+
+    # The AI sometimes calls Roman Urdu "urdu". Urdu means Urdu script, so text without any is Roman Urdu.
+    def fix_language!(composer_result, batch)
+      facts = composer_result["facts"] || {}
+      return unless facts["language"] == "urdu"
+
+      text = batch.messages.filter_map(&:customer_text).join(" ")
+      facts["language"] = "roman_urdu" if text.present? && !text.match?(Dms::OtherPageRedirect::URDU_SCRIPT)
     end
 
     def mark_processed!(batch)

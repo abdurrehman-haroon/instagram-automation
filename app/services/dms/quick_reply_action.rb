@@ -7,7 +7,7 @@ module Dms
         "phone" => "Great! Please send your WhatsApp number, and our team will confirm the price and delivery.",
         "city" => "Great! Which city should we deliver to?",
         "product" => "Great! Which item would you like? Please share the post or link.",
-        "done" => "Thank you! Our team will contact you shortly to confirm everything.",
+        "done" => "Thank you! Our team will contact you shortly to confirm everything. Please send your full delivery address here too.",
         "question" => "Sure, what would you like to know?"
       },
       "roman_urdu" => {
@@ -15,7 +15,7 @@ module Dms
         "phone" => "Zabardast! Apna WhatsApp number bhej dein, hamari team price aur delivery confirm kar degi.",
         "city" => "Zabardast! Delivery kis shehar mein karni hai?",
         "product" => "Zabardast! Aap ko kaun sa item chahiye? Post ya link share kar dein.",
-        "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi.",
+        "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi. Apna poora delivery address bhi yahan bhej dein.",
         "question" => "Zaroor, aap kya poochna chahte hain?"
       },
       "urdu" => {
@@ -23,7 +23,7 @@ module Dms
         "phone" => "بہت خوب! اپنا واٹس ایپ نمبر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
         "city" => "بہت خوب! ڈیلیوری کس شہر میں کرنی ہے؟",
         "product" => "بہت خوب! آپ کو کون سا آئٹم چاہیے؟ پوسٹ یا لنک شیئر کر دیں۔",
-        "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔",
+        "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔ اپنا پورا ڈیلیوری ایڈریس بھی یہاں بھیج دیں۔",
         "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟"
       }
     }.freeze

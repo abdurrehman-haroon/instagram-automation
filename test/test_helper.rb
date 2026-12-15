@@ -6,6 +6,17 @@ require "rails/test_help"
 ENV.delete("INSTAGRAM_SEND_REPLIES")
 require "minitest/mock"
 
+# Turn tests share posts, and reading a post's caption would call Instagram. Tests put the captions they need here.
+module TestPostCaptions
+  CAPTIONS = {}
+
+  def fetch_caption(media_id)
+    caption = CAPTIONS[media_id]
+    caption.is_a?(Exception) ? raise(caption) : caption
+  end
+end
+Instagram::OwnPostDetails.prepend(TestPostCaptions)
+
 ActiveJob::Base.queue_adapter = :test
 
 class ActiveSupport::TestCase

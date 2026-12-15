@@ -5,6 +5,7 @@
 # Set EVAL_SHOW=1 to print every chat, not just the failing ones.
 #
 # To try one model only, set EVAL_MODEL, such as EVAL_MODEL=openai/gpt-oss-20b.
+# Set EVAL_KNOWLEDGE=seed to use the real Knowledge from db/seeds instead of a made-up shop.
 abort "Run this with RAILS_ENV=test and INSTAGRAM_SEND_REPLIES=false" unless Rails.env.test? && ENV["INSTAGRAM_SEND_REPLIES"] == "false"
 
 ActiveJob::Base.queue_adapter = :test
@@ -20,10 +21,18 @@ module RecordUsage
 end
 Ai::ReplyComposer.prepend(RecordUsage)
 
+# A chat's "caption" stands in for the caption Instagram would return for one of our own posts.
+CAPTIONS = {}
+Instagram::OwnPostDetails.prepend(Module.new { def fetch_caption(media_id) = CAPTIONS[media_id] })
+
 def customer_message(conversation, turn)
   turn = { "text" => turn } if turn.is_a?(String)
   payload = {}
-  payload["shared_content"] = [ { "content_type" => "post", "media_id" => "post-1", "title" => turn["post"] } ] if turn["post"]
+  if turn["post"]
+    media_id = "post-#{SecureRandom.hex(4)}"
+    CAPTIONS[media_id] = turn["caption"]
+    payload["shared_content"] = [ { "content_type" => "post", "media_id" => media_id, "title" => turn["post"] } ]
+  end
   payload["external_product_links"] = [ turn["link"] ] if turn["link"]
 
   InstagramMessage.create!(
@@ -59,6 +68,7 @@ def failures(expect, conversation, replies)
     when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
     when "asks" then last.match?(/#{wanted}|shehar|شہر/i) ? wanted : "not asked"
     when "no_question" then !last.match?(/[?؟]/)
+    when "in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? wanted : "not found"
     when "not_in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? "found in reply" : wanted
     end
     "#{key}: wanted #{wanted}, got #{got}" unless got.to_s.casecmp?(wanted.to_s)
@@ -80,11 +90,16 @@ chats.each do |chat|
     account.update!(ig_user_id: "17841400000000000", access_token: "eval", email: "owner@example.com",
       password: "password123", password_confirmation: "password123")
     account.business_content&.destroy
-    account.create_business_content!(
-      profile: { "company_name" => "Example Shop", "company_description" => "Sells bags, shoes and other items. Orders items from UK websites on request." },
-      faq_entries: [ { "title" => "Delivery", "answer" => "We deliver all over Pakistan. The team confirms charges and timing." } ],
-      policy_entries: []
-    )
+    if ENV["EVAL_KNOWLEDGE"] == "seed"
+      account.reload
+      load Rails.root.join("db/seeds/instagram_account_business_content.rb")
+    else
+      account.create_business_content!(
+        profile: { "company_name" => "Example Shop", "company_description" => "Sells bags, shoes and other items. Orders items from UK websites on request." },
+        faq_entries: [ { "title" => "Delivery", "answer" => "We deliver all over Pakistan. The team confirms charges and timing." } ],
+        policy_entries: []
+      )
+    end
     conversation = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "eval-customer"), started_at: 1.hour.ago)
 
     replies = []

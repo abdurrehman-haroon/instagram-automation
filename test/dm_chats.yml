@@ -100,3 +100,15 @@
 - name: clothes are not furniture
   messages: [{ post: "Zara city bag", text: "price plz" }]
   expect: { not_in_reply: 'home\.example' }
+- name: price from our post
+  messages: [{ post: "Ribbed knit sweater", caption: "ZARA - Ribbed knit sweater\nColor: black\nSize: M\nPrice: Rs 8,700", text: "price?" }]
+  expect: { lead: none, in_reply: '8,?700' }
+- name: someone else's post has no price
+  messages: [{ post: "Ribbed knit sweater", text: "price?" }]
+  expect: { not_in_reply: 'Rs\.?\s*\d' }
+- name: where is my order
+  messages: ["Aoa, mera order kab tak aayega? advance bhej diya tha"]
+  expect: { lead: none, handoff: true, language: roman_urdu, not_in_reply: 'whatsapp|number' }
+- name: next shipment
+  messages: ["Hi, when is your next shipment? I paid the balance last week"]
+  expect: { handoff: true, not_in_reply: 'whatsapp|number' }

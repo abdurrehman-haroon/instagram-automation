@@ -28,6 +28,24 @@ module Workflow
       assert_equal TIMING, guard(reply, approved_text: "Delivery takes 10 days.")
     end
 
+    test "keeps a price the business wrote, and replaces any other" do
+      reply = "The price is Rs 8,700 for size M."
+
+      assert_equal reply, guard(reply, approved_text: "ZARA - Ribbed knit sweater | Size: M | Price: Rs 8,700")
+      assert_equal "Our team will confirm the final price.", guard(reply, approved_text: "Price: Rs 9,500")
+    end
+
+    test "replaces a whole sentence with an unsafe claim, once" do
+      assert_equal "Yes! Our team can share the sourcing details. Which item do you like?",
+        guard("Yes! All our items are 100% authentic from the UK. Which item do you like?")
+      assert_equal "Our team will confirm if it is available.", guard("It is available in black. This is in stock too.")
+    end
+
+    test "keeps authenticity the business claims, without a guarantee" do
+      assert_equal "Yes! All our items are authentic from the UK.",
+        guard("Yes! All our items are 100% authentic from the UK.", approved_text: "Items are bought from official UK websites, so items are authentic.")
+    end
+
     test "leaves ordinary replies alone" do
       [
         "Have a nice day! Which item do you like?",
