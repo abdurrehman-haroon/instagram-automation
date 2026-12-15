@@ -314,7 +314,7 @@ module Dms
         payload: { "external_product_links" => [ "https://www.blocked.example.co.uk/item" ] })
 
       reply = conversation.instagram_messages.outbound_scope.last.content
-      assert reply.start_with?("I couldn't read the price on the blocked.example.co.uk link. If it's a UK website, please send a screenshot that shows the price.\n\nSure!")
+      assert reply.start_with?("I couldn't read the price on the blocked.example.co.uk link. Please send a screenshot that shows the price.\n\nSure!")
       assert_empty conversation.reload.conversation_state["custom_order_prices"]
     end
 

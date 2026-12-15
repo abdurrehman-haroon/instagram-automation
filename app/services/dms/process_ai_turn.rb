@@ -58,7 +58,7 @@ module Dms
             details: details,
             business_context: business_notes,
             post_details: post_details,
-            link_prices: link_prices
+            link_prices: CustomOrders::PriceReply.covered(link_prices)
           ).call
         end
         fix_language!(composer_result, preflight.batch)

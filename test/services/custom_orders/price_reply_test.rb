@@ -20,7 +20,11 @@ module CustomOrders
       reply = PriceReply.new(prices: [ LIPSTICK, { "link" => "https://www.amazon.co.uk/dp/1", "found" => false } ], language: "english").call
 
       assert_includes reply, "• Matte Lipstick: £34.00"
-      assert_includes reply, "I couldn't read the price on the amazon.co.uk link. If it's a UK website, please send a screenshot that shows the price."
+      assert_includes reply, "I couldn't read the price on the amazon.co.uk link. Please send a screenshot that shows the price."
+    end
+
+    test "an unread link from a site not known to be in the UK is left to the AI" do
+      assert_nil PriceReply.new(prices: [ { "link" => "https://shop.example.com/shoes", "found" => false } ], language: "english").call
     end
 
     test "a price in another currency gets the UK-only answer and no price" do
