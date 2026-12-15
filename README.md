@@ -19,7 +19,7 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
    - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
-Photos go to a separate vision model, which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
+Photos go to a separate vision model (`vision_model` in DM settings), which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
 ### When something fails
 
@@ -117,7 +117,7 @@ Optional, with defaults:
 
 - `META_WEBHOOK_APP_SECRET` (extra secret accepted for webhook signatures)
 - `META_GRAPH_BASE` (`https://graph.facebook.com`), `GRAPH_API_VERSION` (`v27.0`)
-- `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_VISION_MODEL` (`qwen/qwen3.8-27b`), `GROQ_MAX_TOKENS` (`800`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
+- `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_MAX_TOKENS` (`800`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
 - `INSTAGRAM_SEND_REPLIES` (`true`)
 - `MAIL_FROM`, `MAIL_FROM_NAME`, `SMTP_PORT` (`587`), `SMTP_AUTHENTICATION` (`plain`)
 - `REDIS_URL`, `SIDEKIQ_CONCURRENCY`, and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`

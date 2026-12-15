@@ -143,7 +143,7 @@ module Ai
     def compose_all
       requests = []
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      with_env("GROQ_API_KEY" => "test", "GROQ_VISION_MODEL" => nil, "GROQ_MAX_TOKENS" => nil) do
+      with_env("GROQ_API_KEY" => "test", "GROQ_MAX_TOKENS" => nil) do
         config = LlmFactory.build
         config[:llm].client.define_singleton_method(:chat) { |parameters:| requests << parameters.dup; yield(parameters) }
         LlmFactory.stub(:build, config) do

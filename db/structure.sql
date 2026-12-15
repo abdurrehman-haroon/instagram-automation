@@ -160,6 +160,7 @@ CREATE TABLE public.dm_settings (
     assistant_rules text[] DEFAULT '{}'::text[] NOT NULL,
     other_page_username character varying,
     other_page_topics character varying[] DEFAULT '{furniture,sofa,"bubble sofa","sofa set","dining table","coffee table","side table","console table",trolley,trolly,"serving trolley",bed,wardrobe,cabinet,bookshelf,"home decor",almari,almirah,kursi,kursiyan,mez,dining,"dining set",table,chair,stool,ottoman,mattress,dresser,"shoe rack",drawer}'::character varying[] NOT NULL,
+    vision_model character varying DEFAULT 'qwen/qwen3.8-27b'::character varying NOT NULL,
     CONSTRAINT dm_settings_single_row CHECK ((id = 1))
 );
 
@@ -1501,6 +1502,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216100000'),
 ('20261216090000'),
 ('20261215090700'),
 ('20261215090600'),

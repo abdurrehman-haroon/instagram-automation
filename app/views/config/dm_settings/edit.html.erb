@@ -27,6 +27,9 @@
   <%= render "shared/ui/card" do %>
     <h2>AI</h2>
     <%= render "list", f: f, field: :ai_models, label: "Models, in order", hint: "One per line. The next is used while Groq rate-limits one." %>
+    <%= render "shared/ui/field", label: "Photo model", id: "dm_setting_vision_model", hint: "Looks at customers' photos and screenshots. It must be a Groq model that reads images." do %>
+      <%= f.text_field :vision_model, class: "input" %>
+    <% end %>
     <%= render "number", f: f, field: :ai_replies_per_hour, label: "AI replies per chat per hour", hint: "After this the chat goes to the team." %>
     <%= render "number", f: f, field: :max_context_messages, label: "Earlier messages the AI sees" %>
     <%= render "list", f: f, field: :assistant_rules, label: "Extra rules for the AI", hint: "One per line, added to every prompt. Keep it short: each line costs tokens on every reply." %>

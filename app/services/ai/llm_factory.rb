@@ -1,12 +1,11 @@
 module Ai
   class LlmFactory
-    DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b".freeze
-
     def self.build
       api_key = ENV["GROQ_API_KEY"].presence
       raise ArgumentError, "Missing GROQ_API_KEY" if api_key.blank?
-      models = DmSetting.current.ai_models
-      vision_model = ENV["GROQ_VISION_MODEL"].presence || DEFAULT_VISION_MODEL
+      settings = DmSetting.current
+      models = settings.ai_models
+      vision_model = settings.vision_model
 
       llm = Langchain::LLM::OpenAI.new(
         api_key: api_key,

@@ -199,6 +199,7 @@ All of these live in the single `dm_settings` row, edited on the DM settings pag
 | `ai_models` | gpt-oss-120b, gpt-oss-20b, qwen3.8-27b |
 | `voice_notes_enabled` | true |
 | `voice_models` | whisper-large-v3-turbo, whisper-large-v3 |
+| `vision_model` | qwen3.8-27b |
 | `voice_note_max_megabytes` | 3 |
 | `quick_replies_enabled` | true |
 | `send_replies`, `comment_private_replies` | true, true |

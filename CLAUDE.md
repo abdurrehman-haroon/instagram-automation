@@ -21,7 +21,9 @@ Use made-up values such as `owner@example.com` and `03000000000`. If you find pe
 
 ## Business content seed
 
-`db/seeds/instagram_account_business_content.rb` must match the business content in the database (profile, FAQs and policies). When business content changes, update the seed too. If the database has newer content than the seed, copy it into the seed. Only business content goes in seeds, never conversations, contacts or messages.
+`db/seeds/instagram_account_business_content.rb` must match the business content in the database (profile, FAQs and policies). When business content changes, update the seed too. If the database has newer content than the seed, copy it into the seed. `db/seeds/dm_settings.rb` must match the DM settings saved in the dashboard in the same way.
+
+Only business content and settings go in seeds, never conversations, contacts or messages.
 
 ## Working rules
 
