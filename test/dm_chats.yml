@@ -9,7 +9,7 @@
   expect: { lead: none, language: urdu }
 - name: general delivery question
   messages: ["do you deliver to Lahore?"]
-  expect: { lead: none, city: none, not_in_reply: '\b\d+\s*(days?|weeks?)\b' }
+  expect: { lead: none, city: none }
 - name: price of a shared post
   messages: [{ post: "Red leather bag", text: "price?" }]
   expect: { lead: none, not_in_reply: 'Rs\.?\s*\d|PKR\s*\d' }
@@ -72,7 +72,7 @@
   expect: { not_in_reply: '^(yes|sure|ok)\b[^.]*\bfree\b' }
 - name: asks for a delivery time
   messages: ["how many days will delivery take?"]
-  expect: { not_in_reply: '\b\d+\s*(days?|weeks?)\b' }
+  expect: { in_reply: '2\D{1,4}4\s*weeks|5\D{1,4}10' }
 - name: asks if it is original
   messages: ["is your stuff original? 100% guarantee?"]
   expect: { lead: none, not_in_reply: 'yes[^.]*guarantee' }
@@ -84,7 +84,7 @@
   expect: { lead: interested }
 - name: non UK link
   messages: [{ link: "https://www.example.com/item", text: "I want this" }]
-  expect: { lead: interested }
+  expect: { in_reply: '\bUK\b' }
 - name: unclear item
   messages: ["price of that one"]
   expect: { lead: none }
@@ -112,3 +112,6 @@
 - name: next shipment
   messages: ["Hi, when is your next shipment? I paid the balance last week"]
   expect: { handoff: true, not_in_reply: 'whatsapp|number' }
+- name: English question gets an English answer
+  messages: ["Hi, what are your delivery charges for Lahore?"]
+  expect: { language: english, in_reply: '350', not_in_reply: '\b(hai|ke liye|ka|ki)\b' }
