@@ -252,6 +252,15 @@ module Dms
       assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
     end
 
+    test "an English message keeps English even when the AI says Roman Urdu" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "Where is my order? I ordered last week.", facts: { "existing_order" => true, "language" => "roman_urdu" })
+
+      assert_equal Dms::OrderStatusReply::REPLIES["english"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_equal "english", conversation.conversation_state["language"]
+    end
+
     test "the AI gets the price from our own post, and may say it" do
       TestPostCaptions::CAPTIONS["own-1"] = "Zara city bag\nColor: Black\nPrice: Rs 11,500"
       conversation = create_conversation!

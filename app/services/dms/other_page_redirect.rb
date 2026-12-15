@@ -7,8 +7,6 @@ module Dms
       "roman_urdu" => "Yeh item hamare home aur furniture page ka hai. Please wahan @%{username} ko message karein, unki team aap ki madad karegi: %{url}",
       "urdu" => "یہ آئٹم ہمارے ہوم اور فرنیچر پیج کا ہے۔ براہ کرم وہاں @%{username} کو میسج کریں، ان کی ٹیم آپ کی مدد کرے گی: %{url}"
     }.freeze
-    URDU_SCRIPT = /\p{Arabic}/
-    ROMAN_URDU_WORDS = /\b(hai|hain|kya|kia|chahiye|kitne|kitna|kitni|ka|ki|ke|mujhe|aap|ap|krdo|karein|batao|bata)\b/i
 
     def initialize(batch:, state:, settings: DmSetting.current)
       @batch = batch
@@ -59,10 +57,7 @@ module Dms
 
     def guess_language
       text = batch.messages.filter_map(&:customer_text).join(" ")
-      return "urdu" if text.match?(URDU_SCRIPT)
-      return "roman_urdu" if text.match?(ROMAN_URDU_WORDS)
-
-      state["language"].presence_in(REPLIES.keys) || "english"
+      Dms::MessageLanguage.guess(text) || state["language"].presence_in(REPLIES.keys) || "english"
     end
   end
 end

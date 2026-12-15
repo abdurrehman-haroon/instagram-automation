@@ -173,13 +173,14 @@ module Dms
       end
     end
 
-    # The AI sometimes calls Roman Urdu "urdu". Urdu means Urdu script, so text without any is Roman Urdu.
+    # The customer's own words decide the language when they tell. Otherwise the AI's guess stays,
+    # except that it sometimes calls Roman Urdu "urdu": urdu means Urdu script, and these words have none.
     def fix_language!(composer_result, batch)
       facts = composer_result["facts"] || {}
-      return unless facts["language"] == "urdu"
-
       text = batch.messages.filter_map(&:customer_text).join(" ")
-      facts["language"] = "roman_urdu" if text.present? && !text.match?(Dms::OtherPageRedirect::URDU_SCRIPT)
+      language = Dms::MessageLanguage.guess(text)
+      language ||= "roman_urdu" if facts["language"] == "urdu" && text.present?
+      facts["language"] = language if language
     end
 
     def mark_processed!(batch)

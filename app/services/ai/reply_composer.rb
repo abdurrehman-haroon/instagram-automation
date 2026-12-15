@@ -20,7 +20,7 @@ module Ai
       When asking for the number, ask for their WhatsApp number; any number they give counts as phone.
 
       How to talk
-      - Reply in the customer's language: English, Urdu or Roman Urdu.
+      - Reply in reply_language. If it is "unknown", use the customer's language: English, Urdu or Roman Urdu.
       - Understand what they mean, including short answers, slang and typos, using the history.
       - Answer what was asked first. Small talk is fine; then steer back gently.
       - Ask at most one question, and only when it helps.
@@ -179,6 +179,7 @@ module Ai
         refused: #{Array(state["refused"]).join(", ").presence || "nothing"}
         may_ask: #{may_ask}
         other_page_topics: #{other_page_topics}
+        reply_language: #{reply_language}
 
         history:
         #{history}
@@ -186,6 +187,10 @@ module Ai
         new messages:
         #{new_messages}
       TEXT
+    end
+
+    def reply_language
+      Dms::MessageLanguage.guess(batch.messages.filter_map(&:customer_text).join(" ")) || "unknown"
     end
 
     def other_page_topics
