@@ -13,7 +13,7 @@ business_content.profile = {
     "Explain the difference between in-stock Instagram inquiries and custom order inquiries",
     "Ask for exact product references needed for human review",
     "Answer grounded business process questions using stored business context",
-    "Share general delivery and delivery-charge guidance only when documented",
+    "Share the documented delivery times, delivery charges, pricing basis and return rules",
     "Use calm documented trust and sourcing reassurance language"
   ],
   disallowed_claims: [
@@ -34,7 +34,7 @@ business_content.faq_entries = [
   {
     title: "How to start a product inquiry",
     keywords: [ "how to order", "start", "product inquiry", "buy", "order", "pp", "price", "price please" ],
-    answer: "If it is a custom order, please share the exact UK website product link. If it is from our Instagram page, please share the exact post, story, highlight, or item reference so the team can guide you properly."
+    answer: "For a custom order, simply send us the product link from any UK website and the team will share a price quote. If it is from our Instagram page, please share the exact post, story, highlight, or item reference so the team can guide you properly."
   },
   {
     title: "Custom order link guidance",
@@ -58,13 +58,23 @@ business_content.faq_entries = [
   },
   {
     title: "Delivery timing guidance",
-    keywords: [ "delivery", "shipping", "timeline", "how long", "days", "weeks" ],
-    answer: "Delivery timing should be shared as general guidance only unless the human team has confirmed a specific case."
+    keywords: [ "delivery", "shipping", "timeline", "how long", "days", "weeks", "delivery time" ],
+    answer: "Custom UK orders take 2 to 4 weeks. In-stock items take 5 to 10 business days, depending on the city."
   },
   {
     title: "Delivery charge guidance",
-    keywords: [ "delivery charges", "shipping charges", "courier charges", "city charges", "dc" ],
-    answer: "Delivery charges may vary by city, item profile, and order weight. Share only documented guidance and avoid inventing new city-specific figures unless they are already part of approved business context."
+    keywords: [ "delivery charges", "shipping charges", "courier charges", "city charges", "dc", "lahore" ],
+    answer: "Delivery charges are Rs 350 for Lahore and Rs 500 for all other cities. These can increase if the order has multiple or heavy items. We make no profit on delivery charges; they cover packing and packaging so the goods arrive safely and are protected in transit."
+  },
+  {
+    title: "How prices are quoted",
+    keywords: [ "quote", "pricing", "how do you price", "price breakdown", "customs", "duty", "faradini index", "why so expensive" ],
+    answer: "Quotes are based on the UK Faradini pricing index. Prices include the item price, weight, air shipping charges, customs duty and distribution costs. Delivery charges to your local station are added on top."
+  },
+  {
+    title: "Returns and exchanges",
+    keywords: [ "return", "exchange", "refund", "change", "wrong size", "replace" ],
+    answer: "Custom orders cannot be returned or exchanged. In-stock items can be exchanged within 72 hours of receiving the item only."
   },
   {
     title: "Trust and sourcing reassurance",
@@ -97,7 +107,7 @@ business_content.policy_entries = [
   {
     title: "No invented price, delivery, or sourcing facts",
     keywords: [ "price", "pricing", "quote", "delivery", "timeline", "sourcing" ],
-    answer: "The assistant must not invent final price, final delivery commitment, or sourcing facts that are not present in approved business context."
+    answer: "The assistant may share the delivery times, delivery charges, pricing basis and return rules from the FAQ entries. It must never quote a final item price; the human team sends quotes. It must not invent any other price, delivery or sourcing facts."
   },
   {
     title: "Custom order versus Instagram item rule",
