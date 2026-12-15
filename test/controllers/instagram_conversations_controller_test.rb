@@ -17,6 +17,17 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Recent Comments"
   end
 
+  test "show lists the prices read from the customer's links" do
+    conversation = create_conversation!
+    conversation.update!(conversation_state: InstagramConversation.default_conversation_state.merge("custom_order_prices" => [
+      { "link" => "https://shop.example.co.uk/lipstick", "found" => true, "name" => "Matte Lipstick", "amount" => "34.00", "currency" => "GBP" }
+    ]))
+
+    get instagram_conversation_path(conversation)
+
+    assert_includes response.body, "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)"
+  end
+
   test "show lists latest message first" do
     contact = InstagramContact.create!(ig_scoped_user_id: "ordered-conversation-contact")
     conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)

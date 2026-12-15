@@ -27,6 +27,7 @@ class HandoffMailerTest < ActionMailer::TestCase
       },
       "handoff_reason" => "Interested buyer with required contact details collected for human follow-up.",
       "latest_customer_message" => "i want this",
+      "website_prices" => [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)" ],
       "collected_info" => {},
       "missing_info" => [],
       "recent_messages" => []
@@ -44,6 +45,8 @@ class HandoffMailerTest < ActionMailer::TestCase
     assert_includes body, "Open story asset"
     assert_includes body, "https://instagram.com/stories/faradini/123"
     assert_includes body, "story-123"
+    assert_includes mail.text_part.body.decoded, "Website price: Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)"
+    assert_includes mail.html_part.body.decoded, "Website price: Matte Lipstick: £34.00"
   end
 
   private

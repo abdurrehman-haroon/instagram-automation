@@ -37,6 +37,9 @@
                   <% if @summary["photo_description"].present? %>
                     <div style="color:#4d5f7a;">Photo (described by AI): <%= @summary["photo_description"] %></div>
                   <% end %>
+                  <% Array(@summary["website_prices"]).each do |line| %>
+                    <div style="color:#4d5f7a;">Website price: <%= line %></div>
+                  <% end %>
                   <% if reference["secondary_text"].present? %>
                     <div style="margin-top:2px;color:#53647f;font-size:13px;"><%= reference["secondary_text"] %></div>
                   <% end %>

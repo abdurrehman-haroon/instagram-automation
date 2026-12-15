@@ -18,6 +18,9 @@ Product
 - URL: <%= reference["asset_url"] || "-" %>
 - Media ID: <%= reference["media_id"] || "-" %>
 - Photo (described by AI): <%= @summary["photo_description"] || "-" %>
+<% Array(@summary["website_prices"]).each do |line| %>
+- Website price: <%= line %>
+<% end %>
 - Attachment Types: <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %>
 
 Handoff Reason

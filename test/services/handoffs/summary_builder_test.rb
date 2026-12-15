@@ -37,6 +37,19 @@ module Handoffs
       assert_equal [ "story" ], reference.fetch("source_attachment_types")
     end
 
+    test "lists the prices read from the customer's links" do
+      conversation = create_conversation!
+      state = InstagramConversation.default_conversation_state.merge("custom_order_prices" => [
+        { "link" => "https://shop.example.co.uk/lipstick", "found" => true, "name" => "Matte Lipstick", "amount" => "34.00", "currency" => "GBP" },
+        { "link" => "https://shop.example.com/sneakers", "found" => true, "name" => nil, "amount" => "99.00", "currency" => "USD" }
+      ])
+
+      summary = SummaryBuilder.new(conversation: conversation, conversation_state: state).call
+
+      assert_equal [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)", "Item: USD 99.00 (https://shop.example.com/sneakers)" ],
+        summary.fetch("website_prices")
+    end
+
     test "recent messages are newest first in buyer handoff summary" do
       conversation = create_conversation!
       old_message = create_message!(

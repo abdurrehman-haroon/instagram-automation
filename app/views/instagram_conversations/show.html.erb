@@ -75,6 +75,9 @@
     <% if state["image_description"].present? %>
       <p><strong>Photo (described by AI):</strong> <%= state["image_description"] %></p>
     <% end %>
+    <% Handoffs::SummaryBuilder.website_prices(state).each do |line| %>
+      <p><strong>Website price:</strong> <%= line %></p>
+    <% end %>
     <p><strong>Missing:</strong> <%= %w[phone city].select { |detail| state.dig("customer_details", detail).blank? }.join(", ").presence || "-" %></p>
     <p><strong>Refused:</strong> <%= state["refused"].join(", ").presence || "-" %></p>
     <p><strong>Language:</strong> <%= state["language"].humanize %></p>

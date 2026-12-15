@@ -2,6 +2,13 @@ module Handoffs
   class SummaryBuilder
     RECENT_MESSAGES_LIMIT = 5
 
+    # Prices read from the customer's product links, as the websites show them (UK prices include VAT).
+    def self.website_prices(conversation_state)
+      Array(conversation_state["custom_order_prices"]).map do |price|
+        "#{price["name"] || "Item"}: #{price["currency"] == "GBP" ? "£" : "#{price["currency"]} "}#{price["amount"]} (#{price["link"]})"
+      end
+    end
+
     def initialize(conversation: nil, batch: nil, conversation_state: nil, inbound_message: nil, comment: nil, reason: nil)
       @conversation = conversation
       @batch = batch
@@ -26,6 +33,7 @@ module Handoffs
         "product" => product_of_interest,
         "product_reference" => product_reference_payload,
         "photo_description" => conversation_state["image_description"].presence,
+        "website_prices" => website_prices,
         "handoff_reason" => conversation_handoff_reason,
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
@@ -185,6 +193,10 @@ module Handoffs
       batch&.latest_message&.summary.to_s.strip.presence ||
         inbound_message&.summary.to_s.strip.presence ||
         "No text provided"
+    end
+
+    def website_prices
+      self.class.website_prices(conversation_state)
     end
 
     def collected_info
