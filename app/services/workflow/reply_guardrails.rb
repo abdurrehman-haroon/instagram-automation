@@ -17,6 +17,7 @@ module Workflow
       |\b(?:same|next)[\s-]day\b
     /ix
     TIMING_REPLACEMENT = "Our team will confirm the exact timing.".freeze
+    MAX_LENGTH = 320
 
     # approved_text is what the business wrote about itself. Only times found there may be promised.
     def initialize(reply_text:, approved_text: "")
@@ -31,7 +32,7 @@ module Workflow
       text = remove_unsafe_claims(text)
       text = remove_unapproved_times(text)
       text = text.gsub(/\s+/, " ").strip
-      text.truncate(320)
+      limit_length(text)
     end
 
     private
@@ -46,6 +47,20 @@ module Workflow
       return text unless second_idx
 
       "#{text[0..first_idx]} Please share one detail so I can help better."
+    end
+
+    # Drops whole sentences from the end, so the customer never gets a reply cut off mid-sentence.
+    def limit_length(text)
+      return text if text.length <= MAX_LENGTH
+
+      kept = ""
+      text.split(/(?<=[.?!؟۔])\s+/).each do |sentence|
+        candidate = [ kept, sentence ].compact_blank.join(" ")
+        break if candidate.length > MAX_LENGTH
+
+        kept = candidate
+      end
+      kept.presence || text.truncate(MAX_LENGTH, separator: " ")
     end
 
     def remove_unsafe_claims(text)

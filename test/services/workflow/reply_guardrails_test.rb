@@ -36,6 +36,26 @@ module Workflow
       ].each { |reply| assert_equal reply, guard(reply) }
     end
 
+    test "drops whole sentences from a long reply" do
+      answer = "Quotes are based on the item price, weight, air shipping, customs duty and distribution costs, " \
+        "and delivery charges to your local station are added on top of that. "
+      follow_up = "If you have a specific item in mind, please share the product link for a custom order, " \
+        "or the exact Instagram post, story or highlight so the team can review it."
+      reply = "#{answer}#{follow_up}"
+
+      assert_operator reply.length, :>, ReplyGuardrails::MAX_LENGTH
+      assert_equal answer.strip, guard(reply)
+    end
+
+    test "shortens a single long sentence at a word" do
+      reply = "word " * 100
+
+      guarded = guard(reply)
+
+      assert_operator guarded.length, :<=, ReplyGuardrails::MAX_LENGTH
+      assert guarded.end_with?("word...")
+    end
+
     private
 
     def guard(text, approved_text: "")

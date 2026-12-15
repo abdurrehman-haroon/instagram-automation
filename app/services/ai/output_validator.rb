@@ -38,7 +38,8 @@ module Ai
 
     def self.call(raw_text)
       payload = JSON.parse(raw_text.to_s)
-      reply_text = payload["reply_text"].to_s.squish.truncate(320)
+      # Workflow::ReplyGuardrails limits the length, ending on a full sentence.
+      reply_text = payload["reply_text"].to_s.squish
       raise InvalidOutputError, "AI reply is blank" if reply_text.blank?
 
       {
