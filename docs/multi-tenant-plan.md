@@ -57,6 +57,14 @@ No data is dropped.
 - Jobs run with the tenant they were given.
 - Existing tests run against a default organization set up in `test_helper`.
 
+## Before this: connect the real account
+
+The local app is connected to a test Instagram account, not to faradini.pakistan. Until the real account is connected, customers' DMs don't reach the bot, and prices can't be read from Faradini's posts (the app reads captions only for its own account's posts).
+
+- Add faradini.pakistan to the Meta app's Instagram API setup, accept the invite on Instagram, and connect it in Instagram Settings (README, steps 3 and 4).
+- Check that webhooks arrive for it and that `Instagram::OwnPostDetails` reads a real caption.
+- Keep `INSTAGRAM_SEND_REPLIES=false` at first and read the drafted replies before switching sending on.
+
 ## Order of work
 
 1. Organization, admins and `organization_id` columns, with the data migration.
