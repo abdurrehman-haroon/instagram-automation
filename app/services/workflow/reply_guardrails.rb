@@ -5,13 +5,12 @@ module Workflow
     AVAILABILITY_REPLACEMENT = "Our team will confirm if it is available.".freeze
     GUARANTEED_AUTHENTIC = /\b(?:100%|guaranteed)\s+(authentic|original|genuine)\b/i
     PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+/i
-    PRICE_REPLACEMENT = "Our team will confirm the final price.".freeze
     # A sentence with one of these claims is replaced whole, because cutting out only the claim leaves broken text.
     UNSAFE_CLAIMS = [
       [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, AVAILABILITY_REPLACEMENT ],
       [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, AVAILABILITY_REPLACEMENT ],
       [ GUARANTEED_AUTHENTIC, "Our team can share the sourcing details.".freeze ],
-      [ PRICE_CLAIM, PRICE_REPLACEMENT ]
+      [ PRICE_CLAIM, "Our team will confirm the final price.".freeze ]
     ].freeze
 
     # "3-5 business days", "a few weeks", "24 hours", "2 se 3 din", "next day".

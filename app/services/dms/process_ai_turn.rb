@@ -1,5 +1,6 @@
 module Dms
   class ProcessAiTurn
+    PRICE_TALK = /\bprices?\b|\bpriced\b|\bcosts?\b|\brupees?\b|£|\bqeemat\b|\bkeemat\b|قیمت/i
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
     Result = Struct.new(:status, :reenqueue_at, keyword_init: true) do
@@ -101,8 +102,7 @@ module Dms
         ).call
         # The prices from their links go first, exactly as the websites show them.
         price_reply = CustomOrders::PriceReply.new(prices: link_prices, language: facts["language"]).call unless not_a_lead
-        # The price check already says the team sends the final price, so the guardrail's version of that goes.
-        reply_text = reply_text.sub(Workflow::ReplyGuardrails::PRICE_REPLACEMENT, "").squish if price_reply
+        reply_text = without_price_talk(reply_text) if price_reply
         reply_text = [ price_reply, reply_text ].compact_blank.join("\n\n")
         reply_text = append_first_ai_message_disclaimer(reply_text)
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
@@ -189,6 +189,11 @@ module Dms
       language = Dms::MessageLanguage.guess(text)
       language ||= "roman_urdu" if facts["language"] == "urdu" && text.present?
       facts["language"] = language if language
+    end
+
+    # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
+    def without_price_talk(reply_text)
+      reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) }.join(" ")
     end
 
     # Every item priced so far in this chat, newest last, for the team's summary.
