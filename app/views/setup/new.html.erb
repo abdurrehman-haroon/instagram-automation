@@ -4,7 +4,7 @@
   <h2>Set Up Admin Account</h2>
   <p class="meta">Create the single admin login for this app.</p>
 
-  <%= form_with model: @account, url: setup_path, method: :post, local: true do |f| %>
+  <%= form_with model: @user, url: setup_path, method: :post, local: true do |f| %>
     <%= render "shared/ui/field", label: "Email" do %>
       <%= f.email_field :email, class: "input", required: true, autofocus: true %>
     <% end %>

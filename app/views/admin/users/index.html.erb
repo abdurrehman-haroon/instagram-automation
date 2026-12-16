@@ -1,0 +1,28 @@
+<% content_for :page_title, "Logins" %>
+<% content_for :page_description, "Admins see everything. The business login sees only the business pages." %>
+<% content_for :page_actions do %>
+  <%= link_to "Add login", new_admin_user_path, class: button_class(:primary) %>
+<% end %>
+
+<%= render "shared/ui/table_shell", title: "Logins" do %>
+  <table class="table">
+    <thead><tr><th>Email</th><th>Role</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+      <% @users.each do |user| %>
+        <tr>
+          <td data-label="Email"><%= user.email %></td>
+          <td data-label="Role"><span class="<%= badge_class(user.admin? ? :info : :default) %>"><%= user.admin? ? "Admin" : "Business" %></span></td>
+          <td data-label="Added"><%= user.created_at.to_fs(:long) %></td>
+          <td data-label="Actions">
+            <div class="actions-row">
+              <%= link_to "Edit", edit_admin_user_path(user), class: button_class(:ghost) %>
+              <% unless user == current_user %>
+                <%= button_to "Delete", admin_user_path(user), method: :delete, class: button_class(:secondary), form: { data: { turbo_confirm: "Delete the login #{user.email}?" } } %>
+              <% end %>
+            </div>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

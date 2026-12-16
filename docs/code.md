@@ -12,7 +12,7 @@ How this repo is built and how we write code in it. Read this before writing or 
 | Front end | Server-rendered ERB, Turbo, Stimulus, importmap and Tailwind. No Node build |
 | HTTP | Faraday and HTTParty. Meta calls go through `MetaGraph::Client` |
 | AI | OpenAI-compatible APIs (DeepInfra first, Groq as the fallback) through `ruby-openai` and `langchainrb`. Models are listed in DM settings as `provider:model` |
-| Auth | One admin login with `bcrypt`. Meta tokens are encrypted in the database |
+| Auth | `users` with `bcrypt` and a role: `admin` or the business's `owner` login. Meta tokens are encrypted in the database |
 | Tests | Minitest with fixtures and `minitest-mock` |
 | Lint | `rubocop-rails-omakase` (`bin/rubocop`) and `brakeman` |
 | Running locally | Docker Compose (`./start_ig_scheduler.sh`): web, Sidekiq, Postgres, Redis and ngrok |
@@ -22,7 +22,10 @@ Don't add a gem when Rails or a few lines of plain Ruby will do.
 ## Layout
 
 ```
-app/controllers/   thin controllers, one per dashboard page; webhooks under instagram/ and meta/
+app/controllers/   thin controllers, one per page:
+  admin/           everything, for admins (Admin::BaseController checks the role)
+  consumer/        the business's own pages, at the top level of the URL
+  instagram/, meta/, oauth/  webhooks and the Meta connection
 app/jobs/instagram/  Sidekiq jobs; RetriesThenAlerts in jobs/concerns
 app/models/        Active Record models, with data rules and small queries
 app/services/<domain>/  the work, grouped by domain:

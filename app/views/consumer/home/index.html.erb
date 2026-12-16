@@ -1,0 +1,36 @@
+<% content_for :page_title, "Home" %>
+<% content_for :page_description, "Leads ready for the team, and chats waiting on you." %>
+
+<div class="grid-2">
+  <% Lead::STAGES.each do |stage| %>
+    <%= render "shared/ui/metric_card", label: "#{stage.humanize} leads", value: @stage_counts.fetch(stage, 0) %>
+  <% end %>
+</div>
+
+<%= render "shared/ui/card" do %>
+  <h3>Ready for the team</h3>
+  <% if @ready_leads.any? %>
+    <% @ready_leads.each do |lead| %>
+      <p>
+        <%= link_to lead.instagram_contact.display_name, lead_path(lead) %>
+        <span class="meta"><%= lead.customer_items.select(&:wants?).map(&:label).to_sentence.truncate(100).presence || "no item picked" %>, ready <%= lead.ready_at&.to_fs(:long) %></span>
+      </p>
+    <% end %>
+  <% else %>
+    <p class="meta">No lead is waiting.</p>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <h3>Chats you have</h3>
+  <% if @handoffs.any? %>
+    <% @handoffs.each do |conversation| %>
+      <p>
+        <%= link_to conversation.instagram_contact.display_name, conversation_path(conversation) %>
+        <span class="meta"><%= conversation.disposition&.name %>, last message <%= conversation.last_message_at&.to_fs(:long) || "-" %></span>
+      </p>
+    <% end %>
+  <% else %>
+    <p class="meta">The bot is handling every chat.</p>
+  <% end %>
+<% end %>

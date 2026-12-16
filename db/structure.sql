@@ -680,6 +680,40 @@ ALTER SEQUENCE public.statuses_id_seq OWNED BY public.statuses.id;
 
 
 --
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    email character varying NOT NULL,
+    password_digest character varying NOT NULL,
+    role character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT users_role CHECK (((role)::text = ANY ((ARRAY['admin'::character varying, 'owner'::character varying])::text[])))
+);
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.users_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
+
+
+--
 -- Name: customer_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -789,6 +823,13 @@ ALTER TABLE ONLY public.status_transitions ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.statuses ALTER COLUMN id SET DEFAULT nextval('public.statuses_id_seq'::regclass);
+
+
+--
+-- Name: users id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
 
 
 --
@@ -933,6 +974,14 @@ ALTER TABLE ONLY public.status_transitions
 
 ALTER TABLE ONLY public.statuses
     ADD CONSTRAINT statuses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 
 --
@@ -1328,6 +1377,13 @@ CREATE UNIQUE INDEX index_statuses_on_statusable_type_and_slug ON public.statuse
 
 
 --
+-- Name: index_users_on_lower_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_users_on_lower_email ON public.users USING btree (lower((email)::text));
+
+
+--
 -- Name: instagram_messages fk_rails_0a700e78ba; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1526,6 +1582,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261217100000'),
 ('20261216190000'),
 ('20261216180000'),
 ('20261216170000'),

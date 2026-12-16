@@ -46,7 +46,6 @@ module Meta
       account.reload
       assert_not account.connected?
       assert_nil account.access_token
-      assert account.authenticate("password123")
       assert InstagramContact.exists?(contact.id)
       assert_includes ActionMailer::Base.deliveries.last.body.to_s, "has been disconnected"
 

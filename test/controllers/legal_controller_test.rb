@@ -17,7 +17,7 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "permission usage requires admin auth" do
-    get "/permission-usage"
+    get "/admin/permission-usage"
     assert_response :redirect
   end
 end

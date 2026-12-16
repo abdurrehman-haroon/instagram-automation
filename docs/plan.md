@@ -21,6 +21,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
+| 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -196,6 +197,14 @@ See `README.md` for how each part works now.
 **Goal:** make the whole app follow the readability rules in `docs/code.md`.
 
 **Resolution:** every file under `app/`, plus `script/dm_eval.rb`, was checked against the rules. One-use helpers, `tap`, `send`, splats and dense chains were replaced with plain code. Repeated blocks became one table or method (`Status` seeding, `InstagramConversation#status_and_disposition`). Removed code nothing used: the JSON API error handling in `ApplicationController` and its error classes, `public_route?`, `Config::JsonParsing`, `Batch#assistant_input`, a duplicate city key in `DetailExtractor` and unused scopes. `LinkQualityEvaluator.uk_shop?` replaces a mix of strings and booleans. Behaviour is unchanged. The full suite passes, and the AI gets byte-for-byte the same prompts.
+
+### 13. Admin and business pages
+
+**Status:** done (2026-12-17)
+
+**Goal:** a full dashboard for the people running the app, and a stripped-down one for the business, each with its own login.
+
+**Resolution:** everything that was on the dashboard moved under `Admin::` at `/admin`. Logins moved off `instagram_accounts` into `users` with an `admin` or `owner` role; the old login became the first admin. The business's `owner` login lands on `/` (`Consumer::`): Home, Leads with items (mark ordered, edit), Chats (take over, hand back, end visit, edit the summary), Customers, Knowledge as plain FAQ and policy forms, and Buttons. Admins add the business login on `/admin/users`. One business for now; multi-tenant is item 5. `instagram_accounts.password_digest` is no longer read and can be dropped with the owner's OK.
 
 ---
 

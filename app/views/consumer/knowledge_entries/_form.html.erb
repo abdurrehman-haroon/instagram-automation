@@ -1,0 +1,18 @@
+<% if @error %>
+  <%= render "shared/ui/card" do %><p><%= @error %></p><% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <%= form_with scope: :entry, url: (@index ? knowledge_entry_path(kind: @kind, id: @index) : knowledge_entries_path(kind: @kind)), method: (@index ? :patch : :post), local: true do |f| %>
+    <%= render "shared/ui/field", label: "Title", id: "entry_title" do %>
+      <%= f.text_field :title, value: @entry["title"], class: "input" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Answer", id: "entry_answer", hint: "Short facts only." do %>
+      <%= f.text_area :answer, value: @entry["answer"], rows: 5, class: "textarea" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Keywords", id: "entry_keywords", hint: "Comma separated words customers use, in any language." do %>
+      <%= f.text_field :keywords, value: Array(@entry["keywords"]).join(", "), class: "input" %>
+    <% end %>
+    <p><%= f.submit "Save", class: button_class(:primary) %> <%= link_to "Back", knowledge_path, class: button_class(:ghost) %></p>
+  <% end %>
+<% end %>

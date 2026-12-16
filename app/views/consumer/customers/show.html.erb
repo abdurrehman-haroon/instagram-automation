@@ -1,0 +1,27 @@
+<% content_for :page_title, @customer.display_name %>
+<% content_for :page_actions do %>
+  <%= link_to "Edit", edit_customer_path(@customer), class: button_class(:secondary) %>
+  <% if @conversation %><%= link_to "Open chat", conversation_path(@conversation), class: button_class(:primary) %><% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <h3>Details</h3>
+  <p><strong>Phone:</strong> <%= @customer.phone_number.presence || "-" %></p>
+  <p><strong>City:</strong> <%= @customer.city.presence || "-" %></p>
+  <p><strong>Address:</strong> <%= @customer.address.presence || "-" %></p>
+  <p><strong>Language:</strong> <%= @customer.language&.humanize || "-" %></p>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <h3>Leads</h3>
+  <% if @leads.any? %>
+    <% @leads.each do |lead| %>
+      <div class="divider"></div>
+      <p><%= link_to lead.title, lead_path(lead) %> <%= lead_stage_badge(lead.stage) %> <%= lead_state_badge(lead) %>
+        <span class="meta">Opened <%= lead.created_at.to_fs(:long) %></span></p>
+      <%= render "consumer/items/table", items: lead.customer_items %>
+    <% end %>
+  <% else %>
+    <p class="meta">No leads yet.</p>
+  <% end %>
+<% end %>

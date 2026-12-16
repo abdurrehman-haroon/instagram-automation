@@ -1,0 +1,76 @@
+require "test_helper"
+
+# The business login's pages: leads, items, chats, customers, knowledge and buttons.
+class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in_account(owner_user)
+    @contact = InstagramContact.create!(ig_scoped_user_id: "business-page-user", username: "buyer_user", city: "Lahore")
+    @conversation = InstagramConversation.create!(instagram_contact: @contact, last_message_at: Time.current)
+    @lead = @conversation.open_lead!
+    @lead.update!(stage: "ready", ready_at: Time.current)
+    @item = @lead.customer_items.create!(instagram_contact: @contact, instagram_conversation: @conversation, number: 1,
+      source: "link", order_type: "custom", name: "Wool Scarf", price: 35, currency: "GBP", status: "wants")
+  end
+
+  test "home shows ready leads, and every page opens" do
+    get root_path
+    assert_response :success
+    assert_includes response.body, "Wool Scarf"
+
+    [ leads_path, lead_path(@lead), edit_lead_item_path(@lead, @item), customers_path, customer_path(@contact), edit_customer_path(@contact),
+      conversations_path, conversation_path(@conversation), knowledge_path, new_knowledge_entry_path(kind: "faqs"), quick_replies_path ].each do |path|
+      get path
+      assert_response :success, path
+    end
+  end
+
+  test "an item can be marked ordered and corrected" do
+    patch mark_ordered_lead_item_path(@lead, @item)
+    assert_equal "ordered", @item.reload.status
+
+    patch lead_item_path(@lead, @item), params: { customer_item: { variant: "grey", price: "40" } }
+    assert_equal [ "grey", BigDecimal("40") ], [ @item.reload.variant, @item.price ]
+  end
+
+  test "the team can take a chat over, hand it back and end the visit" do
+    patch take_over_conversation_path(@conversation)
+    assert @conversation.reload.handoff_active?
+
+    patch hand_back_conversation_path(@conversation)
+    assert_not @conversation.reload.handoff_active?
+
+    post end_visit_conversation_path(@conversation)
+    assert_nil @conversation.reload.open_lead
+  end
+
+  test "FAQs are added, edited and deleted without JSON" do
+    connected_account
+
+    post knowledge_entries_path(kind: "faqs"), params: { entry: { title: "Delivery", keywords: "delivery, kab tak", answer: "2 to 4 weeks." } }
+    assert_redirected_to knowledge_path
+    faqs = InstagramAccount.singleton.business_content.reload.faq_entries
+    assert_equal({ "title" => "Delivery", "keywords" => [ "delivery", "kab tak" ], "answer" => "2 to 4 weeks." }, faqs.last)
+
+    index = faqs.size - 1
+    patch knowledge_entry_path(kind: "faqs", id: index), params: { entry: { title: "Delivery", keywords: "", answer: "3 weeks." } }
+    assert_equal "3 weeks.", InstagramAccount.singleton.business_content.reload.faq_entries[index]["answer"]
+
+    post knowledge_entries_path(kind: "faqs"), params: { entry: { title: "", answer: "" } }
+    assert_response :unprocessable_entity
+
+    delete knowledge_entry_path(kind: "faqs", id: index)
+    assert_equal index, InstagramAccount.singleton.business_content.reload.faq_entries.size
+  end
+
+  test "the business edits its own buttons" do
+    post quick_replies_path, params: { dm_quick_reply: { moment: DmQuickReply::MOMENTS.first, action: "ask_ai", position: 9, active: "1",
+      titles: { "english" => "Sizes?" } } }
+    assert_redirected_to quick_replies_path
+    assert DmQuickReply.exists?(position: 9)
+  end
+
+  test "customer details can be edited" do
+    patch customer_path(@contact), params: { instagram_contact: { phone_number: "03000000000", address: "House 1, Street 2" } }
+    assert_equal [ "03000000000", "House 1, Street 2" ], @contact.reload.values_at(:phone_number, :address)
+  end
+end

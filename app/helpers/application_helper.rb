@@ -5,6 +5,15 @@ module ApplicationHelper
     value.to_s
   end
 
+  # Admin pages and the business's own pages each have their own menu.
+  def admin_page?
+    controller_path.start_with?("admin/")
+  end
+
+  def sidebar_partial
+    admin_page? ? "admin/sidebar" : "consumer/sidebar"
+  end
+
   def active_nav_class(paths)
     current = Array(paths).any? { |path| request.path.start_with?(path) }
     current ? "nav-link active" : "nav-link"

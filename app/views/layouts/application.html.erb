@@ -13,10 +13,10 @@
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-head">
-          <div class="brand-mark">IG DM Admin</div>
+          <div class="brand-mark"><%= admin_page? ? "IG DM Admin" : "Faradini" %></div>
           <button class="button" type="button" data-theme-target="toggle" data-action="theme#toggle">Dark</button>
         </div>
-        <%= render "shared/sidebar" %>
+        <%= render sidebar_partial %>
       </aside>
       <main class="main">
         <div class="topbar">
@@ -34,13 +34,14 @@
 
         <% if (warning = current_account.connection_warning) %>
           <div class="flash alert">
-            <%= warning %> <%= link_to "Reconnect Instagram", instagram_settings_path %>
+            <%= warning %>
+            <% if current_user.admin? %><%= link_to "Reconnect Instagram", admin_instagram_settings_path %><% else %>Ask your admin to reconnect it.<% end %>
           </div>
         <% end %>
         <%= render "shared/flash" %>
         <%= yield %>
       </main>
-      <%= render "shared/sidebar", mobile: true %>
+      <%= render sidebar_partial, mobile: true %>
     </div>
     <% else %>
       <div style="max-width:<%= controller_name == "legal" ? "880px" : "420px" %>;margin:48px auto;padding:0 16px;">

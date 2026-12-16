@@ -1,0 +1,12 @@
+<nav class="<%= local_assigns[:mobile] ? "mobile-bottom-nav" : "sidebar-nav" %>">
+  <%= link_to "Home", root_path, class: (request.path == root_path ? "nav-link active" : "nav-link") %>
+  <%= link_to "Leads", leads_path, class: active_nav_class([ "/leads" ]) %>
+  <%= link_to "Chats", conversations_path, class: active_nav_class([ "/conversations" ]) %>
+  <%= link_to "Customers", customers_path, class: active_nav_class([ "/customers" ]) %>
+  <%= link_to "Knowledge", knowledge_path, class: active_nav_class([ "/knowledge" ]) %>
+  <%= link_to "Buttons", quick_replies_path, class: active_nav_class([ "/quick_replies" ]) %>
+  <% if current_user.admin? %>
+    <div class="divider"></div>
+    <%= link_to "Admin", admin_root_path, class: "nav-link" %>
+  <% end %>
+</nav>

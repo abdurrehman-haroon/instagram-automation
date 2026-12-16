@@ -1,20 +1,20 @@
+# Creates the first admin login, once. After that, admins add the business's login on the admin pages.
 class SetupController < ApplicationController
   skip_before_action :require_authentication
   before_action :redirect_if_configured
 
   def new
-    @account = InstagramAccount.singleton
+    @user = User.new
   end
 
   def create
-    @account = InstagramAccount.singleton
-    @account.assign_attributes(setup_params)
+    @user = User.new(setup_params.merge(role: "admin"))
 
-    if @account.save
-      login!(@account)
-      redirect_to root_path, notice: "Admin account setup complete."
+    if @user.save
+      login!(@user)
+      redirect_to admin_root_path, notice: "Admin account setup complete."
     else
-      flash.now[:alert] = @account.errors.full_messages.to_sentence
+      flash.now[:alert] = @user.errors.full_messages.to_sentence
       render :new, status: :unprocessable_entity
     end
   end
@@ -22,12 +22,10 @@ class SetupController < ApplicationController
   private
 
   def setup_params
-    params.require(:instagram_account).permit(:email, :password, :password_confirmation)
+    params.require(:user).permit(:email, :password, :password_confirmation)
   end
 
   def redirect_if_configured
-    return unless InstagramAccount.singleton.password_digest.present?
-
-    redirect_to login_path
+    redirect_to login_path if User.admins.exists?
   end
 end

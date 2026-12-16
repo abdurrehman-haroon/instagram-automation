@@ -1,0 +1,27 @@
+<% content_for :page_title, "Knowledge" %>
+<% content_for :page_description, "What the bot knows about the business. All of it goes into every reply, so keep answers short." %>
+
+<% { "faqs" => [ "FAQs", @faqs ], "policies" => [ "Policies", @policies ] }.each do |kind, (title, entries)| %>
+  <%= render "shared/ui/card" do %>
+    <div class="row">
+      <h3><%= title %></h3>
+      <%= link_to "Add", new_knowledge_entry_path(kind: kind), class: button_class(:primary) %>
+    </div>
+    <% if entries.any? %>
+      <% entries.each_with_index do |entry, index| %>
+        <div class="divider"></div>
+        <div class="row">
+          <strong><%= entry["title"] %></strong>
+          <div class="actions-row">
+            <%= link_to "Edit", edit_knowledge_entry_path(kind: kind, id: index), class: button_class(:ghost) %>
+            <%= button_to "Delete", knowledge_entry_path(kind: kind, id: index), method: :delete, class: button_class(:secondary), form: { data: { turbo_confirm: "Delete \"#{entry["title"]}\"?" } } %>
+          </div>
+        </div>
+        <p><%= entry["answer"] %></p>
+        <% if Array(entry["keywords"]).any? %><p class="meta">Keywords: <%= Array(entry["keywords"]).join(", ") %></p><% end %>
+      <% end %>
+    <% else %>
+      <p class="meta">Nothing yet.</p>
+    <% end %>
+  <% end %>
+<% end %>

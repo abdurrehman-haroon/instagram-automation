@@ -1,0 +1,58 @@
+<% content_for :page_title, "DM settings" %>
+
+<% if @settings.errors.any? %>
+  <%= render "shared/ui/card" do %>
+    <ul><% @settings.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+<% end %>
+
+<%= form_with model: @settings, url: admin_config_dm_settings_path, method: :patch, local: true do |f| %>
+  <%= render "shared/ui/card" do %>
+    <h2>Sending</h2>
+    <p><label class="meta"><%= f.check_box :send_replies %> Send replies to Instagram. Off: replies are saved as drafts.</label></p>
+    <p><label class="meta"><%= f.check_box :comment_private_replies %> DM people who comment a question or want to buy</label></p>
+    <% if @settings.send_replies && !@settings.send_replies? %>
+      <p class="meta">INSTAGRAM_SEND_REPLIES=false is set on the server, so nothing is sent whatever this says.</p>
+    <% end %>
+  <% end %>
+
+  <%= render "shared/ui/card" do %>
+    <h2>AI</h2>
+    <%= render "list", f: f, field: :ai_models, label: "Models, in order", hint: "One per line, as provider:model (deepinfra or groq). The next is used while one is limited, out of credit or down." %>
+    <%= render "list", f: f, field: :vision_models, label: "Photo models, in order", hint: "One per line, as provider:model. They look at customers' photos and screenshots, so each must read images." %>
+    <%= render "number", f: f, field: :ai_replies_per_hour, label: "AI replies per chat per hour", hint: "After this the chat goes to the team." %>
+    <%= render "number", f: f, field: :max_context_messages, label: "Earlier messages the AI sees" %>
+    <%= render "list", f: f, field: :assistant_rules, label: "Extra rules for the AI", hint: "One per line, added to every prompt. Keep it short: each line costs tokens on every reply." %>
+  <% end %>
+
+  <%= render "shared/ui/card" do %>
+    <h2>Follow-ups</h2>
+    <p><label class="meta"><%= f.check_box :follow_up_enabled %> Send one follow-up when a customer goes quiet</label></p>
+    <%= render "number", f: f, field: :follow_up_after_ask_minutes, label: "After asking for phone or city (minutes)" %>
+    <%= render "number", f: f, field: :follow_up_after_product_minutes, label: "After a product came up (minutes)" %>
+    <%= render "number", f: f, field: :quiet_hours_start, label: "Quiet hours start (hour, 0-23)" %>
+    <%= render "number", f: f, field: :quiet_hours_end, label: "Quiet hours end (hour, 0-23)" %>
+    <%= render "shared/ui/field", label: "Time zone", id: "dm_setting_time_zone" do %>
+      <%= f.select :time_zone, ActiveSupport::TimeZone::MAPPING.values.uniq.sort, {}, class: "select" %>
+    <% end %>
+  <% end %>
+
+  <%= render "shared/ui/card" do %>
+    <h2>Voice notes and buttons</h2>
+    <p><label class="meta"><%= f.check_box :voice_notes_enabled %> Transcribe voice notes</label></p>
+    <%= render "list", f: f, field: :voice_models, label: "Voice models, in order", hint: "One per line, as provider:model." %>
+    <%= render "number", f: f, field: :voice_note_max_megabytes, label: "Largest voice note (MB)" %>
+    <p><label class="meta"><%= f.check_box :quick_replies_enabled %> Show buttons under replies (edit them under Buttons)</label></p>
+  <% end %>
+
+  <%= render "shared/ui/card" do %>
+    <h2>Other page</h2>
+    <p class="meta">Questions about these topics are sent to another of your Instagram pages, with a fixed reply and the page link. They are not counted as leads.</p>
+    <%= render "shared/ui/field", label: "Other page username", id: "dm_setting_other_page_username" do %>
+      <%= f.text_field :other_page_username, class: "input", placeholder: "Leave blank to turn this off" %>
+    <% end %>
+    <%= render "list", f: f, field: :other_page_topics, label: "Topics", hint: "One per line, such as furniture or sofa. Whole words, plurals included." %>
+  <% end %>
+
+  <p><%= f.submit "Save DM settings", class: button_class(:primary) %></p>
+<% end %>

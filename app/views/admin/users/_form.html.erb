@@ -1,0 +1,23 @@
+<% if @user.errors.any? %>
+  <%= render "shared/ui/card" do %>
+    <ul><% @user.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <%= form_with model: [ :admin, @user ], local: true do |f| %>
+    <%= render "shared/ui/field", label: "Email", id: "user_email" do %>
+      <%= f.email_field :email, class: "input", required: true %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Role", id: "user_role" do %>
+      <%= f.select :role, [ [ "Business", "owner" ], [ "Admin", "admin" ] ], {}, class: "select" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Password", id: "user_password", hint: (@user.persisted? ? "Leave blank to keep the current password." : "At least 8 characters.") do %>
+      <%= f.password_field :password, class: "input", autocomplete: "new-password" %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Password confirmation", id: "user_password_confirmation" do %>
+      <%= f.password_field :password_confirmation, class: "input", autocomplete: "new-password" %>
+    <% end %>
+    <p><%= f.submit "Save login", class: button_class(:primary) %> <%= link_to "Back", admin_users_path, class: button_class(:ghost) %></p>
+  <% end %>
+<% end %>

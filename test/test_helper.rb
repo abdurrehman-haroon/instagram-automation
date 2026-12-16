@@ -48,22 +48,24 @@ class ActiveSupport::TestCase
 
   def connected_account(email: "owner@example.com")
     InstagramAccount.singleton.tap do |account|
-      account.update!(
-        ig_user_id: "17841400000000000",
-        access_token: "account-token",
-        token_expires_at: 30.days.from_now,
-        email: email,
-        password: "password123",
-        password_confirmation: "password123"
-      )
+      account.update!(ig_user_id: "17841400000000000", access_token: "account-token", token_expires_at: 30.days.from_now, email: email)
     end
   end
 
-  def sign_in_account(account = connected_account)
+  def admin_user
+    User.find_or_create_by!(email: "admin@example.com") { |user| user.assign_attributes(role: "admin", password: "password123") }
+  end
+
+  def owner_user
+    User.find_or_create_by!(email: "owner@example.com") { |user| user.assign_attributes(role: "owner", password: "password123") }
+  end
+
+  # Signs in as an admin by default, and returns the connected account, which most tests need.
+  def sign_in_account(user = admin_user)
     SessionsController::ATTEMPTS.clear
-    post "/login", params: { email: account.email, password: "password123" }
-    assert_redirected_to root_path
-    account
+    post "/login", params: { email: user.email, password: "password123" }
+    assert_redirected_to user.home_path
+    connected_account
   end
 
   def with_env(values)

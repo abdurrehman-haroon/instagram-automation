@@ -10,16 +10,15 @@ class SessionsController < ApplicationController
   }
 
   def new
-    redirect_to root_path if logged_in?
+    redirect_to current_user.home_path if logged_in?
   end
 
   def create
-    account = InstagramAccount.singleton
-    authenticated = account.email.to_s.downcase == session_params[:email].to_s.downcase && account.authenticate(session_params[:password])
+    user = User.find_by(email: session_params[:email].to_s.strip.downcase)
 
-    if authenticated
-      login!(account)
-      redirect_to root_path, notice: "Signed in successfully."
+    if user&.authenticate(session_params[:password])
+      login!(user)
+      redirect_to user.home_path, notice: "Signed in successfully."
     else
       flash.now[:alert] = "Invalid email or password."
       render :new, status: :unprocessable_entity

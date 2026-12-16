@@ -4,13 +4,11 @@ class InstagramAccount < ApplicationRecord
   WEBHOOK_FIELDS = %w[messages messaging_postbacks message_reactions comments].freeze
 
   encrypts :access_token
-  has_secure_password validations: false
 
   before_validation :normalize_email
 
-  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :password_auth_enabled?
-  validates :password, length: { minimum: 8 }, allow_nil: true
-  validates :password, presence: true, if: :password_required?
+  # Where handoff and alert emails go. Logins are users (User).
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
 
   def self.singleton
     first_or_initialize
@@ -61,15 +59,7 @@ class InstagramAccount < ApplicationRecord
     "connected"
   end
 
-  def password_auth_enabled?
-    password_digest.present? || password.present? || password_confirmation.present?
-  end
-
   private
-
-  def password_required?
-    password_digest.blank?
-  end
 
   def normalize_email
     self.email = email.to_s.strip.downcase.presence

@@ -5,7 +5,7 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 - Answers DMs, collecting a product reference, phone number and city
 - Hands the conversation to the team by email when the customer is ready or asks for a person
 - Replies to comment questions with a "please DM us" message
-- Gives admins a dashboard for leads, conversations, handoffs, settings and business content
+- Gives the business its own pages for leads, chats, customers, knowledge and buttons, and admins a full dashboard under `/admin`
 
 It is in development and not released yet.
 
@@ -89,9 +89,22 @@ Instagram's own automated replies (such as instant or away messages) look the sa
 
 Set `INSTAGRAM_SEND_REPLIES=false`, which overrides everything, or untick "Send replies to Instagram" on the DM settings page. DMs are saved as drafts and comment replies are recorded as skipped. Nothing is sent to Instagram.
 
+## Logins and pages
+
+Logins are `users`, with one of two roles:
+
+| Role | Lands on | Can open |
+|---|---|---|
+| `admin` | `/admin` | Everything: the business pages, plus DM settings, comments, webhooks, Sidekiq, connecting Instagram and Logins |
+| `owner` | `/` | The business pages only: Home, Leads (mark items ordered), Chats (take over, hand back, end visit, edit the summary), Customers, Knowledge and Buttons |
+
+There is one business for now, so one owner login. The first visit creates the first admin (`/setup/new`, once). Admins add the business login on `/admin/users`. Team alert emails link to the business's chat page.
+
+Admin pages are under `Admin::` (`app/controllers/admin/`). The business pages are under `Consumer::` (`app/controllers/consumer/`) at the top level of the URL. The business's Buttons page reuses the admin controller and views.
+
 ## Security and privacy
 
-- All pages need the admin login except the webhook, login, first-time setup, legal pages and Meta's data deletion callback.
+- All pages need a login except the webhook, login, first-time setup, legal pages and Meta's data deletion callback.
 - Meta access tokens are encrypted in the database with keys derived from `secret_key_base`. If that changes, reconnect Instagram.
 - `POST /meta/data_deletion` verifies Meta's signature and records the request. If it matches the connection, the account is disconnected and its tokens are erased. The admin is emailed, and conversation history is left for them to review.
 
@@ -143,7 +156,7 @@ bin/dev
 bundle exec sidekiq -C config/sidekiq.yml   # in another terminal
 ```
 
-Then open `/setup/new` to create the admin login, and connect Instagram from Instagram Settings.
+Then open `/setup/new` to create the admin login, connect Instagram from `/admin/instagram_settings`, and add the business login on `/admin/users`.
 
 ## Tests
 

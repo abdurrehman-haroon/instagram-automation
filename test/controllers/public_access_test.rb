@@ -5,8 +5,7 @@ class PublicAccessTest < ActionDispatch::IntegrationTest
   teardown { SessionsController::ATTEMPTS.clear }
 
   test "sign-in is blocked after too many attempts, even with the right password" do
-    connected_account
-    credentials = { email: InstagramAccount.singleton.email, password: "password123" }
+    credentials = { email: admin_user.email, password: "password123" }
     SessionsController::MAX_ATTEMPTS.times do
       post login_path, params: credentials.merge(password: "wrong-password")
       assert_response :unprocessable_entity
@@ -18,7 +17,7 @@ class PublicAccessTest < ActionDispatch::IntegrationTest
 
     travel 6.minutes do
       post login_path, params: credentials
-      assert_redirected_to root_path
+      assert_redirected_to "/admin"
     end
   end
 
@@ -38,9 +37,23 @@ class PublicAccessTest < ActionDispatch::IntegrationTest
     load Rails.root.join("db/seeds/instagram_account_business_content.rb")
 
     assert InstagramAccount.singleton.persisted?
-    assert InstagramAccount.singleton.password_digest.blank?
-    post setup_path, params: { instagram_account: { email: "owner@example.com", password: "new-password", password_confirmation: "new-password" } }
+    assert_not User.exists?
+    get root_path
+    assert_redirected_to new_setup_path
+
+    post setup_path, params: { user: { email: "admin@example.com", password: "new-password", password_confirmation: "new-password" } }
+    assert_redirected_to "/admin"
+    assert User.admins.sole.authenticate("new-password")
+
+    get new_setup_path
+    assert_redirected_to login_path, "setup runs once"
+  end
+
+  test "the business login can't open the admin pages" do
+    post login_path, params: { email: owner_user.email, password: "password123" }
+    assert_redirected_to "/"
+
+    get "/admin/leads"
     assert_redirected_to root_path
-    assert InstagramAccount.singleton.authenticate("new-password")
   end
 end

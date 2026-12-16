@@ -1,0 +1,51 @@
+<% contact = @conversation.instagram_contact %>
+<% content_for :page_title, contact.display_name %>
+<% content_for :page_description, @conversation.handoff_active? ? "You have this chat. The bot stays quiet." : "The bot is answering this chat." %>
+<% content_for :page_actions do %>
+  <% if @conversation.handoff_active? %>
+    <%= button_to "Hand back to the bot", hand_back_conversation_path(@conversation), method: :patch, class: button_class(:secondary) %>
+  <% else %>
+    <%= button_to "Take over", take_over_conversation_path(@conversation), method: :patch, class: button_class(:secondary) %>
+  <% end %>
+  <%= button_to "End visit", end_visit_conversation_path(@conversation), method: :post, class: button_class(:danger), form: { data: { turbo_confirm: "Close this visit's lead and start the bot fresh? Items, details and the summary are kept." } } %>
+<% end %>
+
+<div class="grid-2">
+  <%= render "shared/ui/card" do %>
+    <h3>Lead</h3>
+    <% if @lead %>
+      <p><%= link_to @lead.title, lead_path(@lead) %> <%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></p>
+      <%= render "consumer/items/table", items: @lead.customer_items, lead: @lead %>
+    <% else %>
+      <p class="meta">No lead yet.</p>
+    <% end %>
+    <p><%= link_to "Customer details", customer_path(contact), class: button_class(:ghost) %></p>
+  <% end %>
+
+  <%= render "shared/ui/card" do %>
+    <h3>Chat summary</h3>
+    <p class="meta">What the bot remembers about older messages. Correct it and the bot carries on from your version.</p>
+    <%= form_with model: @conversation, url: update_summary_conversation_path(@conversation), method: :patch, local: true do |f| %>
+      <%= f.text_area :summary, rows: 6, class: "textarea", placeholder: "No summary yet" %>
+      <p><%= f.submit "Save summary", class: button_class(:secondary) %></p>
+    <% end %>
+  <% end %>
+</div>
+
+<div class="card timeline-card">
+  <h3>Messages</h3>
+  <% @messages.each do |message| %>
+    <article class="message-bubble <%= message.inbound? ? "message-bubble-inbound" : "message-bubble-outbound" %>">
+      <div class="row">
+        <span class="<%= badge_class(message.customer? ? :info : (message.human? ? :warning : :muted)) %>"><%= message.customer? ? "Customer" : (message.human? ? "Team" : "Bot") %></span>
+        <small><%= message.timestamp&.to_fs(:long) %></small>
+      </div>
+      <% if message.voice_transcript.present? %>
+        <p><%= message.voice_transcript %> <small class="meta">(voice note, transcribed)</small></p>
+      <% else %>
+        <p><%= message.content.presence || message.summary %></p>
+      <% end %>
+      <% if message.failed? %><p class="meta">Not sent</p><% end %>
+    </article>
+  <% end %>
+</div>

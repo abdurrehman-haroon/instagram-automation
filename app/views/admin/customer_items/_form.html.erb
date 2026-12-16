@@ -1,0 +1,50 @@
+<% if @item.errors.any? %>
+  <%= render "shared/ui/card" do %>
+    <ul><% @item.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <%= form_with model: [ @lead, @item ], url: (@item.persisted? ? admin_lead_customer_item_path(@lead, @item) : admin_lead_customer_items_path(@lead)), local: true do |f| %>
+    <div class="grid-3">
+      <%= render "shared/ui/field", label: "Number", id: "customer_item_number", hint: "How the AI and the team refer to it in this lead." do %>
+        <%= f.number_field :number, min: 1, class: "input" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Status", id: "customer_item_status" do %>
+        <%= f.select :status, CustomerItem::STATUSES.map { |status| [ status.humanize, status ] }, {}, class: "select" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Order type", id: "customer_item_order_type" do %>
+        <%= f.select :order_type, CustomerItem::ORDER_TYPES.map { |type| [ order_type_label(type), type ] }, {}, class: "select" %>
+      <% end %>
+    </div>
+    <%= render "shared/ui/field", label: "Name", id: "customer_item_name" do %>
+      <%= f.text_field :name, class: "input" %>
+    <% end %>
+    <div class="grid-3">
+      <%= render "shared/ui/field", label: "From", id: "customer_item_source" do %>
+        <%= f.select :source, CustomerItem::SOURCES.map { |source| [ source.humanize, source ] }, {}, class: "select" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Price", id: "customer_item_price", hint: "As the website or post shows it." do %>
+        <%= f.number_field :price, step: "0.01", min: 0, class: "input" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Currency", id: "customer_item_currency", hint: "UK VAT is worked out for GBP." do %>
+        <%= f.select :currency, CustomerItem::CURRENCIES, { include_blank: "-" }, class: "select" %>
+      <% end %>
+    </div>
+    <%= render "shared/ui/field", label: "Link", id: "customer_item_url" do %>
+      <%= f.url_field :url, class: "input" %>
+    <% end %>
+    <div class="grid-2">
+      <%= render "shared/ui/field", label: "Our post's media ID", id: "customer_item_media_id" do %>
+        <%= f.text_field :media_id, class: "input" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
+        <%= f.text_field :variant, class: "input" %>
+      <% end %>
+    </div>
+    <%= render "shared/ui/field", label: "Photo description", id: "customer_item_description" do %>
+      <%= f.text_area :description, rows: 2, class: "textarea" %>
+    <% end %>
+    <p><%= f.submit "Save item", class: button_class(:primary) %> <%= link_to "Back to lead", admin_lead_path(@lead), class: button_class(:ghost) %></p>
+  <% end %>
+<% end %>

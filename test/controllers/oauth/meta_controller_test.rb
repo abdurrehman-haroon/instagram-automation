@@ -2,8 +2,9 @@ require "test_helper"
 
 module Oauth
   class MetaControllerTest < ActionDispatch::IntegrationTest
-    test "start requires login" do
+    test "start requires an admin login" do
       connected_account
+      admin_user
 
       get "/oauth/meta/start"
 
@@ -12,6 +13,7 @@ module Oauth
 
     test "callback requires login and leaves the connected account untouched" do
       account = connected_account
+      admin_user
 
       HTTParty.stub(:get, ->(*) { raise "Graph API should not be called" }) do
         get "/oauth/meta/callback", params: { state: "state", code: "attacker-code" }
@@ -26,7 +28,7 @@ module Oauth
 
       calls = connect(accounts: [ "ig-1" ])
 
-      assert_redirected_to root_path
+      assert_redirected_to admin_root_path
       assert_equal "Instagram account connected", flash[:notice]
       account = InstagramAccount.singleton.reload
       assert_equal %w[ig-1 meta-user-1 new-token], [ account.ig_user_id, account.meta_user_id, account.access_token ]
@@ -51,7 +53,7 @@ module Oauth
       sign_in_account
       with_oauth_env("META_LOGIN_CONFIG_ID" => nil) { get "/oauth/meta/start" }
 
-      assert_redirected_to instagram_settings_path
+      assert_redirected_to admin_instagram_settings_path
       assert_equal "Missing ENV vars: META_LOGIN_CONFIG_ID", flash[:alert]
     end
 
@@ -91,7 +93,7 @@ module Oauth
         get "/oauth/meta/callback", params: { code: "attacker-code" }
       end
 
-      assert_redirected_to root_path
+      assert_redirected_to admin_root_path
       assert_equal "Invalid OAuth state", flash[:alert]
       assert_equal "account-token", account.reload.access_token
     end
@@ -101,8 +103,16 @@ module Oauth
 
       get "/oauth/meta/callback", params: { state: "bad", code: "oauth-code" }
 
-      assert_redirected_to root_path
+      assert_redirected_to admin_root_path
       assert_equal "Invalid OAuth state", flash[:alert]
+    end
+
+    test "the business login can't connect Instagram" do
+      sign_in_account(owner_user)
+
+      get "/oauth/meta/start"
+
+      assert_redirected_to root_path
     end
 
     private

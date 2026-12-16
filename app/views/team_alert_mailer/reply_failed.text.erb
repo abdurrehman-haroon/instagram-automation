@@ -3,4 +3,4 @@ The bot could not reply to <%= @customer %>, so they have not been answered. Ple
 Their latest message: <%= @latest_message&.summary || "-" %>
 Problem: <%= @error_message %>
 
-<%= instagram_conversation_url(@conversation) %>
+<%= conversation_url(@conversation) %>
