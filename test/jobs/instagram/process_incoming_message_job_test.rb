@@ -2,35 +2,6 @@ require "test_helper"
 
 module Instagram
   class ProcessIncomingMessageJobTest < ActiveJob::TestCase
-    test "human keyword sends handoff acknowledgement and skips ai turn" do
-      account = connected_account
-      webhook = incoming_message_webhook(text: "admin se baat karni hai")
-      sent_replies = []
-      fake_sender = Object.new
-      fake_sender.define_singleton_method(:call) do |reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil|
-        sent_replies << {
-          reply_text: reply_text,
-          metadata: metadata,
-          reply_to_platform_message_id: reply_to_platform_message_id
-        }
-      end
-      fake_turn = Object.new
-      fake_turn.define_singleton_method(:call) { raise "AI turn should not run" }
-
-      Dms::Sender.stub(:new, ->(**) { fake_sender }) do
-        Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
-          perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) { ProcessIncomingMessageJob.perform_now(webhook.id) }
-        end
-      end
-
-      conversation = InstagramContact.find_by!(ig_scoped_user_id: "customer-1").instagram_conversations.first
-      assert conversation.handoff_active?
-      assert_equal 1, sent_replies.length
-      assert_equal Dms::ProcessInbound::HUMAN_HANDOFF_ACKNOWLEDGEMENT, sent_replies.first.fetch(:reply_text)
-      assert_equal true, sent_replies.first.fetch(:metadata).fetch("handoff_acknowledgement")
-      assert_equal 1, ActionMailer::Base.deliveries.length
-    end
-
     test "a rate limit waits as long as the AI provider asks, without recording a failed reply" do
       connected_account
       webhook = incoming_message_webhook(text: "what is price?")

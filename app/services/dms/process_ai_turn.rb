@@ -69,11 +69,14 @@ module Dms
         return Result.new(status: :noop, last_message_id: batch.last_message_id)
       end
       current_state = conversation.chat_state
-      # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
+      # A tapped button, a question for the other page or a request for a person needs no AI, so it is answered
+      # even when the AI reply limit is reached.
       button = Dms::QuickReplyAction.button_for(batch)
       other_page = Dms::OtherPageRedirect.new(batch: batch, state: current_state)
       to_other_page = button.nil? && other_page.matches?
-      if button.nil? && !to_other_page && reply_limit_reached?
+      to_person = button.nil? && !to_other_page && Dms::PersonRequest.asked?(customer_text(batch))
+      fixed_reply = button || to_other_page || to_person
+      if !fixed_reply && reply_limit_reached?
         conversation.with_lock do
           mark_processed!(batch)
           Handoffs::Activate.call(conversation: conversation, account: account, reason: "reply_limit", batch: batch)
@@ -83,13 +86,15 @@ module Dms
 
       details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
       business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
-      post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(batch.shared_content)
-      link_prices = button || to_other_page ? [] : CustomOrders::LinkPrice.new.call(batch.external_product_links)
+      post_details = fixed_reply ? [] : Instagram::OwnPostDetails.new(account: account).call(batch.shared_content)
+      link_prices = fixed_reply ? [] : CustomOrders::LinkPrice.new.call(batch.external_product_links)
       items = Leads::TurnItems.new(conversation: conversation, batch: batch, link_prices: link_prices)
       composer_result = if button
         Dms::QuickReplyAction.new(button: button, state: current_state, contact: conversation.instagram_contact, has_items: items.any?).call
       elsif to_other_page
         other_page.call
+      elsif to_person
+        Dms::PersonRequest.new.call(language: Dms::MessageLanguage.guess(customer_text(batch)) || current_state["language"])
       else
         Ai::ReplyComposer.new(
           conversation: conversation,
@@ -113,6 +118,10 @@ module Dms
       # An existing customer asking about their order: the team answers, never the AI.
       if composer_result.dig("facts", "existing_order") && !composer_result.dig("facts", "other_page")
         composer_result = Dms::OrderStatusReply.new.call(language: composer_result.dig("facts", "language"))
+      end
+      # Asked for a person in words no phrase caught: the same fixed reply as when one did.
+      if composer_result.dig("facts", "wants_human") && !composer_result.dig("facts", "other_page") && !composer_result.dig("facts", "existing_order")
+        composer_result = Dms::PersonRequest.new.call(language: composer_result.dig("facts", "language"))
       end
       facts = composer_result.fetch("facts")
       prices = link_prices + screenshot_prices(facts)
@@ -138,7 +147,7 @@ module Dms
         before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
         conversation.update!(new_state.slice(*InstagramConversation::CHAT_STATE_COLUMNS))
         conversation.apply_workflow_status!
-        route_to_human!(batch: batch, reason: "user_requested_human") if facts["wants_human"]
+        route_to_human!(batch: batch, reason: Dms::PersonRequest::REASON) if facts["wants_human"]
         route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
         # The team is emailed once per lead, when it has everything they need.
         if lead&.stage == "ready" && lead.emailed_at.nil?
@@ -236,7 +245,7 @@ module Dms
     # except that it sometimes calls Roman Urdu "urdu": urdu means Urdu script, and these words have none.
     def fix_language!(composer_result, batch, state)
       facts = composer_result["facts"] || {}
-      text = batch.messages.filter_map(&:customer_text).join(" ")
+      text = customer_text(batch)
       # A photo or post with no words says nothing about the language, so the chat's language stays.
       if text.blank? && state["language"].present? && state["language"] != "unknown"
         facts["language"] = state["language"]
@@ -257,6 +266,10 @@ module Dms
     # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
     def without_price_talk(reply_text)
       reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }.join(" ")
+    end
+
+    def customer_text(batch)
+      batch.messages.filter_map(&:customer_text).join(" ")
     end
 
     def mark_processed!(batch)

@@ -46,7 +46,7 @@ module Comments
       return skip!("missing_owned_media_context") unless reply.owned_media_context?
       return skip!("duplicate_comment_reply") if reply.duplicate_replied?
 
-      if Messaging::HumanEscalationDetector.matches?(comment["text"])
+      if Dms::PersonRequest.asked?(comment["text"])
         skip!("commenter_requested_human")
         deliver_comment_handoff_email!
         return

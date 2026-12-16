@@ -525,6 +525,35 @@ module Dms
       assert_nil conversation.last_ai_processed_message_id
     end
 
+    test "a clear request for a person is answered in their language without the AI and goes to the team" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "kisi bande se baat karni hai")
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert conversation.awaiting_requested_person?
+      assert_includes conversation.instagram_messages.outbound_scope.last.content, Dms::PersonRequest::REPLIES["roman_urdu"]
+      assert_enqueued_emails 1
+    end
+
+    test "asking for a person in other words gets the same reply, and a word like support alone does not" do
+      conversation = create_conversation!
+      run_turn(conversation, "is there support for delivery to Quetta?")
+      assert_not conversation.reload.handoff_active?
+
+      run_turn(conversation, "can I chat with your staff?", facts: { "wants_human" => true, "language" => "english" })
+
+      conversation.reload
+      assert conversation.awaiting_requested_person?
+      assert_equal Dms::PersonRequest::REPLIES["english"], conversation.instagram_messages.outbound_scope.last.content
+    end
+
     test "failed send keeps a handoff that the team was already emailed about" do
       conversation = create_conversation!
       ready_but_for!(conversation, nil)
