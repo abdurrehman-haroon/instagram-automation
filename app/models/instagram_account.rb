@@ -3,7 +3,7 @@ class InstagramAccount < ApplicationRecord
 
   WEBHOOK_FIELDS = %w[messages messaging_postbacks message_reactions comments].freeze
 
-  encrypts :access_token, :page_access_token
+  encrypts :access_token
   has_secure_password validations: false
 
   before_validation :normalize_email
@@ -20,25 +20,15 @@ class InstagramAccount < ApplicationRecord
     ig_user_id.present? && access_token.present?
   end
 
-  # Connected before the move to Unified Login. Keeps working through its Page token until reconnected.
-  def legacy_connection?
-    page_access_token.present?
-  end
-
-  def messaging_access_token
-    page_access_token.presence || access_token
-  end
-
   # A Unified Login token belongs to a system user, so /me would not be the Instagram account.
   def messages_path
-    legacy_connection? ? "/me/messages" : "/#{ig_user_id}/messages"
+    "/#{ig_user_id}/messages"
   end
 
   # Erases the Meta connection but keeps the admin login.
   def disconnect!
     assign_attributes(
-      ig_user_id: nil, facebook_page_id: nil, meta_user_id: nil,
-      access_token: nil, page_access_token: nil, token_expires_at: nil,
+      ig_user_id: nil, meta_user_id: nil, access_token: nil, token_expires_at: nil,
       connection_error: nil, connection_alerted_at: nil
     )
     save!(validate: false)
@@ -62,9 +52,7 @@ class InstagramAccount < ApplicationRecord
     return unless connected?
     return "Instagram has stopped accepting the app's access, so customers may not be getting replies." if connection_error.present?
 
-    return "The Instagram connection expires on #{token_expires_at.to_fs(:long)}." if token_expiring_soon?
-
-    "This app has moved to signing in with Instagram. Reconnect to finish the move. Until then it uses your old Facebook connection." if legacy_connection?
+    "The Instagram connection expires on #{token_expires_at.to_fs(:long)}." if token_expiring_soon?
   end
 
   def safe_connection_status

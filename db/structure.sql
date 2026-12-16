@@ -275,7 +275,6 @@ CREATE TABLE public.incoming_webhooks (
     sender_id character varying,
     recipient_id character varying,
     message_id character varying,
-    signature_valid boolean DEFAULT true NOT NULL,
     received_at timestamp(6) without time zone NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
@@ -347,8 +346,6 @@ CREATE TABLE public.instagram_accounts (
     token_expires_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    facebook_page_id character varying,
-    page_access_token text,
     email character varying,
     password_digest character varying,
     meta_user_id character varying,
@@ -570,7 +567,7 @@ CREATE TABLE public.instagram_messages (
     voice_transcript text,
     message_type character varying DEFAULT 'text'::character varying NOT NULL,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
-    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY (ARRAY[('button_tap'::character varying)::text, ('voice_note'::character varying)::text, ('image'::character varying)::text, ('video'::character varying)::text, ('story_reply'::character varying)::text, ('story_mention'::character varying)::text, ('shared_post'::character varying)::text, ('ad_reply'::character varying)::text, ('file'::character varying)::text, ('text'::character varying)::text, ('follow_up'::character varying)::text, ('other'::character varying)::text]))),
+    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY ((ARRAY['button_tap'::character varying, 'voice_note'::character varying, 'image'::character varying, 'video'::character varying, 'story_reply'::character varying, 'story_mention'::character varying, 'shared_post'::character varying, 'ad_reply'::character varying, 'file'::character varying, 'text'::character varying, 'follow_up'::character varying, 'other'::character varying])::text[]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
 
@@ -1146,13 +1143,6 @@ CREATE INDEX index_incoming_webhooks_on_source_and_event_type ON public.incoming
 
 
 --
--- Name: index_instagram_accounts_on_facebook_page_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_accounts_on_facebook_page_id ON public.instagram_accounts USING btree (facebook_page_id);
-
-
---
 -- Name: index_instagram_comments_on_comment_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1164,13 +1154,6 @@ CREATE UNIQUE INDEX index_instagram_comments_on_comment_id ON public.instagram_c
 --
 
 CREATE INDEX index_instagram_comments_on_commenter_id ON public.instagram_comments USING btree (commenter_id);
-
-
---
--- Name: index_instagram_comments_on_commenter_username; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_commenter_username ON public.instagram_comments USING btree (commenter_username);
 
 
 --
@@ -1188,13 +1171,6 @@ CREATE INDEX index_instagram_comments_on_external_log_id ON public.instagram_com
 
 
 --
--- Name: index_instagram_comments_on_handoff_email_sent_at; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_handoff_email_sent_at ON public.instagram_comments USING btree (handoff_email_sent_at);
-
-
---
 -- Name: index_instagram_comments_on_incoming_webhook_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1209,13 +1185,6 @@ CREATE INDEX index_instagram_comments_on_instagram_contact_id ON public.instagra
 
 
 --
--- Name: index_instagram_comments_on_media_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_media_id ON public.instagram_comments USING btree (media_id);
-
-
---
 -- Name: index_instagram_comments_on_parent_comment_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1223,24 +1192,10 @@ CREATE INDEX index_instagram_comments_on_parent_comment_id ON public.instagram_c
 
 
 --
--- Name: index_instagram_comments_on_platform_comment_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_platform_comment_id ON public.instagram_comments USING btree (platform_comment_id);
-
-
---
 -- Name: index_instagram_comments_on_role; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_instagram_comments_on_role ON public.instagram_comments USING btree (role);
-
-
---
--- Name: index_instagram_comments_on_skip_reason; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_skip_reason ON public.instagram_comments USING btree (skip_reason);
 
 
 --
@@ -1729,6 +1684,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216160000'),
 ('20261216150000'),
 ('20261216140100'),
 ('20261216140000'),

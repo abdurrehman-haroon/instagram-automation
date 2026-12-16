@@ -235,7 +235,6 @@ module Instagram
         entry_id: "17841400000000000",
         sender_id: from_id,
         message_id: comment_id,
-        signature_valid: true,
         received_at: Time.current,
         payload: {
           "entry" => { "id" => "17841400000000000" },

@@ -19,15 +19,14 @@ module Instagram
 
     def receive
       raw_body = raw_request_body
-      signature_valid = valid_signature?(raw_body)
-      unless signature_valid
+      unless valid_signature?(raw_body)
         Rails.logger.warn("Instagram webhook rejected due to invalid signature")
         render plain: "Invalid signature", status: :unauthorized and return
       end
 
       payload = JSON.parse(raw_body)
       Rails.logger.info("instagram_webhook.received object=#{payload['object']} entries=#{Array(payload['entry']).size}")
-      persist_payload_and_enqueue!(payload: payload, signature_valid: signature_valid)
+      persist_payload_and_enqueue!(payload: payload)
       render plain: "EVENT_RECEIVED"
     rescue JSON::ParserError
       render plain: "Invalid JSON", status: :bad_request
@@ -46,17 +45,17 @@ module Instagram
       body.b
     end
 
-    def persist_payload_and_enqueue!(payload:, signature_valid:)
+    def persist_payload_and_enqueue!(payload:)
       Array(payload["entry"]).each do |entry|
-        persist_entry_events!(payload: payload, entry: entry, signature_valid: signature_valid)
+        persist_entry_events!(payload: payload, entry: entry)
       end
     end
 
-    def persist_entry_events!(payload:, entry:, signature_valid:)
+    def persist_entry_events!(payload:, entry:)
       normalized_events = normalize_entry_events(entry)
 
       if normalized_events.empty?
-        create_unknown_webhook!(payload: payload, entry: entry, signature_valid: signature_valid)
+        create_unknown_webhook!(payload: payload, entry: entry)
         return
       end
 
@@ -64,27 +63,26 @@ module Instagram
         webhook = create_normalized_webhook!(
           payload: payload,
           entry: entry,
-          normalized: normalized,
-          signature_valid: signature_valid
+          normalized: normalized
         )
         enqueue_message_event!(webhook: webhook, event_type: normalized.fetch(:event_type))
       end
     end
 
-    def create_unknown_webhook!(payload:, entry:, signature_valid:)
+    def create_unknown_webhook!(payload:, entry:)
       IncomingWebhook.create!(
-        webhook_base_attributes(payload: payload, entry: entry, signature_valid: signature_valid).merge(
+        webhook_base_attributes(payload: payload, entry: entry).merge(
           event_type: "unknown",
           payload: { entry: entry, payload: payload }
         )
       )
     end
 
-    def create_normalized_webhook!(payload:, entry:, normalized:, signature_valid:)
+    def create_normalized_webhook!(payload:, entry:, normalized:)
       event = normalized.fetch(:event)
 
       IncomingWebhook.create!(
-        webhook_base_attributes(payload: payload, entry: entry, signature_valid: signature_valid).merge(
+        webhook_base_attributes(payload: payload, entry: entry).merge(
           event_type: normalized.fetch(:event_type),
           sender_id: event.dig("sender", "id").to_s.presence || event.dig("from", "id").to_s.presence,
           recipient_id: event.dig("recipient", "id").to_s.presence,
@@ -115,12 +113,11 @@ module Instagram
       Rails.logger.info("instagram_webhook.enqueued webhook_id=#{webhook.id} event_type=#{event_type} message_id=#{webhook.message_id}")
     end
 
-    def webhook_base_attributes(payload:, entry:, signature_valid:)
+    def webhook_base_attributes(payload:, entry:)
       {
         source: SOURCE,
         object_type: payload["object"].presence || DEFAULT_OBJECT_TYPE,
         entry_id: entry["id"].to_s.presence,
-        signature_valid: signature_valid,
         received_at: Time.current
       }
     end

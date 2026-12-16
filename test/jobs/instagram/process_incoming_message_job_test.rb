@@ -246,7 +246,6 @@ module Instagram
         sender_id: sender_id,
         recipient_id: recipient_id,
         message_id: mid,
-        signature_valid: true,
         received_at: Time.current,
         payload: {
           "entry" => { "id" => "entry-1" },

@@ -9,7 +9,7 @@
     <% if @lead.new_record? %>
       <%= render "shared/ui/field", label: "Customer chat", id: "lead_instagram_conversation_id" do %>
         <%= f.select :instagram_conversation_id,
-          InstagramConversation.includes(:instagram_contact).ordered_by_last_message.limit(500).map { |conversation| [ conversation.instagram_contact.display_name, conversation.id ] },
+          InstagramConversation.includes(:instagram_contact).recent_first.limit(500).map { |conversation| [ conversation.instagram_contact.display_name, conversation.id ] },
           { include_blank: "Pick a customer" }, class: "select" %>
       <% end %>
     <% end %>

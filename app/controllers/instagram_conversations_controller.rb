@@ -7,7 +7,7 @@ class InstagramConversationsController < ApplicationController
 
     @instagram_conversations = InstagramConversation.with_customer
     @instagram_conversations = apply_filters(@instagram_conversations)
-    @instagram_conversations = @instagram_conversations.ordered_by_last_message.limit(200)
+    @instagram_conversations = @instagram_conversations.recent_first.limit(200)
   end
 
   def show

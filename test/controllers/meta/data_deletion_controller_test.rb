@@ -37,7 +37,7 @@ module Meta
 
     test "disconnects the account when the person who connected it asks" do
       account = connected_account
-      account.update!(meta_user_id: "meta-user-1", page_access_token: "page-token")
+      account.update!(meta_user_id: "meta-user-1")
       contact = InstagramContact.create!(ig_scoped_user_id: "customer-1")
 
       perform_enqueued_jobs { request_deletion(signed_request({ user_id: "meta-user-1" })) }
@@ -45,7 +45,7 @@ module Meta
       assert_response :success
       account.reload
       assert_not account.connected?
-      assert_nil account.page_access_token
+      assert_nil account.access_token
       assert account.authenticate("password123")
       assert InstagramContact.exists?(contact.id)
       assert_includes ActionMailer::Base.deliveries.last.body.to_s, "has been disconnected"

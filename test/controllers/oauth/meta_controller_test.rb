@@ -21,8 +21,8 @@ module Oauth
       assert_equal "account-token", account.reload.access_token
     end
 
-    test "connects with Unified Login and replaces the old Facebook connection" do
-      sign_in_account.update!(facebook_page_id: "page-1", page_access_token: "page-token")
+    test "connects with Unified Login and replaces the current connection" do
+      sign_in_account.update!(ig_user_id: "ig-old", access_token: "old-token")
 
       calls = connect(accounts: [ "ig-1" ])
 
@@ -31,7 +31,6 @@ module Oauth
       account = InstagramAccount.singleton.reload
       assert_equal %w[ig-1 meta-user-1 new-token], [ account.ig_user_id, account.meta_user_id, account.access_token ]
       assert_nil account.token_expires_at
-      assert_not account.legacy_connection?
       assert_equal "/ig-1/messages", account.messages_path
       assert_includes calls, [ :post, "/ig-1/subscribed_apps", { subscribed_fields: "messages,messaging_postbacks,message_reactions,comments" } ]
       assert_equal "oauth-code", calls.first.last[:code]

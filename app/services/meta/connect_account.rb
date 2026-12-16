@@ -20,9 +20,6 @@ module Meta
         access_token: access_token,
         # Meta only tells us when a login token expires. CheckConnectionJob notices any token that stops working.
         token_expires_at: expires_in.present? ? Time.current + expires_in.to_i.seconds : nil,
-        # Left over from the old Facebook Login connection.
-        facebook_page_id: nil,
-        page_access_token: nil,
         connection_error: nil,
         connection_alerted_at: nil
       )

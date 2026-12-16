@@ -128,7 +128,7 @@
             <span class="<%= badge_class(:danger) %>">Not sent<%= ": #{message.disposition.name}" if message.disposition %></span>
           <% end %>
         </div>
-        <small><%= message.timestamp&.to_fs(:long) %></small>
+        <small><%= message.best_timestamp&.to_fs(:long) %></small>
       </div>
       <% if message.audio_url.present? %>
         <% voice = message.payload["voice_note"] || {} %>

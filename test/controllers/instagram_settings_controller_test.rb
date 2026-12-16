@@ -1,7 +1,7 @@
 require "test_helper"
 
 class InstagramSettingsControllerTest < ActionDispatch::IntegrationTest
-  setup { sign_in_account.update!(page_access_token: "page-token") }
+  setup { sign_in_account }
 
   test "a token pasted from the Meta dashboard connects the account" do
     posts = paste(" dashboard-token ", "data" => [ { "id" => "ig-1" } ])
@@ -10,7 +10,6 @@ class InstagramSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Instagram account connected", flash[:notice]
     account = InstagramAccount.singleton
     assert_equal %w[ig-1 dashboard-token], [ account.ig_user_id, account.access_token ]
-    assert_not account.legacy_connection?
     assert_equal [ "/ig-1/subscribed_apps" ], posts
     follow_redirect!
     assert_not_includes response.body, "dashboard-token"
@@ -22,7 +21,7 @@ class InstagramSettingsControllerTest < ActionDispatch::IntegrationTest
 
     paste("", nil)
     assert_includes flash[:alert], "Paste an access token"
-    assert_equal "page-token", InstagramAccount.singleton.page_access_token
+    assert_equal "account-token", InstagramAccount.singleton.access_token
   end
 
   test "connecting requires login" do

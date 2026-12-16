@@ -1,6 +1,6 @@
 class HandoffsController < ApplicationController
   def index
-    @handoffs = InstagramConversation.with_customer.handoff_active_scope.ordered_by_last_message.limit(200)
+    @handoffs = InstagramConversation.with_customer.handoff_active_scope.recent_first.limit(200)
   end
 
   def show

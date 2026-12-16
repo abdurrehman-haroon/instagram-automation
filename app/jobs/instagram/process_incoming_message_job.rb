@@ -4,7 +4,6 @@ module Instagram
 
     queue_as :default
     sidekiq_options retry: 0
-    HUMAN_HANDOFF_ACKNOWLEDGEMENT = Dms::ProcessInbound::HUMAN_HANDOFF_ACKNOWLEDGEMENT
     RATE_LIMIT_ATTEMPTS = 20
     # Longer than this, the daily limit is used up: a person should answer instead.
     LONGEST_RATE_LIMIT_WAIT = 5.minutes

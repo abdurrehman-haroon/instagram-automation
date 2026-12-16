@@ -100,8 +100,6 @@ The app uses Meta's [Unified Login](https://developers.facebook.com/documentatio
 
 To sign in with a button instead of pasting a token, set the configuration's redirect URL to `META_REDIRECT_URI` and put its ID in `META_LOGIN_CONFIG_ID`.
 
-A connection made with the old Facebook Login keeps working until you reconnect. `facebook_page_id` and `page_access_token` exist only for that, and can be dropped afterwards.
-
 ## Environment variables
 
 Required:

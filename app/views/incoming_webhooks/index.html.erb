@@ -5,7 +5,6 @@
     <div class="filter-grid">
       <%= text_field_tag :source, params[:source], class: "input", placeholder: "Source" %>
       <%= text_field_tag :event_type, params[:event_type], class: "input", placeholder: "Event type" %>
-      <%= select_tag :signature_valid, options_for_select([["Any signature", ""], ["Valid", "true"], ["Invalid", "false"]], params[:signature_valid]), class: "select" %>
       <%= text_field_tag :sender_id, params[:sender_id], class: "input", placeholder: "Sender" %>
       <%= text_field_tag :message_id, params[:message_id], class: "input", placeholder: "Message ID" %>
       <%= date_field_tag :from, params[:from], class: "input" %>
@@ -18,9 +17,9 @@
 <div class="divider"></div>
 <%= render "shared/ui/table_shell", title: "Webhook Events" do %>
   <% if @incoming_webhooks.any? %>
-    <table class="table"><thead><tr><th>Event</th><th>Source</th><th>Sender</th><th>Recipient</th><th>Signature</th><th>Received</th><th></th></tr></thead><tbody>
+    <table class="table"><thead><tr><th>Event</th><th>Source</th><th>Sender</th><th>Recipient</th><th>Received</th><th></th></tr></thead><tbody>
     <% @incoming_webhooks.each do |webhook| %>
-      <tr><td data-label="Event"><%= webhook.event_type %></td><td data-label="Source"><%= webhook.source %></td><td data-label="Sender"><%= webhook.sender_id %></td><td data-label="Recipient" class="mobile-low"><%= webhook.recipient_id %></td><td data-label="Signature"><span class="<%= badge_class(webhook.signature_valid ? :success : :danger) %>"><%= webhook.signature_valid ? "Valid" : "Invalid" %></span></td><td data-label="Received"><%= webhook.received_at&.to_fs(:long) %></td><td data-label="Action"><%= link_to "View", incoming_webhook_path(webhook), class: "button" %></td></tr>
+      <tr><td data-label="Event"><%= webhook.event_type %></td><td data-label="Source"><%= webhook.source %></td><td data-label="Sender"><%= webhook.sender_id %></td><td data-label="Recipient" class="mobile-low"><%= webhook.recipient_id %></td><td data-label="Received"><%= webhook.received_at&.to_fs(:long) %></td><td data-label="Action"><%= link_to "View", incoming_webhook_path(webhook), class: "button" %></td></tr>
     <% end %>
     </tbody></table>
   <% else %>

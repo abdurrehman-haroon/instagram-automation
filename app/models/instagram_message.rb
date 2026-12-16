@@ -95,10 +95,6 @@ class InstagramMessage < ApplicationRecord
     received_at || sent_at || created_at
   end
 
-  def timestamp
-    best_timestamp
-  end
-
   def failed?
     status&.slug == "message_failed"
   end
@@ -131,11 +127,6 @@ class InstagramMessage < ApplicationRecord
 
   def llm_metadata
     instagram_message_llm_metadata&.payload || {}
-  end
-
-  def llm_metadata=(value)
-    record = instagram_message_llm_metadata || build_instagram_message_llm_metadata
-    record.payload = value || {}
   end
 
   def record_llm_metadata!(payload)

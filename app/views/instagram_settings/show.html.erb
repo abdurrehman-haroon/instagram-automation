@@ -6,7 +6,7 @@
     <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
     <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || (@instagram_account.connected? ? "No expiry date given" : "-") %></p>
     <p><strong>Access token present:</strong> <span class="<%= badge_class(@instagram_account.access_token.present? ? :success : :danger) %>"><%= @instagram_account.access_token.present? ? "Yes" : "No" %></span></p>
-    <p><strong>Connection:</strong> <%= @instagram_account.safe_connection_status.humanize %><%= " (old Facebook Login)" if @instagram_account.legacy_connection? %></p>
+    <p><strong>Connection:</strong> <%= @instagram_account.safe_connection_status.humanize %></p>
   </div>
 
   <% if @instagram_account.email.blank? %>

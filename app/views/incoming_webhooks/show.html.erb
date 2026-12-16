@@ -9,7 +9,6 @@
     <p><strong>Sender:</strong> <%= @incoming_webhook.sender_id %></p>
     <p><strong>Recipient:</strong> <%= @incoming_webhook.recipient_id %></p>
     <p><strong>Message ID:</strong> <%= @incoming_webhook.message_id %></p>
-    <p><strong>Signature:</strong> <span class="<%= badge_class(@incoming_webhook.signature_valid ? :success : :danger) %>"><%= @incoming_webhook.signature_valid %></span></p>
   </div>
 <% end %>
 

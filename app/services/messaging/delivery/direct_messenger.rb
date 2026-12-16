@@ -57,7 +57,7 @@ module Messaging
       attr_reader :account, :conversation
 
       def client
-        @client ||= MetaGraph::Client.new(access_token: account.messaging_access_token)
+        @client ||= MetaGraph::Client.new(access_token: account.access_token)
       end
 
       def request_body(recipient_id:, message:)

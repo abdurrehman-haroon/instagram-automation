@@ -3,7 +3,6 @@ class IncomingWebhooksController < ApplicationController
     @incoming_webhooks = IncomingWebhook.order(received_at: :desc, created_at: :desc)
     @incoming_webhooks = @incoming_webhooks.where(source: params[:source]) if params[:source].present?
     @incoming_webhooks = @incoming_webhooks.where(event_type: params[:event_type]) if params[:event_type].present?
-    @incoming_webhooks = @incoming_webhooks.where(signature_valid: ActiveModel::Type::Boolean.new.cast(params[:signature_valid])) if params[:signature_valid].present?
     @incoming_webhooks = @incoming_webhooks.where(sender_id: params[:sender_id]) if params[:sender_id].present?
     @incoming_webhooks = @incoming_webhooks.where(message_id: params[:message_id]) if params[:message_id].present?
     if (from_time = parse_date_param(params[:from]))

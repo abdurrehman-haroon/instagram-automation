@@ -85,7 +85,6 @@ class InstagramConversation < ApplicationRecord
   scope :active, -> { joins(:status).where(statuses: { slug: "active" }) }
   scope :with_customer, -> { includes(:instagram_contact, :status, :disposition) }
   scope :handoff_active_scope, -> { where(handoff_active: true) }
-  scope :ordered_by_last_message, -> { order(last_message_at: :desc, updated_at: :desc) }
   scope :missing_phone, -> { joins(:instagram_contact).where("instagram_contacts.phone_number IS NULL OR instagram_contacts.phone_number = ''") }
   scope :missing_city, -> { joins(:instagram_contact).where("instagram_contacts.city IS NULL OR instagram_contacts.city = ''") }
   scope :recent, -> { where("last_message_at >= ?", 7.days.ago) }

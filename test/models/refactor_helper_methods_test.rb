@@ -10,7 +10,6 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
       sender_id: "customer-1",
       recipient_id: "business-1",
       message_id: "mid-1",
-      signature_valid: true,
       received_at: Time.current,
       payload: {
         "entry" => { "id" => "entry-1" },
@@ -33,7 +32,6 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
       object_type: "instagram",
       event_type: "unknown",
       entry_id: "entry-1",
-      signature_valid: true,
       received_at: Time.current,
       payload: { "raw" => true }
     )
@@ -173,7 +171,6 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
       entry_id: "entry-comment",
       sender_id: from_id,
       message_id: comment_id,
-      signature_valid: true,
       received_at: Time.current,
       payload: {
         "entry" => { "id" => "entry-comment" },

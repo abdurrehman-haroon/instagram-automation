@@ -52,7 +52,7 @@ module Handoffs
           "role" => message.role,
           "direction" => message.direction,
           "summary" => message.summary,
-          "timestamp" => message.timestamp
+          "timestamp" => message.best_timestamp
         }.compact
       end
     end

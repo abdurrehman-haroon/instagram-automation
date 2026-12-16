@@ -51,7 +51,6 @@ class ActiveSupport::TestCase
       account.update!(
         ig_user_id: "17841400000000000",
         access_token: "account-token",
-        page_access_token: nil,
         token_expires_at: 30.days.from_now,
         email: email,
         password: "password123",
@@ -97,7 +96,7 @@ class ActiveSupport::TestCase
   def create_webhook!(event, type: "message", id: "mid-#{SecureRandom.hex(4)}")
     IncomingWebhook.create!(
       source: "meta_instagram", object_type: "instagram", event_type: type, entry_id: "entry-1", message_id: id,
-      signature_valid: true, received_at: Time.current, payload: { "entry" => { "id" => "entry-1" }, "event" => event }
+      received_at: Time.current, payload: { "entry" => { "id" => "entry-1" }, "event" => event }
     )
   end
 end

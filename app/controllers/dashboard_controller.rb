@@ -18,7 +18,7 @@ class DashboardController < ApplicationController
       sending: DmSetting.current.send_replies?
     }
 
-    @recent_conversations = conversations.ordered_by_last_message.limit(10)
+    @recent_conversations = conversations.recent_first.limit(10)
 
     @needs_attention = conversations
       .left_joins(:instagram_contact)
@@ -26,9 +26,7 @@ class DashboardController < ApplicationController
         "instagram_conversations.handoff_active = :handoff OR instagram_contacts.phone_number IS NULL OR instagram_contacts.phone_number = '' OR instagram_contacts.city IS NULL OR instagram_contacts.city = ''",
         handoff: true
       )
-      .ordered_by_last_message
+      .recent_first
       .limit(15)
   end
-
-  alias_method :show, :index
 end

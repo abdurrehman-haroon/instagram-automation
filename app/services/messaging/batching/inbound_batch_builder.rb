@@ -97,7 +97,7 @@ module Messaging
           Array(message.payload["external_product_links"]).each do |url|
             lines << "External product link: #{url}"
           end
-          lines << "Timestamp: #{message.timestamp}" if message.timestamp.present?
+          lines << "Timestamp: #{message.best_timestamp}" if message.best_timestamp.present?
           lines.join("\n")
         end.join("\n\n")
       end
