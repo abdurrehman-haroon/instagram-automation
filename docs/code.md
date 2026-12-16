@@ -42,23 +42,82 @@ Each service is a plain Ruby class under `app/services/<domain>/`, namespaced by
 
 ## Principles
 
-Write boring, obvious code that someone can read from top to bottom.
+Write boring, obvious Rails code. Optimize for the least mental effort to understand it, not the fewest lines. Ask: would this be pleasant to review in a pull request?
 
-When two rules conflict, choose in this order: correctness, readability, consistency with this codebase, simplicity, performance.
+When choices conflict, pick in this order: correct, readable, idiomatic Rails and consistent with this codebase, least complexity and abstraction, easy to maintain, fast. Put performance first only for a real performance problem.
 
 ### Readability
 
-- Choose the version that is easiest to understand, not the shortest or cleverest.
-- Keep the main flow visible. The main method of a controller, job or service should tell the story of what happens.
-- Use domain names (`conversation`, `contact`, `reply_text`), not `data`, `result`, `obj` or `tmp`.
-- Return early instead of nesting.
-- Comments explain why: business rules, Meta's limits and workarounds. They don't repeat the code.
+- Choose the version that is easiest to understand, not the shortest or cleverest. Slightly longer and straightforward beats a clever one-liner.
+- Keep the main flow visible. Someone should understand a service, job or controller mainly by reading `call` or its main public method, top to bottom.
+- Use domain names (`conversation`, `contact`, `reply_text`, `link_prices`), not `data`, `result`, `res`, `obj`, `item`, `tmp`, `val`, `payload` or `response`, unless the meaning is obvious from the line.
+- Break long chains into intermediate variables with names:
+
+  ```ruby
+  # Not this
+  users.select(&:active?).map(&:orders).flatten.compact.group_by(&:status).transform_values(&:count)
+
+  # This
+  active_users = users.select(&:active?)
+  orders = active_users.flat_map(&:orders).compact
+  orders.group_by(&:status).transform_values(&:count)
+  ```
+
+- Split complicated conditions into separate guard clauses or named conditions:
+
+  ```ruby
+  # Not this
+  return unless user&.active? && !user.admin? && (order.paid? || order.credit?) && !order.cancelled?
+
+  # This
+  return unless user&.active?
+  return if user.admin?
+  return if order.cancelled?
+  return unless order.paid? || order.credit?
+  ```
+
+- Use guard clauses for invalid or exceptional cases. Use a normal `if/else` when it shows the business choice more clearly. Don't fragment a method into a row of early returns.
+- Avoid Ruby tricks a mid-level Rails developer would have to stop and decode: complicated `tap`, nested `then`, `public_send`, clever splats, piled-up `&.`, unusual enumerable combinations. If you use syntax that isn't obvious, it must be clearly the simplest option; otherwise rewrite it.
+- Make business rules explicit where they are decided, not hidden in callbacks, generic helpers or dense expressions:
+
+  ```ruby
+  raise RefundAmountExceeded if refund_amount > order.remaining_refundable_amount
+  ```
+
+- Comments explain why: business rules, Meta's limits, workarounds and anything intentionally unusual. They don't repeat the code (`# Find the user`).
 
 ### Methods and abstractions
 
-- Extract a method only when it is reused, names a real domain step, isolates real complexity or makes testing easier. Don't split a clear 20-line method into one-line helpers.
-- Don't add layers, base classes, concerns, factories or generic wrappers for needs that don't exist yet.
+- Extract a method only when it is reused, names a real domain step, isolates real complexity, or clearly makes the main method easier to read. Extract by responsibility, not line count: a clear 15–25 line method beats a 5-line method that calls six tiny helpers.
+- Don't create private methods that are called once and hold 1–3 trivial lines, only wrap another call, or only rename something obvious. They make the reader jump around the file.
+
+  ```ruby
+  # Not this
+  def call
+    user = find_user
+    update_user(user)
+  end
+
+  private
+
+  def find_user
+    User.find(params[:id])
+  end
+
+  def update_user(user)
+    user.update!(name: params[:name])
+  end
+
+  # This
+  def call
+    user = User.find(params[:id])
+    user.update!(name: params[:name])
+  end
+  ```
+
+- Don't add service objects, concerns, decorators, strategies, builders, factories, wrappers, modules or base classes without a concrete reason today. Solve the current problem first (YAGNI).
 - Not everything needs a service object. Use one for a real operation with its own dependencies.
+- Use Rails naturally: `order.update!(status: :completed)`, not a wrapper around it. Let the database do filtering it can express clearly, but don't write unreadable query chains just to save a query.
 - Avoid metaprogramming, dynamic dispatch and callbacks that hide behaviour.
 - No `utils` or `helpers` dumping grounds. Keep behaviour next to its domain.
 
@@ -110,16 +169,23 @@ When two rules conflict, choose in this order: correctness, readability, consist
 
 ## Making a change
 
-- Read the nearby code first and match it.
-- Change only what the task needs: no unrequested features, renames, reformatting or cleanup.
+- Read the nearby code first and match its naming, service pattern, error handling, transactions and tests. Don't bring in a new architecture because you prefer it.
+- Change only what the task needs, and keep existing behaviour unless asked: no unrequested features, renames, reformatting, refactoring of unrelated code or moving code between files. Keep diffs small and reviewable.
 - Don't create a file for every small thing.
 - If an assumption changes behaviour, say so.
 - Update `README.md` when behaviour changes, and `docs/plan.md` when planned work starts, ends or changes.
 
 ### Before committing
 
-- Can someone follow it without an explanation?
-- Is there a helper, layer or file that could be removed?
+Review the code for readability first, and simplify it if any answer is wrong:
+
+- Can a Rails developer follow the flow immediately, without an explanation?
+- Is the main business flow visible in the main method?
+- Is there a method used once that should stay inline, or a helper, layer or file that could be removed?
+- Is any Ruby cleverer than it needs to be?
+- Are the names about the domain?
+- Does it look like idiomatic Rails, not framework-free enterprise code?
+- Could it be simpler?
 - Is every changed line needed for this task?
 - Do rubocop and the relevant tests pass?
 - Is there any personal data or secret in the diff?
