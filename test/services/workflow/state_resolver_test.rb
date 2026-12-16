@@ -77,21 +77,13 @@ module Workflow
       assert_equal({ "address" => 1, "more_items" => 1 }, second["ask_counts"])
     end
 
-    test "conversation state normalization repairs text reference urls" do
-      amazon_url = "https://www.amazon.com/ASUS-ROG-Strix-Gaming-Laptop/dp/B0DZZWMB2L"
-
+    test "keys from older designs are dropped when the state is read" do
       state = InstagramConversation.normalize_conversation_state(
-        "conversation_kind" => "unclear",
-        "product_reference_type" => "text_reference",
-        "product_reference_value" => amazon_url,
-        "intake_path" => "unknown"
+        "product_reference_value" => "https://www.example.co.uk/item", "customer_details" => { "phone" => "+923000000000" }, "language" => "urdu"
       )
 
-      assert_not state.key?("intake_path"), "keys from older designs are dropped"
-
-      assert_equal "product_intake", state.fetch("conversation_kind")
-      assert_equal "external_link", state.fetch("product_reference_type")
-      assert_equal amazon_url, state.fetch("product_reference_value")
+      assert_equal InstagramConversation.default_conversation_state.keys.sort, state.keys.sort
+      assert_equal "urdu", state["language"]
     end
 
     test "syncs workflow stage to conversation status and disposition" do
@@ -105,9 +97,6 @@ module Workflow
       state = InstagramConversation.default_conversation_state.merge(
         "stage" => "needs_phone",
         "conversation_kind" => "product_intake",
-        "product_reference_type" => "instagram_reference",
-        "product_reference_value" => "media-123",
-        "buyer_intent_strength" => "strong",
         "routing_status" => "needs_customer_details",
         "human_review_recommended" => true
       )

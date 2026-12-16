@@ -485,13 +485,11 @@ CREATE TABLE public.instagram_conversations (
     last_ai_processed_message_id bigint,
     conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL,
     team_alerted_at timestamp(6) without time zone,
-    lead_level character varying,
     follow_up_sent_at timestamp(6) without time zone,
     ai_turn_claimed_until timestamp(6) without time zone,
     summary text,
     summary_through_message_id bigint,
-    summary_updated_at timestamp(6) without time zone,
-    CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY (ARRAY[('interested'::character varying)::text, ('contactable'::character varying)::text, ('ready'::character varying)::text])))
+    summary_updated_at timestamp(6) without time zone
 );
 
 
@@ -1731,6 +1729,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216150000'),
 ('20261216140100'),
 ('20261216140000'),
 ('20261216130000'),

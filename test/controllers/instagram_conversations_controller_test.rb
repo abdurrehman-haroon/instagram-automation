@@ -122,7 +122,9 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show displays reactions and photo descriptions" do
-    conversation = create_conversation!(conversation_state: { "image_description" => "Red leather handbag" })
+    conversation = create_conversation!
+    conversation.open_lead!.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation,
+      number: 1, source: "screenshot", name: "Handbag", description: "Red leather handbag")
     create_dm!(conversation, :assistant, "Would you like it?").update!(reaction: "❤️")
 
     get instagram_conversation_path(conversation)

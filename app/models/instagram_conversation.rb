@@ -5,18 +5,6 @@ class InstagramConversation < ApplicationRecord
   DEFAULT_CONVERSATION_STATE = {
     "stage" => "new_or_unclear",
     "conversation_kind" => "unclear",
-    "product_reference_type" => "none",
-    "product_reference_value" => nil,
-    "product_reference_metadata" => {},
-    # Prices read from the customer's product links, one hash per item (CustomOrders::LinkPrice).
-    "custom_order_prices" => [],
-    "image_description" => nil,
-    "customer_details" => {
-      "phone" => nil,
-      "city" => nil,
-      "size" => nil
-    },
-    "buyer_intent_strength" => "none",
     "language" => "unknown",
     "refused" => [],
     "ask_counts" => {},
@@ -43,7 +31,6 @@ class InstagramConversation < ApplicationRecord
     soft_closed
   ].freeze
   CONVERSATION_KINDS = %w[product_intake faq other_page unclear].freeze
-  PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
   ROUTING_STATUSES = %w[
     needs_reference
     needs_customer_details
@@ -53,7 +40,6 @@ class InstagramConversation < ApplicationRecord
     awaiting_customer
     soft_closed
   ].freeze
-  BUYER_INTENT_STRENGTHS = %w[none strong].freeze
 
   WORKFLOW_STATUS_BY_ROUTING = {
     "needs_reference" => "needs_reference",
@@ -125,43 +111,16 @@ class InstagramConversation < ApplicationRecord
       allowed: STAGES,
       fallback: "new_or_unclear"
     )
-    state["product_reference_type"] = normalize_enum(
-      value: state["product_reference_type"],
-      allowed: PRODUCT_REFERENCE_TYPES_V2,
-      fallback: "none"
-    )
     state["routing_status"] = normalize_enum(
       value: state["routing_status"],
       allowed: ROUTING_STATUSES,
       fallback: "awaiting_customer"
     )
 
-    state["product_reference_value"] = state["product_reference_value"].to_s.strip.presence
-    state["product_reference_metadata"] = normalize_product_reference_metadata(state["product_reference_metadata"])
-    if state["product_reference_type"] == "text_reference" && external_url?(state["product_reference_value"])
-      state["product_reference_type"] = "external_link"
-    end
-    if %w[external_link instagram_reference].include?(state["product_reference_type"]) && state["product_reference_value"].present? &&
-        state["conversation_kind"] != "other_page"
-      state["conversation_kind"] = "product_intake"
-    end
-    state["custom_order_prices"] = Array.wrap(state["custom_order_prices"]).grep(Hash)
     state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq
     state["ask_counts"] = state["ask_counts"].is_a?(Hash) ? state["ask_counts"].transform_values(&:to_i) : {}
     state["inappropriate_quiet"] = ActiveModel::Type::Boolean.new.cast(state["inappropriate_quiet"]) || false
-    state["buyer_intent_strength"] = normalize_enum(
-      value: state["buyer_intent_strength"],
-      allowed: BUYER_INTENT_STRENGTHS,
-      fallback: "none"
-    )
     state["language"] = state["language"].to_s.strip.presence || "unknown"
-
-    details = state["customer_details"].is_a?(Hash) ? state["customer_details"].deep_stringify_keys : {}
-    details = default_conversation_state["customer_details"].deep_dup.merge(details)
-    details["phone"] = details["phone"].to_s.strip.presence
-    details["city"] = details["city"].to_s.strip.presence
-    details["size"] = details["size"].to_s.strip.presence
-    state["customer_details"] = details
 
     state["human_review_recommended"] = ActiveModel::Type::Boolean.new.cast(state["human_review_recommended"])
     state["ready_for_human_followup"] = ActiveModel::Type::Boolean.new.cast(state["ready_for_human_followup"])
@@ -279,7 +238,7 @@ class InstagramConversation < ApplicationRecord
     attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil,
       conversation_state: self.class.default_conversation_state.merge("language" => language || "unknown"),
       last_ai_processed_message_id: instagram_messages.maximum(:id),
-      lead_level: nil, follow_up_sent_at: nil }
+      follow_up_sent_at: nil }
 
     active_status = self.class.statuses.find_by(slug: "active")
     if active_status.present?
@@ -326,26 +285,6 @@ class InstagramConversation < ApplicationRecord
   def self.normalize_enum(value:, allowed:, fallback:)
     enum_value = value.to_s
     allowed.include?(enum_value) ? enum_value : fallback
-  end
-
-  def self.external_url?(value)
-    value.to_s.match?(/\Ahttps?:\/\//i)
-  end
-
-  def self.normalize_product_reference_metadata(value)
-    return {} unless value.is_a?(Hash)
-
-    metadata = value.deep_stringify_keys.slice(
-      "source",
-      "route",
-      "content_type",
-      "media_id",
-      "asset_url",
-      "title",
-      "source_attachment_types"
-    )
-    metadata["source_attachment_types"] = Array(metadata["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
-    metadata.transform_values { |item| item.is_a?(String) ? item.strip.presence : item }.compact
   end
 
   def handoff_disposition_for(status:, reason:)

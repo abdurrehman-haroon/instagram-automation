@@ -348,7 +348,7 @@ module Dms
       conversation.reload
       assert_includes conversation.instagram_messages.outbound_scope.last.content, "@home.example"
       assert_equal "other_page", conversation.conversation_state["conversation_kind"]
-      assert_nil conversation.lead_level
+      assert_nil conversation.open_lead
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
     end
 
@@ -360,7 +360,7 @@ module Dms
 
       conversation.reload
       assert_includes conversation.instagram_messages.outbound_scope.last.content, "Yeh item hamare home aur furniture page ka hai"
-      assert_nil conversation.lead_level
+      assert_nil conversation.open_lead
     end
 
     test "without an other page username, furniture questions go to the AI as usual" do
@@ -381,7 +381,7 @@ module Dms
       conversation.reload
       assert conversation.handoff_active?
       assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
-      assert_nil conversation.lead_level
+      assert_nil conversation.open_lead
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
       assert_match "Existing customer asking about their order", ActionMailer::Base.deliveries.last.text_part.body.to_s
     end
