@@ -13,6 +13,9 @@ module IgScheduler
 
     config.active_job.queue_adapter = :sidekiq
     config.active_record.schema_format = :sql
+    # The app stores no uploaded files, so Active Storage never makes image variants. Without this, Rails warns
+    # on every boot that the image_processing gem is missing.
+    config.active_storage.variant_processor = :disabled
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
