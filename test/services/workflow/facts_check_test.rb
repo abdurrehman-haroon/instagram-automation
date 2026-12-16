@@ -10,6 +10,13 @@ module Workflow
       end
     end
 
+    test "a price question does not pick an item to order either" do
+      facts = check("price?", { "wants_to_buy" => "unclear", "wants_items" => [ 1 ] })
+
+      assert_empty facts["wants_items"]
+      assert_equal [ 2 ], check("I want this one, price?", { "wants_to_buy" => "yes", "wants_items" => [ 2 ] })["wants_items"]
+    end
+
     test "asking whether we have an item is not wanting to buy" do
       [ "do you have black wool gloves?", "cashmere scarf mil jayega?", "is this available?" ].each do |text|
         assert_equal "unclear", check(text, { "wants_to_buy" => "yes" })["wants_to_buy"], text

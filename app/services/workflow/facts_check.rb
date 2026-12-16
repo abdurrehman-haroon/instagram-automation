@@ -25,8 +25,9 @@ module Workflow
       price_from_reply
       return facts if text.blank?
 
-      if facts["wants_to_buy"] == "yes" && only_asks?
-        facts["wants_to_buy"] = "unclear"
+      # A price or stock question is not an order, whichever field the model put its guess in.
+      if only_asks?
+        facts["wants_to_buy"] = "unclear" if facts["wants_to_buy"] == "yes"
         facts["wants_items"] = []
       end
       facts["city"] = nil if facts["city"].present? && city_only_in_delivery_question?
