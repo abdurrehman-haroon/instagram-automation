@@ -36,6 +36,9 @@ module Ai
         # Spoken Urdu and Hindi sound alike, and Whisper sometimes writes Urdu in Hindi script. Our customers
         # never write Hindi, so that is heard again as Urdu. Urdu is not set from the start: it garbles English.
         text = transcription(audio, model: model, language: "ur") if text.match?(HINDI_SCRIPT)
+        # Qwen3-ASR ignores the language and stays in Hindi script, so the next model gets a try.
+        next if text.match?(HINDI_SCRIPT) && model != models.last
+
         return record(message, status: "transcribed", model: model.name, transcript: text.presence)
       rescue Faraday::Error => e
         raise unless Ai::ModelLimits.unavailable?(e)

@@ -37,6 +37,17 @@ module Ai
       assert_equal "مجھے یہ بیگ چاہیے", @message.reload.voice_transcript
     end
 
+    test "a model that keeps Urdu in Hindi script leaves it to the next model" do
+      client = fake_client do |model, _language|
+        { "text" => model == "whisper-large-v3-turbo" ? "मुझे ये बैग चाहिए" : "مجھے یہ بیگ چاہیے" }
+      end
+
+      transcribe_with(client)
+
+      assert_equal "مجھے یہ بیگ چاہیے", @message.reload.voice_transcript
+      assert_equal "groq:whisper-large-v3", @message.payload.dig("voice_note", "model")
+    end
+
     test "uses the next model while the first is rate-limited" do
       limit = Faraday::TooManyRequestsError.new("busy", { status: 429, headers: { "retry-after" => "30" } })
       client = fake_client { |model| model == "whisper-large-v3-turbo" ? raise(limit) : { "text" => "Lahore se" } }
