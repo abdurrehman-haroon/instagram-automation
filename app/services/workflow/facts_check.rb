@@ -6,14 +6,21 @@ module Workflow
     PRICE_QUESTION = /\b(?:price|prices|how much|cost|rate|kitne|kitna|kitni|qeemat|keemat)\b|قیمت|کتنے|کتنا/i
     WANTS = /\b(?:want|wanna|need|order|buy|book|take|chahiye|chahye|chaiye|lena|leni|lun|mangwa\w*)\b|چاہیے|لینا|لوں|آرڈر|منگوا/i
     DELIVERY = /\bdeliver\w*\b|ڈیلیوری/i
+    # Fields that may be empty, which models sometimes fill with the word "null" instead.
+    EMPTY_WORDS = /\A(?:null|none|n\/a)?\z/i
+    NULLABLE = %w[city size photo_item photo_price photo_currency product_reference image_description].freeze
+    POUNDS = /£\s?(\d{1,5}(?:,\d{3})*(?:\.\d{2})?)/
     OWN_CITY = /\b(?:i live|i'm in|i am in|i'm from|i am from|my city|my address|rehta|rehti|rehte|se hoon|se hun)\b|رہتا|رہتی/i
 
-    def initialize(facts:, batch:)
+    def initialize(facts:, batch:, reply_text: nil)
       @facts = facts
+      @reply_text = reply_text.to_s
       @text = Array(batch.messages).filter_map(&:customer_text).join(" ")
     end
 
     def call
+      NULLABLE.each { |key| facts[key] = nil if facts[key].is_a?(String) && facts[key].strip.match?(EMPTY_WORDS) }
+      price_from_reply
       return facts if text.blank?
 
       facts["wants_to_buy"] = "unclear" if facts["wants_to_buy"] == "yes" && only_asks_price?
@@ -23,7 +30,19 @@ module Workflow
 
     private
 
-    attr_reader :facts, :text
+    attr_reader :facts, :reply_text, :text
+
+    # The photo model named the item and wrote its price in the reply, but left photo_price empty.
+    # One pound price in the reply is that price; with more than one we can't tell which.
+    def price_from_reply
+      return if facts["photo_item"].blank? || facts["photo_price"].present?
+
+      amounts = reply_text.scan(POUNDS).flatten.map { |amount| amount.delete(",") }.uniq
+      return unless amounts.one?
+
+      facts["photo_price"] = amounts.first
+      facts["photo_currency"] = "GBP"
+    end
 
     def only_asks_price?
       text.match?(PRICE_QUESTION) && !text.match?(WANTS)

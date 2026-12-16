@@ -6,33 +6,52 @@ module Workflow
 
     test "a price question alone is not wanting to buy" do
       [ "price?", "how much is this?", "is ki price kya hai", "yeh kitne ka hai?", "اس کی قیمت؟" ].each do |text|
-        assert_equal "unclear", check(text, "wants_to_buy" => "yes")["wants_to_buy"], text
+        assert_equal "unclear", check(text, { "wants_to_buy" => "yes" })["wants_to_buy"], text
       end
     end
 
     test "wanting it stays wanting it, with or without a price question" do
       [ "I want this, price?", "mujhe yeh chahiye kitne ka hai", "I want to order this", "مجھے یہ چاہیے" ].each do |text|
-        assert_equal "yes", check(text, "wants_to_buy" => "yes")["wants_to_buy"], text
+        assert_equal "yes", check(text, { "wants_to_buy" => "yes" })["wants_to_buy"], text
       end
     end
 
     test "a city in a delivery question is not their city" do
       [ "do you deliver to Lahore?", "Lahore mein delivery hoti hai?", "delivery to karachi kitne din?" ].each do |text|
-        assert_nil check(text, "city" => "Lahore")["city"], text
+        assert_nil check(text, { "city" => "Lahore" })["city"], text
       end
     end
 
     test "a city they say is theirs stays" do
       [ "I live in Lahore, do you deliver?", "main Lahore se hoon", "Karachi" ].each do |text|
-        assert_equal "Lahore", check(text, "city" => "Lahore")["city"], text
+        assert_equal "Lahore", check(text, { "city" => "Lahore" })["city"], text
       end
+    end
+
+    test "the word null is no value" do
+      facts = check("hi", { "size" => "null", "photo_currency" => "NULL", "city" => "Lahore", "refused" => "none" })
+
+      assert_nil facts["size"]
+      assert_nil facts["photo_currency"]
+      assert_equal "none", facts["refused"], "none is a real answer here"
+    end
+
+    test "a photo price written only in the reply is taken from it" do
+      facts = check("how much is this?", { "photo_item" => "Wool Scarf", "photo_price" => nil }, reply: "The Wool Scarf is £35.00.")
+      assert_equal [ "35.00", "GBP" ], facts.values_at("photo_price", "photo_currency")
+
+      two = check("how much?", { "photo_item" => "Wool Scarf", "photo_price" => nil }, reply: "It was £50, now £35.00.")
+      assert_nil two["photo_price"], "two prices: can't tell which"
+
+      no_item = check("how much?", { "photo_price" => nil }, reply: "Delivery is £4.50.")
+      assert_nil no_item["photo_price"]
     end
 
     private
 
-    def check(text, facts)
+    def check(text, facts, reply: nil)
       batch = Messaging::Batching::InboundBatchBuilder::Batch.new(messages: [ Message.new(text) ])
-      FactsCheck.new(facts: facts.dup, batch: batch).call
+      FactsCheck.new(facts: facts.dup, batch: batch, reply_text: reply).call
     end
   end
 end

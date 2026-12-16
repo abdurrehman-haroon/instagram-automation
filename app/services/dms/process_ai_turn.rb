@@ -63,7 +63,7 @@ module Dms
           ).call
         end
         fix_language!(composer_result, preflight.batch)
-        Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: preflight.batch).call
+        Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: preflight.batch, reply_text: composer_result["reply_text"]).call
         # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
         if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
           composer_result = other_page.call(language: composer_result.dig("facts", "language"))
