@@ -7,7 +7,7 @@ module Instagram
       webhook = comment_webhook(text: "price?", comment_id: "comment-send-1")
       sent = false
       fake_replier = Object.new
-      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:|
         sent = true
         { "id" => "assistant-comment-1" }
       end
@@ -29,7 +29,7 @@ module Instagram
       webhook = comment_webhook(text: "pp", comment_id: "comment-pp-1")
       sent_reply_text = nil
       fake_replier = Object.new
-      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:|
         sent_reply_text = reply_text
         { "id" => "assistant-comment-pp-1" }
       end
@@ -48,7 +48,7 @@ module Instagram
       webhook = comment_webhook(text: "dc", comment_id: "comment-dc-1")
       sent_reply_text = nil
       fake_replier = Object.new
-      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:|
         sent_reply_text = reply_text
         { "id" => "assistant-comment-dc-1" }
       end
@@ -129,7 +129,7 @@ module Instagram
       contact = InstagramContact.create!(ig_scoped_user_id: "shared-user-1", username: "dm_user")
       webhook = comment_webhook(text: "price?", comment_id: "comment-shared-contact", from_id: "shared-user-1", username: "comment_user")
       fake_replier = Object.new
-      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:|
         { "id" => "assistant-comment-shared-contact" }
       end
 
@@ -148,7 +148,7 @@ module Instagram
       contact = InstagramContact.create!(ig_scoped_user_id: "named-user-1", username: "named_user", name: "Named User")
       webhook = comment_webhook(text: "price?", comment_id: "comment-named-contact", from_id: "named-user-1", username: "named_user")
       fake_replier = Object.new
-      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:, comment:, media_id:, parent_comment_id:|
+      fake_replier.define_singleton_method(:call) do |comment_id:, reply_text:|
         { "id" => "assistant-comment-named-contact" }
       end
 

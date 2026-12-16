@@ -144,24 +144,14 @@ module Dms
       return unless account && inbound_message
 
       conversation = inbound_message.instagram_conversation
-      recipient_id = conversation&.instagram_contact&.ig_scoped_user_id
-      return if recipient_id.blank?
 
       error_message = "#{error.class}: #{error.message}"
       Rails.logger.error("process_incoming_message.failed conversation_id=#{conversation.id} inbound_message_id=#{inbound_message.id} error=#{error_message}")
 
-      recorder.record_outbound!(
-        recipient_id: recipient_id,
-        response_payload: {
-          "message_id" => "failed-#{inbound_message.platform_message_id || SecureRandom.hex(8)}",
-          "error" => error_message
-        },
-        content: nil,
-        in_reply_to_platform_message_id: inbound_message.platform_message_id,
-        role: :assistant,
-        status_slug: "message_failed",
-        disposition_slug: Messaging::FailureDisposition.slug_for(error_message: error_message),
-        llm_metadata: { "processing_error" => error_message }
+      Dms::Sender.new(conversation: conversation, account: account).record_not_sent!(
+        error_message: error_message,
+        reply_to_platform_message_id: inbound_message.platform_message_id,
+        metadata: { "processing_error" => error_message }
       )
     rescue StandardError => record_error
       Rails.logger.error("process_incoming_message.failed_recording_error conversation_id=#{inbound_message&.instagram_conversation_id} error=#{record_error.class}: #{record_error.message}")

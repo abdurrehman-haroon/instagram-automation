@@ -17,7 +17,8 @@ module Comments
       conversation = contact&.instagram_conversations&.first
       return false if contact.nil? || conversation&.handoff_active?
 
-      # Dms::ProcessInbound#persist_echo_message! takes the same lock, so Meta's echo of this DM waits until it is saved.
+      # Dms::ProcessInbound#persist_echo_message! takes the same lock, so Meta’s echo of this DM waits until it is saved.
+      # If Meta refuses the DM, the transaction also takes back the conversation started for it.
       (conversation || contact).with_lock { send_and_record!(comment: comment, contact: contact, topic: topic) }
       true
     rescue MetaGraph::Error => e
@@ -34,17 +35,15 @@ module Comments
     end
 
     def send_and_record!(comment:, contact:, topic:)
-      text = [ format(TEXT, topic: topic), Dms::ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n")
-      response = Messaging::Delivery::DirectMessenger.new(account: account).send_private_reply!(comment_id: comment.comment_id, text: text)
-      message = Dms::Recorder.new(account: account).record_outbound!(
-        recipient_id: response["recipient_id"].presence || contact.ig_scoped_user_id,
-        response_payload: response,
-        content: text,
-        in_reply_to_platform_message_id: comment.comment_id,
-        llm_metadata: { "comment_private_reply" => true }
+      conversation = contact.instagram_conversations.first_or_create!(started_at: Time.current, last_message_at: Time.current)
+      Dms::Sender.new(conversation: conversation, account: account).call(
+        reply_text: [ format(TEXT, topic: topic), Dms::ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n"),
+        metadata: { "comment_private_reply" => true },
+        reply_to_platform_message_id: comment.comment_id,
+        comment_id: comment.comment_id
       )
       comment.update!(private_reply_sent_at: Time.current)
-      remember_post!(message.instagram_conversation, comment)
+      remember_post!(conversation, comment)
     end
 
     # So that "yes" or "price?" in the DM is understood to be about the post they commented on.

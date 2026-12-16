@@ -47,6 +47,7 @@ module Dms
       message
     end
 
+    # A message someone on the team sent from Instagram. Meta echoes it to the webhook, and it pauses the bot.
     def record_echo!(webhook:)
       return unless account.connected?
       return unless webhook&.message_event?
@@ -54,65 +55,29 @@ module Dms
       recipient_id = webhook.event.dig("recipient", "id").to_s
       return if recipient_id.blank?
 
-      record_outbound!(
-        recipient_id: recipient_id,
-        response_payload: {
-          "message_id" => webhook.message_payload["mid"],
-          "entry" => webhook.entry_payload,
-          "event" => webhook.event,
-          "message" => webhook.message_payload
-        }.compact,
-        content: webhook.message_payload["text"],
-        role: :human,
-        status_slug: "message_sent",
-        llm_metadata: { "echo_message" => true },
-        sent_at: parse_timestamp(webhook.event["timestamp"]),
-        incoming_webhook: webhook
-      )
-    end
+      sent_at = parse_timestamp(webhook.event["timestamp"]) || Time.current
+      contact = upsert_contact!(sender_id: recipient_id, timestamp: sent_at, payload: {})
+      conversation = upsert_conversation!(contact: contact, entry: webhook.entry_payload, payload: webhook.payload, timestamp: sent_at)
 
-    def record_outbound!(recipient_id:, response_payload:, content: nil, in_reply_to_platform_message_id: nil, role: :assistant, status_slug: "message_sent", disposition_slug: nil, llm_metadata: {}, sent_at: Time.current, incoming_webhook: nil, message_type: nil)
-      return unless account.connected?
-      return if recipient_id.blank?
-
-      timestamp = sent_at || Time.current
-      contact = upsert_contact!(sender_id: recipient_id, timestamp: timestamp, payload: {})
-      conversation = upsert_conversation!(
-        contact: contact,
-        entry: nil,
-        payload: response_payload,
-        timestamp: timestamp
-      )
-
-      message_id = response_payload["message_id"] || response_payload["mid"]
-      message = find_or_build_message(platform_message_id: message_id)
-      status = status_for_slug!(status_slug)
-      disposition = disposition_for_status(status: status, slug: disposition_slug)
-
+      message = find_or_build_message(platform_message_id: webhook.message_payload["mid"])
       message.assign_attributes(
         instagram_contact: contact,
         instagram_conversation: conversation,
-        incoming_webhook: incoming_webhook,
+        incoming_webhook: webhook,
         direction: "outbound",
-        role: role,
-        platform_message_id: message_id,
-        in_reply_to_platform_message_id: in_reply_to_platform_message_id,
-        content: content,
-        # The team's own messages (echoes) carry Instagram's message object; the bot's replies are text.
-        message_type: message_type || InstagramMessage.type_for(response_payload["message"]),
-        status: status,
-        disposition: disposition,
-        sent_at: timestamp,
-        payload: response_payload
+        role: :human,
+        platform_message_id: webhook.message_payload["mid"],
+        content: webhook.message_payload["text"],
+        message_type: InstagramMessage.type_for(webhook.message_payload),
+        status: status_for_slug!("message_sent"),
+        sent_at: sent_at,
+        payload: { "message_id" => webhook.message_payload["mid"], "entry" => webhook.entry_payload, "event" => webhook.event, "message" => webhook.message_payload }.compact,
+        llm_metadata: { "echo_message" => true }
       )
-      message.llm_metadata = llm_metadata
       message.save!
 
-      conversation_attributes = { last_message_at: timestamp }
-      conversation_attributes[:last_human_message_at] = timestamp if role.to_s == "human"
-      conversation.update!(conversation_attributes)
-      contact.update!(last_seen_at: timestamp)
-
+      conversation.update!(last_message_at: sent_at, last_human_message_at: sent_at)
+      contact.update!(last_seen_at: sent_at)
       message
     end
 
@@ -185,16 +150,6 @@ module Dms
 
     def status_for_slug!(slug)
       InstagramMessage.status_by_slug!(slug)
-    end
-
-    def disposition_for_status(status:, slug:)
-      if slug.present?
-        return status.dispositions.active.find_by!(slug: slug)
-      end
-
-      return nil unless status.requires_disposition?
-
-      status.dispositions.active.first
     end
   end
 end

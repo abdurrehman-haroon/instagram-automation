@@ -102,18 +102,11 @@ module Comments
     end
 
     def send_reply!(reply_text)
-      response = Sender.new(account: account).call(
-        comment_id: comment_id,
-        reply_text: reply_text,
-        comment: reply,
-        media_id: reply.media_id,
-        parent_comment_id: comment_id
-      )
+      response = Sender.new(account: account).call(comment_id: comment_id, reply_text: reply_text)
+      return skip!("dry_run") if response.nil?
 
       reply.mark_sent!(response: response, reply_text: reply_text)
       record_assistant_comment!(response: response, reply_text: reply_text)
-    rescue Messaging::OutboundPolicy::BlockedError => e
-      skip!(e.blocking_reason)
     end
 
     def record_assistant_comment!(response:, reply_text:)

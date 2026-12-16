@@ -1,142 +1,89 @@
 module Dms
+  # Everything the bot sends in a DM goes through here. It sends the reply to Instagram and records it:
+  # as sent, as a draft in dry run, or as not sent when Meta refuses it.
   class Sender
-    def initialize(conversation:, account: InstagramAccount.singleton, recorder: nil)
+    def initialize(conversation:, account: InstagramAccount.singleton)
       @conversation = conversation
       @account = account
-      @recorder = recorder || Dms::Recorder.new(account: account)
     end
 
-    def call(reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil, message_type: nil)
-      @message_type = message_type
-      recipient_id = conversation.instagram_contact&.ig_scoped_user_id
-      raise ArgumentError, "Conversation missing Instagram contact recipient id" if recipient_id.blank?
+    # comment_id: the first DM to someone who commented, which Meta opens from the comment itself.
+    def call(reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil, message_type: nil, comment_id: nil)
+      raise ArgumentError, "Reply is blank" if reply_text.blank?
 
-      if live_send?
-        send_live_reply!(
-          recipient_id: recipient_id,
-          reply_text: reply_text,
-          metadata: metadata,
-          quick_replies: quick_replies,
-          reply_to_platform_message_id: reply_to_platform_message_id
-        )
-      else
-        record_draft!(
-          recipient_id: recipient_id,
-          reply_text: reply_text,
-          metadata: metadata,
-          quick_replies: quick_replies,
-          reply_to_platform_message_id: reply_to_platform_message_id
-        )
+      metadata = (metadata || {}).merge("quick_reply_titles" => Array(quick_replies).filter_map { |button| button["title"] || button[:title] })
+      reply = { content: reply_text, reply_to: reply_to_platform_message_id, message_type: message_type, metadata: metadata }
+
+      unless DmSetting.current.send_replies?
+        message = build_message("dryrun-#{SecureRandom.hex(8)}", **reply, metadata: metadata.merge("send_skipped" => true))
+        message.mark_draft!(response_payload: { "message_id" => message.platform_message_id, "quick_replies" => quick_replies }.compact)
+        return message
       end
+
+      raise ArgumentError, "Instagram account is not connected" unless account.connected?
+
+      recipient = comment_id ? { comment_id: comment_id } : { id: recipient_id }
+      response = client.post_json(account.messages_path, body: {
+        recipient: recipient,
+        message: { text: reply_text, quick_replies: quick_replies.presence }.compact
+      })
+      message = build_message(response["message_id"], **reply)
+      message.mark_sent!(response_payload: response)
+      message
     rescue MetaGraph::Error => e
       Rails.logger.error("instagram_dm.send_failed conversation_id=#{conversation.id} error=#{e.message}")
-      record_failed!(
-        recipient_id: recipient_id,
-        reply_text: reply_text,
-        metadata: metadata,
-        quick_replies: quick_replies,
-        reply_to_platform_message_id: reply_to_platform_message_id,
-        error_message: e.message
-      ) if recipient_id.present?
+      record_not_sent!(error_message: e.message, reply_to_platform_message_id: reply_to_platform_message_id, reply_text: reply_text, metadata: metadata, quick_replies: quick_replies)
       raise
     end
 
-    # Shows "typing..." in the customer's chat while the reply is written. Nothing is saved, and a failure
-    # only costs the indicator, so it is logged and the reply goes on.
-    def show_typing
-      recipient_id = conversation.instagram_contact&.ig_scoped_user_id
-      return if recipient_id.blank? || !live_send?
+    # Shown as "Not sent" in the chat, so the team can see what the customer never got.
+    # One record per customer message, however often the job is retried.
+    def record_not_sent!(error_message:, reply_to_platform_message_id:, reply_text: nil, metadata: {}, quick_replies: nil)
+      message = build_message(
+        "failed-#{reply_to_platform_message_id || SecureRandom.hex(8)}",
+        content: reply_text, reply_to: reply_to_platform_message_id, metadata: (metadata || {}).merge("send_error" => error_message)
+      )
+      message.mark_failed!(error: error_message, response_payload: { "message_id" => message.platform_message_id, "error" => error_message, "quick_replies" => quick_replies }.compact)
+      message
+    end
 
-      Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_typing!(recipient_id: recipient_id)
-    rescue MetaGraph::Error, ArgumentError => e
+    # Shows "typing..." in the customer's chat while the reply is written. Nothing is saved, and a failure
+    # only costs the indicator, so it is logged and the reply goes on. Meta drops it outside the reply window.
+    def show_typing
+      return unless DmSetting.current.send_replies?
+
+      client.post_json(account.messages_path, body: { recipient: { id: recipient_id }, sender_action: "typing_on" })
+    rescue MetaGraph::Error => e
       Rails.logger.warn("instagram_dm.typing_failed conversation_id=#{conversation.id} error=#{e.class}")
     end
 
     private
 
-    attr_reader :account, :conversation, :message_type, :recorder
+    attr_reader :account, :conversation
 
-    def live_send?
-      DmSetting.current.send_replies?
-    end
-
-    def send_live_reply!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:)
-      policy = Messaging::OutboundPolicy.new(
-        channel: "instagram_dm",
-        conversation: conversation,
-        instagram_account: account,
-        recipient_id: recipient_id,
-        reply_text: reply_text
-      )
-      if policy.blocked?
-        Rails.logger.warn("instagram_dm.outbound_blocked conversation_id=#{conversation.id} reason=#{policy.blocking_reason}")
-        raise Messaging::OutboundPolicy::BlockedError, policy.blocking_reason
-      end
-
-      response = if quick_replies.present?
-        Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_quick_reply_message!(
-          recipient_id: recipient_id,
-          text: reply_text,
-          quick_replies: quick_replies
-        )
-      else
-        Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_text_message!(
-          recipient_id: recipient_id,
-          text: reply_text
+    def build_message(platform_message_id, content:, reply_to:, metadata:, message_type: nil)
+      sent_at = Time.current
+      conversation.update!(last_message_at: sent_at)
+      conversation.instagram_messages.find_or_initialize_by(platform_message_id: platform_message_id).tap do |message|
+        message.assign_attributes(
+          instagram_contact: conversation.instagram_contact,
+          direction: "outbound",
+          role: "assistant",
+          content: content,
+          in_reply_to_platform_message_id: reply_to,
+          message_type: message_type || "text",
+          sent_at: sent_at,
+          llm_metadata: metadata
         )
       end
-
-      recorder.record_outbound!(
-        message_type: message_type,
-        recipient_id: recipient_id,
-        response_payload: response,
-        content: reply_text,
-        in_reply_to_platform_message_id: reply_to_platform_message_id,
-        role: :assistant,
-        status_slug: "message_sent",
-        llm_metadata: enriched_metadata(metadata: metadata, quick_replies: quick_replies)
-      )
     end
 
-    def record_draft!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:)
-      recorder.record_outbound!(
-        message_type: message_type,
-        recipient_id: recipient_id,
-        response_payload: {
-          "message_id" => "dryrun-#{SecureRandom.hex(8)}",
-          "quick_replies" => quick_replies
-        }.compact,
-        content: reply_text,
-        in_reply_to_platform_message_id: reply_to_platform_message_id,
-        role: :assistant,
-        status_slug: "message_draft",
-        llm_metadata: enriched_metadata(metadata: metadata, quick_replies: quick_replies).merge("send_skipped" => true)
-      )
+    def recipient_id
+      conversation.instagram_contact.ig_scoped_user_id
     end
 
-    def record_failed!(recipient_id:, reply_text:, metadata:, quick_replies:, reply_to_platform_message_id:, error_message:)
-      recorder.record_outbound!(
-        message_type: message_type,
-        recipient_id: recipient_id,
-        response_payload: {
-          "message_id" => "failed-#{reply_to_platform_message_id || SecureRandom.hex(8)}",
-          "error" => error_message,
-          "quick_replies" => quick_replies
-        }.compact,
-        content: reply_text,
-        in_reply_to_platform_message_id: reply_to_platform_message_id,
-        role: :assistant,
-        status_slug: "message_failed",
-        disposition_slug: Messaging::FailureDisposition.slug_for(error_message: error_message),
-        llm_metadata: enriched_metadata(metadata: metadata, quick_replies: quick_replies).merge("send_error" => error_message)
-      )
-    end
-
-    def enriched_metadata(metadata:, quick_replies:)
-      result = metadata || {}
-      result.merge(
-        "quick_reply_titles" => Array(quick_replies).map { |item| item["title"] || item[:title] }.compact
-      )
+    def client
+      @client ||= MetaGraph::Client.new(access_token: account.access_token)
     end
   end
 end

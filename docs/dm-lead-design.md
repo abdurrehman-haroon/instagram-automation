@@ -14,7 +14,7 @@ Status: Part A built (not merged). Parts B to D are proposals.
 | Work out what the customer means, in any language | Phone numbers and links |
 | Choose what to say and ask next | When the team is told, and when the bot pauses |
 | Handle small talk and side questions | Price, stock, delivery time and authenticity claims |
-| Word replies naturally | Dry run, send policy and Meta's 24-hour window |
+| Word replies naturally | Dry run and Meta's 24-hour window |
 
 ## Where we are today
 

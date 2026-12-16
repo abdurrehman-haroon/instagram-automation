@@ -24,7 +24,7 @@ When two rules pull apart, prefer in this order: correctness, readability, consi
 
 - Services live under `app/services/<domain>/` (`dms`, `comments`, `handoffs`, `workflow`). Follow the pattern of the files nearby.
 - Controllers and jobs stay thin, but not so thin that the flow is hidden.
-- Anything sent to a customer goes through the existing sending classes, so dry run and policy checks apply.
+- Anything sent to a customer goes through the existing sending classes (`Dms::Sender`, `Comments::Sender`), so dry run applies and every DM is recorded.
 - Don't let the AI promise what the business content doesn't say. Enforce it in code, not only in the prompt.
 - Jobs that talk to Meta or an AI provider use `RetriesThenAlerts`. Don't retry a send that may already have arrived.
 
