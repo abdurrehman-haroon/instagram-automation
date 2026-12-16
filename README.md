@@ -81,6 +81,8 @@ It resumes `cool_off_period_hours` after the last human reply (default 4, set in
 
 If the customer wrote during the pause and nobody answered, the bot answers when it resumes and the team is emailed. The same email goes out if a customer asked for a person and nobody replied. Meta blocks replies more than 24 hours after the customer's last message.
 
+A customer who asks for a person gets one fixed reply in their language (`Dms::PersonRequest`). Clear phrases such as "real person" or "kisi bande se baat" are caught without the AI, so this works even at the AI reply limit; the AI reports `wants_human` for other wordings. Single words such as "support" or "admin" don't count, because they turn up in ordinary questions. Comments asking for a person are not answered, and the team is emailed.
+
 Instagram's own automated replies (such as instant or away messages) look the same as a human reply, so turn them off or they will pause the bot.
 
 ### Dry run
