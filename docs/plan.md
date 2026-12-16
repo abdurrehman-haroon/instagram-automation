@@ -7,14 +7,14 @@ Every piece of work we have agreed to do, with its status and how it ended. This
 - When we decide to do something ("we will do this"), add it under **Open** with a goal and the next steps.
 - When work starts, move it to **In progress**. When it is finished, move it to **Done** and write a **Resolution**: what was built, the main files and the date.
 - If we drop an idea, move it to **Dropped** and say why.
-- Keep each entry short. Explain how the finished feature works in `README.md`, not here.
+- Keep each entry short. When a piece of work needs real design (data model, steps, open questions), write it in `docs/plans/<name>.md` and link it from the entry. See [plans/README.md](plans/README.md).
+- Explain how a finished feature works in `README.md`, not here.
 - Use dates like 2026-12-16. Never add customer data or secrets (see `CLAUDE.md`).
 
 Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `dropped`.
 
 | # | Item | Status |
 |---|---|---|
-| 9 | [Chat state in typed columns](#9-chat-state-in-typed-columns) | in progress |
 | 1 | [Connect the real Instagram account](#1-connect-the-real-instagram-account) | open |
 | 2 | [Custom order price in rupees](#2-custom-order-price-in-rupees) | blocked |
 | 3 | [Business content answers](#3-business-content-answers) | blocked |
@@ -23,18 +23,14 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
+| 9 | [Chat state in typed columns](#9-chat-state-in-typed-columns) | done |
+| 10 | [One way to hand over a request for a person](#10-one-way-to-hand-over-a-request-for-a-person) | done |
 
 ---
 
 ## In progress
 
-### 9. Chat state in typed columns
-
-**Status:** in progress (2026-12-16)
-
-**Goal:** replace the `conversation_state` JSON, which kept keys nothing read, with typed columns on the conversation: `stage`, `refused`, `ask_counts`, `last_asked` and `inappropriate_quiet`. The chat's language comes from the contact.
-
-**Next steps:** finish the migration (`db/migrate/20261216180000_move_chat_state_to_columns.rb`) and the services and tests that read the state, then mark this done with a resolution.
+Nothing right now.
 
 ---
 
@@ -55,6 +51,8 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 ### 2. Custom order price in rupees
 
 **Status:** blocked, waiting on the product team for the formula.
+
+**Detailed plan:** [plans/custom-order-price.md](plans/custom-order-price.md), Part 4.
 
 **Goal:** after reading a UK price (item 6), give the customer an estimate in rupees ("about Rs 21,000, the team will confirm").
 
@@ -93,28 +91,11 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 **Status:** open, after item 1.
 
-**Goal:** one app serving several Instagram Professional accounts, each in its own **organization** with its own login, business content, settings, conversations and leads.
+**Detailed plan:** [plans/multi-tenant.md](plans/multi-tenant.md)
 
-**What Meta allows:** one Meta app can serve several accounts. Accounts with a role on the app work with Standard Access, so our own accounts need no App Review. Each has its own token, rate limits and 24-hour window. All webhooks reach the same URL, and `entry[].id` says which account. Serving accounts we don't own needs Advanced Access, App Review and usually Business Verification.
+**Goal:** one app serving several Instagram Professional accounts, each in its own organization with its own login, business content, settings, conversations and leads.
 
-**Approach:** the `acts_as_tenant` gem and an `Organization` model.
-
-- Every tenant table gets `organization_id` and `acts_as_tenant :organization`, so a missing tenant can't leak another organization's data.
-- Requests set the tenant from the signed-in admin, webhooks from the Instagram account ID, and jobs from an organization ID passed to them.
-- Tables: new `organizations` and `admins` (login moves off `instagram_accounts`). Add `organization_id` to the account, business content, contacts, conversations, messages, comments, leads, customer items, `dm_settings` and `dm_quick_replies`. It is nullable on `incoming_webhooks`, `external_logs` and `data_deletion_requests`. `statuses`, `dispositions` and `status_transitions` stay global.
-- Unique indexes on Instagram IDs become scoped by organization.
-- Existing data: add nullable columns, create the first organization and assign every row to it, then make the columns `NOT NULL`. No data is dropped.
-
-**Steps:**
-
-1. Organizations, admins and `organization_id` columns, with the data migration.
-2. `acts_as_tenant` on the models, with the tenant set in requests and jobs.
-3. Webhook routing by account ID.
-4. Remove `InstagramAccount.singleton` and update login and first-time setup.
-5. One business content seed per organization, `db/seeds/organizations/<slug>.rb`.
-6. Connect a second account under a second organization and test it with sending off.
-
-**Tests:** isolation per model, webhook routing for two accounts, and jobs running with their tenant.
+**Approach:** the `acts_as_tenant` gem, an `Organization` model and `organization_id` on every tenant table. The tenant comes from the signed-in admin, the webhook's account ID or the job's arguments. Existing rows move to a first organization, and no data is dropped.
 
 ---
 
@@ -168,6 +149,22 @@ See `README.md` for how each part works now.
 - Every DM now goes through `Dms::Sender`, and external logs link only through `loggable`.
 
 **Decided:** business details stay in the repo (see `CLAUDE.md`). They are not private.
+
+### 9. Chat state in typed columns
+
+**Status:** done (2026-12-16)
+
+**Goal:** replace the `conversation_state` JSON, which kept keys nothing read, with typed columns.
+
+**Resolution:** the conversation now has `stage`, `refused`, `ask_counts`, `last_asked` and `inappropriate_quiet` columns, with check constraints on `stage` and `last_asked` (migration `20261216180000_move_chat_state_to_columns`). `routing_status`, `human_review_recommended`, `ready_for_human_followup` and `conversation_kind` are gone. The dashboard status follows the stage (`STATUS_BY_STAGE`), and the language comes from the contact. Commit `733b1e5`.
+
+### 10. One way to hand over a request for a person
+
+**Status:** done (2026-12-16)
+
+**Goal:** a customer who asks for a person gets the same handover, whether code or the AI notices it.
+
+**Resolution:** clear phrases ("real person", "kisi bande se baat") are caught without the AI inside the AI turn, so they still work at the AI reply limit. Single words such as "support" no longer pause the bot. The AI's `wants_human` catches other wordings. Both get the same fixed reply in the customer's language (`Dms::PersonRequest`). `Messaging::HumanEscalationDetector` and the separate English-only path in `Dms::ProcessInbound` are gone, and comments use the same phrases. Commit `a371d48`.
 
 ---
 

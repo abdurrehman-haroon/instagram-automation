@@ -67,7 +67,7 @@ When two rules conflict, choose in this order: correctness, readability, consist
 - **Sending:** everything sent to a customer goes through `Dms::Sender` or `Comments::Sender`, so dry run applies and every DM is recorded.
 - **The AI words the reply, code decides.** The model reads the customer and writes the reply. Code decides leads, handoffs and what the bot may never say. Don't let the AI promise anything the business content doesn't say: enforce it in code (`Workflow::ReplyGuardrails`, `Workflow::FactsCheck`), not only in the prompt.
 - **AI output** uses a strict JSON schema (`Ai::OutputValidator`). Keep the prompt short, because it goes with every reply. Put text that doesn't change at the start, so it can be cached.
-- **Fixed replies need no AI call.** Button taps, other-page redirects and order-status replies use fixed text.
+- **Fixed replies need no AI call.** Button taps, requests for a person, other-page redirects and order-status replies use fixed text.
 - **Jobs** that call Meta or an AI provider include `RetriesThenAlerts`. Never retry a send that may already have arrived.
 - **Settings** live in the single `dm_settings` row and its dashboard page. Don't add environment variables for things an admin should change.
 - **Controllers and jobs** stay thin, but not so thin that the flow is hidden.

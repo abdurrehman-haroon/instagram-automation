@@ -77,6 +77,8 @@ The bot stops replying to a conversation when:
 - an admin activates a handoff
 - someone on the team replies by hand from Instagram (no email)
 
+A request for a person is caught two ways. Clear phrases, such as "real person" or "kisi bande se baat", are caught in code with no AI call, so they work even after the hourly AI reply limit. The AI's `wants_human` catches other wordings. Both get the same fixed reply in the customer's language (`Dms::PersonRequest`). Comments use the same phrases. A single word such as "support" doesn't pause the bot.
+
 It resumes `cool_off_period_hours` after the last human reply (default 4, set in the business content profile), or when an admin resolves the handoff. `Instagram::ResetExpiredHandoffsJob` checks every 10 minutes, scheduled by sidekiq-cron in `config/schedule.yml`.
 
 If the customer wrote during the pause and nobody answered, the bot answers when it resumes and the team is emailed. The same email goes out if a customer asked for a person and nobody replied. Meta blocks replies more than 24 hours after the customer's last message.

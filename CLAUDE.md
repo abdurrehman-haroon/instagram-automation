@@ -12,13 +12,21 @@ These are the shared instructions for everyone who works on this repo, people an
 | `README.md` | How the app works, setup, environment variables | Before changing behaviour |
 | `docs/code.md` | Stack, layout, coding rules, tests | Before writing or reviewing code |
 | `docs/plan.md` | Agreed work: open, in progress and done, with resolutions | Before planning or starting a feature |
+| `docs/plans/` | Detailed plans for bigger work, linked from `plan.md` | Before working on that item |
 
-Keep them up to date as part of each change:
+### Keeping the docs current
 
-- When behaviour changes, update `README.md` in the same commit.
-- When we agree to do something, add it to `docs/plan.md`. When it is finished, mark it done there with a resolution. Don't create other plan or design docs; add a section to `plan.md` instead.
-- When a coding rule changes, update `docs/code.md`.
-- Write plainly: short sentences, headings, lists and tables, with code names in backticks.
+Updating the docs is part of every change. Do it yourself, without being asked, in the same commit as the code:
+
+- **Behaviour changed** (a reply, a flow, a setting, a job, an environment variable): update `README.md`.
+- **We agreed to do something** ("we will do this", "let's do X later"): add it to `docs/plan.md` as open. If it needs real design, write `docs/plans/<name>.md` from the template in `docs/plans/README.md` and link it.
+- **Work started or finished:** move its `plan.md` entry, and when it's finished, write the resolution with the date and commit. Update its detailed plan's status line too.
+- **A coding rule, the stack or the layout changed:** update `docs/code.md`.
+- **A working rule changed:** update this file.
+
+Before each commit, check that every doc this change touches still matches the code. If an earlier commit left a doc stale, fix it as well. Don't create other doc files outside this list.
+
+Write plainly: short sentences, headings, lists and tables, with code names in backticks.
 
 ## Status
 
