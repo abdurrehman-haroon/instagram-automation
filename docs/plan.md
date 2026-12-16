@@ -20,6 +20,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 3 | [Business content answers](#3-business-content-answers) | blocked |
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
+| 12 | [In-stock products](#12-in-stock-products) | blocked |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -106,6 +107,16 @@ Nothing right now.
 **Goal:** one app serving several Instagram Professional accounts, each in its own organization with its own login, business content, settings, conversations and leads.
 
 **Approach:** the `acts_as_tenant` gem, an `Organization` model and `organization_id` on every tenant table. The tenant comes from the signed-in admin, the webhook's account ID or the job's arguments. Existing rows move to a first organization, and no data is dropped.
+
+### 12. In-stock products
+
+**Status:** blocked, waiting on the product owner, who will build the way products get into the app. Also needs item 1.
+
+**Detailed plan:** [plans/in-stock-products.md](plans/in-stock-products.md).
+
+**Goal:** a list of what we have in stock, so the bot can suggest items itself and customers pick more items per chat. Today it only knows the items a customer sends.
+
+**Next steps:** once products can get into the app, build the `products` table and Products page, then give the AI matching products in its prompt.
 
 ---
 

@@ -6,6 +6,7 @@ A plan goes here when a piece of work needs real design before anyone builds it:
 |---|---|
 | [multi-tenant.md](multi-tenant.md) | open |
 | [custom-order-price.md](custom-order-price.md) | parts 1 to 3 done, part 4 blocked |
+| [in-stock-products.md](in-stock-products.md) | blocked |
 
 ## Rules
 
