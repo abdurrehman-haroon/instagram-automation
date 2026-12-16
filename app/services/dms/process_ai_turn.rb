@@ -272,10 +272,14 @@ module Dms
       conversation.update!(last_ai_processed_message_id: batch.last_message_id)
     end
 
+    # Asked again and again while waiting, so it must skip the query cache jobs run with: a cached "no" would
+    # never see the message arrive.
     def newer_messages_than?(message_id)
       return false if message_id.nil?
 
-      conversation.instagram_messages.inbound_scope.customer_scope.where("instagram_messages.id > ?", message_id).exists?
+      InstagramMessage.uncached do
+        conversation.instagram_messages.inbound_scope.customer_scope.where("instagram_messages.id > ?", message_id).exists?
+      end
     end
 
     # An UPDATE that only succeeds when nobody holds the conversation, so two jobs can't both take it.
