@@ -114,6 +114,63 @@ module Dms
       assert_equal conversation.instagram_messages.inbound_scope.maximum(:id), conversation.reload.last_ai_processed_message_id
     end
 
+    test "a message that arrives while the AI writes drops the draft, and both get one reply" do
+      conversation = create_conversation!
+      first = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "how much is this?")
+      photo = nil
+      seen = []
+      composer = ->(batch:, **) do
+        seen << batch.messages.map(&:id)
+        # The photo comes in while the first draft is being written.
+        photo ||= create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "a photo")
+        Struct.new(:reply) { def call = { "reply_text" => reply, "facts" => {}, "llm_metadata" => {} } }.new("Draft #{seen.size}")
+      end
+
+      result = with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, composer) { ProcessAiTurn.new(inbound_message: first, account: connected_account).call }
+      end
+
+      assert_equal [ [ first.id ], [ first.id, photo.id ] ], seen
+      assert_equal :processed, result.status
+      assert_equal [ "Draft 2" ], conversation.instagram_messages.outbound_scope.pluck(:content).map { |text| text.split("\n\n").first }
+      assert_equal photo.id, conversation.reload.last_ai_processed_message_id
+      assert_nil conversation.ai_turn_claimed_until
+    end
+
+    test "a fast typer still gets an answer after three dropped drafts" do
+      conversation = create_conversation!
+      first = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "hello")
+      calls = 0
+      composer = ->(**) do
+        calls += 1
+        create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "and #{calls}") if calls <= 4
+        Struct.new(:reply) { def call = { "reply_text" => reply, "facts" => {}, "llm_metadata" => {} } }.new("Reply #{calls}")
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, composer) { ProcessAiTurn.new(inbound_message: first, account: connected_account).call }
+      end
+
+      # Drafts 1-3 dropped, draft 4 sent although "and 4" came in, then "and 4" answered on its own.
+      assert_equal 5, calls
+      assert_equal 2, conversation.instagram_messages.outbound_scope.count
+      assert_equal conversation.instagram_messages.inbound_scope.maximum(:id), conversation.reload.last_ai_processed_message_id
+    end
+
+    test "a conversation another worker is answering is left to it, until its claim runs out" do
+      conversation = create_conversation!
+      conversation.update!(ai_turn_claimed_until: 1.minute.from_now)
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "is it in stock?")
+
+      result = Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+        ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+      end
+      assert_equal :busy, result.status
+
+      conversation.update!(ai_turn_claimed_until: 1.second.ago)
+      assert_equal :processed, run_turn(conversation, "still there?").status
+    end
+
     test "stays quiet after a thank you, without calling the AI" do
       conversation = create_conversation!
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "thank you 🙏")

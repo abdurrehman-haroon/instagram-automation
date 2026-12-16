@@ -41,6 +41,17 @@ module Dms
       raise
     end
 
+    # Shows "typing..." in the customer's chat while the reply is written. Nothing is saved, and a failure
+    # only costs the indicator, so it is logged and the reply goes on.
+    def show_typing
+      recipient_id = conversation.instagram_contact&.ig_scoped_user_id
+      return if recipient_id.blank? || !live_send?
+
+      Messaging::Delivery::DirectMessenger.new(account: account, conversation: conversation).send_typing!(recipient_id: recipient_id)
+    rescue MetaGraph::Error, ArgumentError => e
+      Rails.logger.warn("instagram_dm.typing_failed conversation_id=#{conversation.id} error=#{e.class}")
+    end
+
     private
 
     attr_reader :account, :conversation, :message_type, :recorder

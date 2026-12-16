@@ -30,7 +30,7 @@ module Messaging
 
       def initialize(conversation:, batch_cutoff: nil)
         @conversation = conversation
-        @batch_cutoff = batch_cutoff || conversation.ai_batch_until || Time.current
+        @batch_cutoff = batch_cutoff || Time.current
       end
 
       def call

@@ -44,6 +44,8 @@ class ActiveSupport::TestCase
     Status.ensure_message_defaults_for!
     Status.ensure_comment_reply_defaults_for!
     ActionMailer::Base.deliveries.clear
+    # A held reply really sleeps, so turn tests send straight away. ReplyHold's own tests set a wait.
+    DmSetting.current.update!(photo_wait_seconds: 0)
   end
 
   def connected_account(email: "owner@example.com")

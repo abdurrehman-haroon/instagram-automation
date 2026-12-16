@@ -190,7 +190,7 @@ class InstagramConversation < ApplicationRecord
   end
 
   def activate_handoff!(reason: nil)
-    attrs = { handoff_active: true, ai_batch_until: nil }
+    attrs = { handoff_active: true }
     attrs[:handoff_at] = Time.current unless handoff_active? && handoff_at.present?
 
     handoff_status = self.class.statuses.find_by(slug: "handoff_active")
@@ -216,14 +216,6 @@ class InstagramConversation < ApplicationRecord
 
   def latest_customer_message
     instagram_messages.customer_scope.inbound_scope.recent_first.first
-  end
-
-  def mark_ai_batch_until!(timestamp)
-    update!(ai_batch_until: timestamp)
-  end
-
-  def clear_ai_batch!
-    update!(ai_batch_until: nil) if ai_batch_until.present?
   end
 
   def conversation_state
@@ -268,7 +260,7 @@ class InstagramConversation < ApplicationRecord
   def resume_unanswered!
     active_status = active_status!
     update!(
-      handoff_active: false, handoff_at: nil, last_human_message_at: nil, ai_batch_until: nil,
+      handoff_active: false, handoff_at: nil, last_human_message_at: nil,
       last_ai_processed_message_id: unanswered_customer_messages.first.id - 1,
       status: active_status, disposition: active_status.dispositions.active.find_by(slug: "general")
     )
@@ -282,7 +274,7 @@ class InstagramConversation < ApplicationRecord
   def reset_handoff_state!
     reset_time = Time.current
     latest_message_id = instagram_messages.maximum(:id)
-    attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil, ai_batch_until: nil,
+    attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil,
       conversation_state: self.class.default_conversation_state,
       started_at: reset_time, last_ai_processed_message_id: latest_message_id,
       lead_level: nil, follow_up_sent_at: nil }

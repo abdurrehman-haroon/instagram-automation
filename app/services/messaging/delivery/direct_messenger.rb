@@ -27,6 +27,13 @@ module Messaging
         client.post_json(account.messages_path, body: { recipient: { comment_id: comment_id }, message: { text: text } })
       end
 
+      # Not a message, so the outbound policy has nothing to check. Meta drops it outside the reply window.
+      def send_typing!(recipient_id:)
+        raise ArgumentError, "Instagram account is not connected" unless account.connected?
+
+        client.post_json(account.messages_path, body: { recipient: { id: recipient_id }, sender_action: "typing_on" })
+      end
+
       def send_message!(recipient_id:, message:)
         raise ArgumentError, "Instagram account is not connected" unless account.connected?
 

@@ -1,8 +1,5 @@
 module Dms
   class Recorder
-    # Messages that carry an item a later "how much is this?" can point at.
-    ITEM_MESSAGE_TYPES = %w[image video shared_post story_reply story_mention ad_reply].freeze
-
     def initialize(account: InstagramAccount.singleton)
       @account = account
     end
@@ -181,16 +178,7 @@ module Dms
 
     def update_batch_state!(conversation:, timestamp:, message:)
       attributes = { last_message_at: timestamp || Time.current }
-
-      if message
-        attributes[:follow_up_sent_at] = nil
-        unanswered = conversation.instagram_messages.inbound_scope.customer_scope
-          .where("instagram_messages.id > ?", conversation.last_ai_processed_message_id || 0)
-        item_sent = unanswered.where(message_type: ITEM_MESSAGE_TYPES).exists? || unanswered.where("content ~* 'https?://'").exists?
-        # The latest message decides: a question after "hi" is answered sooner than the "hi" alone.
-        attributes[:ai_batch_until] = Messaging::Batching::ReplyWait.new
-          .answer_at(text: message.content, first_unanswered_at: unanswered.minimum(:created_at) || Time.current, item_sent: item_sent)
-      end
+      attributes[:follow_up_sent_at] = nil if message
 
       conversation.update!(attributes)
     end

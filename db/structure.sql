@@ -136,10 +136,6 @@ ALTER SEQUENCE public.dm_quick_replies_id_seq OWNED BY public.dm_quick_replies.i
 
 CREATE TABLE public.dm_settings (
     id bigint NOT NULL,
-    reply_wait_short_seconds integer DEFAULT 2 NOT NULL,
-    reply_wait_seconds integer DEFAULT 4 NOT NULL,
-    reply_wait_long_seconds integer DEFAULT 8 NOT NULL,
-    reply_wait_max_seconds integer DEFAULT 15 NOT NULL,
     ai_replies_per_hour integer DEFAULT 20 NOT NULL,
     ai_models character varying[] DEFAULT '{deepinfra:openai/gpt-oss-120b,deepinfra:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b}'::character varying[] NOT NULL,
     voice_notes_enabled boolean DEFAULT true NOT NULL,
@@ -161,6 +157,7 @@ CREATE TABLE public.dm_settings (
     other_page_username character varying,
     other_page_topics character varying[] DEFAULT '{furniture,sofa,"bubble sofa","sofa set","dining table","coffee table","side table","console table",trolley,trolly,"serving trolley",bed,wardrobe,cabinet,bookshelf,"home decor",almari,almirah,kursi,kursiyan,mez,dining,"dining set",table,chair,stool,ottoman,mattress,dresser,"shoe rack",drawer}'::character varying[] NOT NULL,
     vision_models character varying[] DEFAULT '{deepinfra:Qwen/Qwen3-VL-30B-A3B-Instruct,groq:qwen/qwen3.8-27b}'::character varying[] NOT NULL,
+    photo_wait_seconds integer DEFAULT 8 NOT NULL,
     CONSTRAINT dm_settings_single_row CHECK ((id = 1))
 );
 
@@ -434,12 +431,12 @@ CREATE TABLE public.instagram_conversations (
     handoff_active boolean DEFAULT false NOT NULL,
     handoff_at timestamp(6) without time zone,
     last_human_message_at timestamp(6) without time zone,
-    ai_batch_until timestamp(6) without time zone,
     last_ai_processed_message_id bigint,
     conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL,
     team_alerted_at timestamp(6) without time zone,
     lead_level character varying,
     follow_up_sent_at timestamp(6) without time zone,
+    ai_turn_claimed_until timestamp(6) without time zone,
     CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY (ARRAY[('interested'::character varying)::text, ('contactable'::character varying)::text, ('ready'::character varying)::text])))
 );
 
@@ -1107,13 +1104,6 @@ CREATE INDEX index_instagram_contacts_on_last_seen_at ON public.instagram_contac
 
 
 --
--- Name: index_instagram_conversations_on_ai_batch_until; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_conversations_on_ai_batch_until ON public.instagram_conversations USING btree (ai_batch_until);
-
-
---
 -- Name: index_instagram_conversations_on_disposition_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1502,6 +1492,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216120000'),
 ('20261216110000'),
 ('20261216100000'),
 ('20261216090000'),

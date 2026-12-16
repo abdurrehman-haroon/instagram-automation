@@ -67,11 +67,7 @@ module Instagram
       connected_account
       webhook = incoming_message_webhook(text: "what is price?")
       called = false
-      fake_result = Struct.new(:status) do
-        def reenqueue?
-          false
-        end
-      end.new(:processed)
+      fake_result = Dms::ProcessAiTurn::Result.new(status: :processed)
       fake_turn = Object.new
       fake_turn.define_singleton_method(:call) do
         called = true
@@ -88,15 +84,48 @@ module Instagram
       assert_enqueued_with(job: SyncContactProfileJob, args: [ message.instagram_contact_id ])
     end
 
+    test "a message for a conversation another worker is answering is looked at again when its claim runs out" do
+      connected_account
+      webhook = incoming_message_webhook(text: "and in black?")
+      claimed_until = 2.minutes.from_now.change(usec: 0)
+      fake_turn = Object.new
+      fake_turn.define_singleton_method(:call) do
+        InstagramConversation.last.update!(ai_turn_claimed_until: claimed_until)
+        Dms::ProcessAiTurn::Result.new(status: :busy)
+      end
+
+      Dms::ProcessAiTurn.stub(:new, ->(**) { fake_turn }) do
+        ProcessIncomingMessageJob.perform_now(webhook.id)
+      end
+
+      assert_enqueued_with(job: ProcessIncomingMessageJob, args: [ webhook.id ], at: claimed_until + 1.second)
+    end
+
+    test "typing is shown in the customer's chat while the reply is written" do
+      connected_account
+      webhook = incoming_message_webhook(text: "is it in stock?")
+      bodies = []
+      graph = Object.new
+      graph.define_singleton_method(:post_json) do |_path, body:, **|
+        bodies << body
+        { "message_id" => "mid-reply" }
+      end
+      composer = Object.new
+      composer.define_singleton_method(:call) { { "reply_text" => "Yes, it is.", "facts" => {}, "llm_metadata" => {} } }
+
+      Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+        MetaGraph::Client.stub(:new, ->(**) { graph }) { ProcessIncomingMessageJob.perform_now(webhook.id) }
+      end
+
+      assert_equal "typing_on", bodies.first[:sender_action]
+      assert_equal "Yes, it is.", bodies.last.dig(:message, :text).split("\n\n").first
+    end
+
     test "message from existing commenter reuses contact" do
       connected_account
       contact = InstagramContact.create!(ig_scoped_user_id: "shared-user-2", username: "comment_user")
       webhook = incoming_message_webhook(text: "what is price?", sender_id: "shared-user-2")
-      fake_result = Struct.new(:status) do
-        def reenqueue?
-          false
-        end
-      end.new(:processed)
+      fake_result = Dms::ProcessAiTurn::Result.new(status: :processed)
       fake_turn = Object.new
       fake_turn.define_singleton_method(:call) { fake_result }
 
@@ -113,11 +142,7 @@ module Instagram
       connected_account
       contact = InstagramContact.create!(ig_scoped_user_id: "named-message-user", username: "named_message_user", name: "Named Message User")
       webhook = incoming_message_webhook(text: "what is price?", sender_id: "named-message-user")
-      fake_result = Struct.new(:status) do
-        def reenqueue?
-          false
-        end
-      end.new(:processed)
+      fake_result = Dms::ProcessAiTurn::Result.new(status: :processed)
       fake_turn = Object.new
       fake_turn.define_singleton_method(:call) { fake_result }
 

@@ -3,11 +3,13 @@ module Dms
     PRICE_TALK = /\bprices?\b|\bpriced\b|\bcosts?\b|\brupees?\b|£|\bqeemat\b|\bkeemat\b|قیمت/i
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
-    Result = Struct.new(:status, :reenqueue_at, keyword_init: true) do
-      def reenqueue?
-        status == :reenqueue
-      end
-    end
+    # A draft is dropped this many times for newer messages; then one is sent so a fast typer still gets an answer.
+    MAX_DROPPED_DRAFTS = 3
+    MAX_ROUNDS = 8
+    # Longer than any turn, so a worker that crashed doesn't keep the conversation for long.
+    CLAIM_LENGTH = 3.minutes
+
+    Result = Struct.new(:status, :last_message_id, keyword_init: true)
 
     def initialize(inbound_message:, account: InstagramAccount.singleton)
       @inbound_message = inbound_message
@@ -15,70 +17,110 @@ module Dms
       @account = account
     end
 
+    # One worker answers a conversation at a time. A message's job that finds the conversation taken leaves its
+    # message to that worker, which looks again for new messages before it sends and after it has sent.
     def call
+      result = Result.new(status: :busy)
+      dropped_drafts = 0
+
+      MAX_ROUNDS.times do
+        break unless claim_conversation!
+
+        begin
+          result = answer_unanswered(may_drop_draft: dropped_drafts < MAX_DROPPED_DRAFTS)
+        ensure
+          release_conversation!
+        end
+        dropped_drafts += 1 if result.status == :superseded
+        break unless result.status == :superseded || newer_messages_than?(result.last_message_id)
+      end
+
+      result
+    end
+
+    private
+
+    attr_reader :account, :conversation, :inbound_message
+
+    # Everything slow (voice notes, link prices, the AI) runs without locking the conversation, so new messages
+    # are saved meanwhile. The lock is taken only to check for them, save the new state and send.
+    def answer_unanswered(may_drop_draft:)
+      conversation.reload
+      preflight = Workflow::Turns::Preflight.new(
+        conversation: conversation,
+        business_content: business_content
+      ).call
+      return Result.new(status: preflight.status) if preflight.terminal?
+
+      batch = preflight.batch
+      Dms::Sender.new(account: account, conversation: conversation).show_typing
+      transcriber = Ai::VoiceTranscriber.new
+      batch.messages.each { |message| transcriber.call(message) }
+
+      if batch.only_acknowledgement?
+        mark_processed!(batch)
+        return Result.new(status: :noop, last_message_id: batch.last_message_id)
+      end
+      current_state = state_with_contact_details(conversation.conversation_state)
+      # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
+      button = Dms::QuickReplyAction.button_for(batch)
+      other_page = Dms::OtherPageRedirect.new(batch: batch, state: current_state)
+      to_other_page = button.nil? && other_page.matches?
+      if button.nil? && !to_other_page && reply_limit_reached?
+        conversation.with_lock do
+          mark_processed!(batch)
+          Handoffs::Activate.call(conversation: conversation, account: account, reason: "reply_limit", batch: batch)
+        end
+        return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
+      end
+
+      details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
+      business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
+      post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(batch.shared_content)
+      link_prices = button || to_other_page ? [] : CustomOrders::LinkPrice.new.call(batch.external_product_links)
+      composer_result = if button
+        Dms::QuickReplyAction.new(button: button, state: current_state).call
+      elsif to_other_page
+        other_page.call
+      else
+        Ai::ReplyComposer.new(
+          conversation: conversation,
+          batch: batch,
+          state: current_state,
+          details: details,
+          business_context: business_notes,
+          post_details: post_details,
+          link_prices: CustomOrders::PriceReply.covered(link_prices)
+        ).call
+      end
+      fix_language!(composer_result, batch)
+      Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: batch, reply_text: composer_result["reply_text"]).call
+      # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
+      if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
+        composer_result = other_page.call(language: composer_result.dig("facts", "language"))
+      end
+      # An existing customer asking about their order: the team answers, never the AI.
+      if composer_result.dig("facts", "existing_order") && !composer_result.dig("facts", "other_page")
+        composer_result = Dms::OrderStatusReply.new.call(language: composer_result.dig("facts", "language"))
+      end
+      facts = composer_result.fetch("facts")
+      prices = link_prices + screenshot_prices(facts)
+      for_other_page = facts["other_page"] && other_page.enabled?
+      # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
+      not_a_lead = for_other_page || facts["existing_order"]
+
+      Messaging::Batching::ReplyHold.new(batch: batch).wait { newer_messages_than?(batch.last_message_id) }
+
       delivery_error = nil
       result = conversation.with_lock do
-        conversation.reload
-        preflight = Workflow::Turns::Preflight.new(
-          conversation: conversation,
-          business_content: business_content
-        ).call
-        return Result.new(status: preflight.status, reenqueue_at: preflight.reenqueue_at) if preflight.terminal?
+        if may_drop_draft && newer_messages_than?(batch.last_message_id)
+          Rails.logger.info("process_ai_turn.draft_dropped conversation_id=#{conversation.id} last_message_id=#{batch.last_message_id}")
+          next Result.new(status: :superseded, last_message_id: batch.last_message_id)
+        end
+        # The team may have replied while the AI was writing.
+        next Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content)
 
-        transcriber = Ai::VoiceTranscriber.new
-        preflight.batch.messages.each { |message| transcriber.call(message) }
-
-        if preflight.batch.only_acknowledgement?
-          mark_processed!(preflight.batch)
-          return Result.new(status: :noop)
-        end
-        current_state = state_with_contact_details(conversation.conversation_state)
-        # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
-        button = Dms::QuickReplyAction.button_for(preflight.batch)
-        other_page = Dms::OtherPageRedirect.new(batch: preflight.batch, state: current_state)
-        to_other_page = button.nil? && other_page.matches?
-        if button.nil? && !to_other_page && reply_limit_reached?
-          mark_processed!(preflight.batch)
-          Handoffs::Activate.call(conversation: conversation, account: account, reason: "reply_limit", batch: preflight.batch)
-          return Result.new(status: :suppressed)
-        end
-
-        details = Workflow::Contacts::DetailExtractor.new(inbound_batch: preflight.batch).call
-        business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
-        post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(preflight.batch.shared_content)
-        link_prices = button || to_other_page ? [] : CustomOrders::LinkPrice.new.call(preflight.batch.external_product_links)
-        composer_result = if button
-          Dms::QuickReplyAction.new(button: button, state: current_state).call
-        elsif to_other_page
-          other_page.call
-        else
-          Ai::ReplyComposer.new(
-            conversation: conversation,
-            batch: preflight.batch,
-            state: current_state,
-            details: details,
-            business_context: business_notes,
-            post_details: post_details,
-            link_prices: CustomOrders::PriceReply.covered(link_prices)
-          ).call
-        end
-        fix_language!(composer_result, preflight.batch)
-        Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: preflight.batch, reply_text: composer_result["reply_text"]).call
-        # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
-        if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
-          composer_result = other_page.call(language: composer_result.dig("facts", "language"))
-        end
-        # An existing customer asking about their order: the team answers, never the AI.
-        if composer_result.dig("facts", "existing_order") && !composer_result.dig("facts", "other_page")
-          composer_result = Dms::OrderStatusReply.new.call(language: composer_result.dig("facts", "language"))
-        end
-        facts = composer_result.fetch("facts")
-        prices = link_prices + screenshot_prices(facts)
-        for_other_page = facts["other_page"] && other_page.enabled?
-        # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
-        not_a_lead = for_other_page || facts["existing_order"]
-
-        resolver = Workflow::StateResolver.new(current_state: current_state, batch: preflight.batch, details: details, facts: facts)
+        resolver = Workflow::StateResolver.new(current_state: current_state, batch: batch, details: details, facts: facts)
         new_state = resolver.call
         new_state["conversation_kind"] = "other_page" if for_other_page
         new_state["custom_order_prices"] = remembered_prices(current_state, prices) unless not_a_lead
@@ -88,14 +130,14 @@ module Dms
         conversation.apply_workflow_status!(state: new_state)
         level = resolver.lead_level(new_state) unless not_a_lead
         conversation.raise_lead_level!(level) if level
-        route_to_human!(batch: preflight.batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
-        route_to_human!(batch: preflight.batch, state: new_state, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
-        route_to_human!(batch: preflight.batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
+        route_to_human!(batch: batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
+        route_to_human!(batch: batch, state: new_state, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
+        route_to_human!(batch: batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
 
         # They were already answered politely once; another such message gets no reply.
         if facts["inappropriate"] && current_state["inappropriate_quiet"]
-          mark_processed!(preflight.batch)
-          next Result.new(status: :suppressed)
+          mark_processed!(batch)
+          next Result.new(status: :suppressed, last_message_id: batch.last_message_id)
         end
 
         reply_text = Workflow::ReplyGuardrails.new(
@@ -109,18 +151,18 @@ module Dms
         reply_text = append_first_ai_message_disclaimer(reply_text)
         if repeat_of_last_reply?(reply_text)
           Rails.logger.info("process_ai_turn.repeat_not_sent conversation_id=#{conversation.id}")
-          mark_processed!(preflight.batch)
-          next Result.new(status: :suppressed)
+          mark_processed!(batch)
+          next Result.new(status: :suppressed, last_message_id: batch.last_message_id)
         end
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
-        quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
+        quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state).call
 
         begin
           Dms::Sender.new(account: account, conversation: conversation).call(
             reply_text: reply_text,
             metadata: metadata,
             quick_replies: quick_replies,
-            reply_to_platform_message_id: preflight.batch.latest_message.platform_message_id
+            reply_to_platform_message_id: batch.latest_message.platform_message_id
           )
         rescue MetaGraph::Error => e
           # Raising here would roll back the failed message Sender just recorded, so commit first.
@@ -130,19 +172,15 @@ module Dms
           next
         end
 
-        mark_processed!(preflight.batch)
+        mark_processed!(batch)
         book_follow_up!(state: new_state) unless not_a_lead
 
-        Result.new(status: :processed)
+        Result.new(status: :processed, last_message_id: batch.last_message_id)
       end
       raise delivery_error if delivery_error
 
       result
     end
-
-    private
-
-    attr_reader :account, :conversation, :inbound_message
 
     def business_content
       @business_content ||= account.business_content || InstagramAccountBusinessContent.new(instagram_account: account)
@@ -223,7 +261,24 @@ module Dms
     end
 
     def mark_processed!(batch)
-      conversation.update!(last_ai_processed_message_id: batch.last_message_id, ai_batch_until: nil)
+      conversation.update!(last_ai_processed_message_id: batch.last_message_id)
+    end
+
+    def newer_messages_than?(message_id)
+      return false if message_id.nil?
+
+      conversation.instagram_messages.inbound_scope.customer_scope.where("instagram_messages.id > ?", message_id).exists?
+    end
+
+    # An UPDATE that only succeeds when nobody holds the conversation, so two jobs can't both take it.
+    def claim_conversation!
+      InstagramConversation.where(id: conversation.id)
+        .where("ai_turn_claimed_until IS NULL OR ai_turn_claimed_until < ?", Time.current)
+        .update_all(ai_turn_claimed_until: CLAIM_LENGTH.from_now) == 1
+    end
+
+    def release_conversation!
+      InstagramConversation.where(id: conversation.id).update_all(ai_turn_claimed_until: nil)
     end
 
     def reply_limit_reached?

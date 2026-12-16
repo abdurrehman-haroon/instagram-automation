@@ -18,10 +18,8 @@
 
   <%= render "shared/ui/card" do %>
     <h2>Reply timing</h2>
-    <%= render "number", f: f, field: :reply_wait_short_seconds, label: "Wait after a complete message (seconds)" %>
-    <%= render "number", f: f, field: :reply_wait_seconds, label: "Wait after a normal message (seconds)" %>
-    <%= render "number", f: f, field: :reply_wait_long_seconds, label: "Wait after \"hi\" or a bare post, link or photo (seconds)" %>
-    <%= render "number", f: f, field: :reply_wait_max_seconds, label: "Longest wait from the first unanswered message (seconds)" %>
+    <p class="meta">The bot starts answering straight away. If more messages arrive before it sends, it answers them all together.</p>
+    <%= render "number", f: f, field: :photo_wait_seconds, label: "Wait for a photo that \"how much is this?\" points at, or after a bare \"hi\" (seconds, 0 for never)" %>
   <% end %>
 
   <%= render "shared/ui/card" do %>

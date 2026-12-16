@@ -43,9 +43,11 @@ module Dms
         account: account
       ).call
 
-      if result.reenqueue?
-        wait_until = result.reenqueue_at || Time.current + DmSetting.current.reply_wait_seconds
-        Instagram::ProcessIncomingMessageJob.set(wait_until: wait_until).perform_later(incoming_webhook.id)
+      # Another worker is answering this conversation and will pick this message up. In case that worker
+      # died, look once more when its claim runs out; by then there is usually nothing left to do.
+      if result.status == :busy
+        claimed_until = inbound_message.instagram_conversation.reload.ai_turn_claimed_until || Time.current
+        Instagram::ProcessIncomingMessageJob.set(wait_until: claimed_until + 1.second).perform_later(incoming_webhook.id)
       end
 
       Rails.logger.info("process_incoming_message.done conversation_id=#{inbound_message.instagram_conversation_id} inbound_message_id=#{inbound_message.id} status=#{result.status}")

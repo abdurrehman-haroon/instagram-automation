@@ -4,10 +4,7 @@ DmSetting.current.update!(
   send_replies: true,
   comment_private_replies: true,
 
-  reply_wait_short_seconds: 2,
-  reply_wait_seconds: 4,
-  reply_wait_long_seconds: 8,
-  reply_wait_max_seconds: 15,
+  photo_wait_seconds: 8,
 
   # Models are "provider:model". DeepInfra goes first; Groq's free tier is the fallback.
   ai_models: [ "deepinfra:openai/gpt-oss-120b", "deepinfra:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b" ],

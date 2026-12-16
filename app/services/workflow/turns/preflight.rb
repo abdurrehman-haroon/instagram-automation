@@ -1,9 +1,9 @@
 module Workflow
   module Turns
     class Preflight
-      Result = Struct.new(:status, :batch, :reenqueue_at, keyword_init: true) do
+      Result = Struct.new(:status, :batch, keyword_init: true) do
         def terminal?
-          %i[suppressed reenqueue noop].include?(status)
+          %i[suppressed noop].include?(status)
         end
       end
 
@@ -15,16 +15,9 @@ module Workflow
       def call
         conversation.clear_handoff_if_expired!(business_content: business_content)
         return Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content)
-        return Result.new(status: :reenqueue, reenqueue_at: conversation.ai_batch_until) if ai_batch_open?
 
-        batch = Messaging::Batching::InboundBatchBuilder.new(
-          conversation: conversation,
-          batch_cutoff: conversation.ai_batch_until || Time.current
-        ).call
-        if batch.empty?
-          conversation.update!(ai_batch_until: nil) if conversation.ai_batch_until.present?
-          return Result.new(status: :noop)
-        end
+        batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
+        return Result.new(status: :noop) if batch.empty?
 
         Result.new(status: :continue, batch: batch)
       end
@@ -32,10 +25,6 @@ module Workflow
       private
 
       attr_reader :business_content, :conversation
-
-      def ai_batch_open?
-        conversation.ai_batch_until.present? && Time.current < conversation.ai_batch_until
-      end
     end
   end
 end
