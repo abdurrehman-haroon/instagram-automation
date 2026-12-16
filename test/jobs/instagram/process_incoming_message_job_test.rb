@@ -101,24 +101,22 @@ module Instagram
       assert_enqueued_with(job: ProcessIncomingMessageJob, args: [ webhook.id ], at: claimed_until + 1.second)
     end
 
-    test "typing is shown in the customer's chat while the reply is written" do
+    test "typing is shown in the customer's chat, once, without holding up the reply" do
       connected_account
       webhook = incoming_message_webhook(text: "is it in stock?")
-      bodies = []
-      graph = Object.new
-      graph.define_singleton_method(:post_json) do |_path, body:, **|
-        bodies << body
-        { "message_id" => "mid-reply" }
-      end
       composer = Object.new
       composer.define_singleton_method(:call) { { "reply_text" => "Yes, it is.", "facts" => {}, "llm_metadata" => {} } }
 
-      Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
-        MetaGraph::Client.stub(:new, ->(**) { graph }) { ProcessIncomingMessageJob.perform_now(webhook.id) }
-      end
+      Ai::ReplyComposer.stub(:new, ->(**) { composer }) { ProcessIncomingMessageJob.perform_now(webhook.id) }
+      conversation = InstagramMessage.find_by!(platform_message_id: webhook.message_payload.fetch("mid")).instagram_conversation
+      assert_enqueued_jobs 1, only: ShowTypingJob
 
-      assert_equal "typing_on", bodies.first[:sender_action]
-      assert_equal "Yes, it is.", bodies.last.dig(:message, :text).split("\n\n").first
+      bodies = []
+      graph = Object.new
+      graph.define_singleton_method(:post_json) { |_path, body:, **| bodies << body }
+      MetaGraph::Client.stub(:new, ->(**) { graph }) { ShowTypingJob.perform_now(conversation.id) }
+
+      assert_equal [ { recipient: { id: conversation.instagram_contact.ig_scoped_user_id }, sender_action: "typing_on" } ], bodies
     end
 
     test "message from existing commenter reuses contact" do

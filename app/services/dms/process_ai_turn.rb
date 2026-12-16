@@ -23,11 +23,11 @@ module Dms
       result = Result.new(status: :busy)
       dropped_drafts = 0
 
-      MAX_ROUNDS.times do
+      MAX_ROUNDS.times do |round|
         break unless claim_conversation!
 
         begin
-          result = answer_unanswered(may_drop_draft: dropped_drafts < MAX_DROPPED_DRAFTS)
+          result = answer_unanswered(may_drop_draft: dropped_drafts < MAX_DROPPED_DRAFTS, show_typing: round.zero?)
         ensure
           release_conversation!
         end
@@ -44,7 +44,7 @@ module Dms
 
     # Everything slow (voice notes, link prices, the AI) runs without locking the conversation, so new messages
     # are saved meanwhile. The lock is taken only to check for them, save the new state and send.
-    def answer_unanswered(may_drop_draft:)
+    def answer_unanswered(may_drop_draft:, show_typing:)
       conversation.reload
       preflight = Workflow::Turns::Preflight.new(
         conversation: conversation,
@@ -53,7 +53,7 @@ module Dms
       return Result.new(status: preflight.status) if preflight.terminal?
 
       batch = preflight.batch
-      Dms::Sender.new(account: account, conversation: conversation).show_typing
+      Instagram::ShowTypingJob.perform_later(conversation.id) if show_typing
       transcriber = Ai::VoiceTranscriber.new
       batch.messages.each { |message| transcriber.call(message) }
 
