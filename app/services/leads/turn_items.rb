@@ -71,6 +71,8 @@ module Leads
 
       wants = facts["wants_items"].to_a.filter_map { |number| items[number] }
       declined = facts["declined_items"].to_a.filter_map { |number| items[number] }
+      # Wanting nothing at all turns down every item.
+      declined = items.values if facts["refused"] == "purchase"
       # "I want this" or a phone number without saying which: the newest item.
       if wants.empty? && (facts["wants_to_buy"] == "yes" || phone_given) && items.values.none?(&:wants?)
         wants = [ (created.presence || items.values).max_by(&:number) ].compact

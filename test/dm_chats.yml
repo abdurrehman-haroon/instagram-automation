@@ -66,7 +66,25 @@
   expect: { lead: interested }
 - name: refuses the number
   messages: [{ post: "Red leather bag", text: "I want this" }, "no I don't want to share my number"]
-  expect: { refused: phone, not_in_reply: '(share|send|provide)[^.?!]*(number|phone)' }
+  expect: { refused: phone, asks: city, not_in_reply: '(share|send|provide)[^.?!]*(number|phone)' }
+- name: refuses the number, then gives city and address
+  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "I won't give my number", "Lahore", "House 1, Street 2, Model Town"]
+  expect: { lead: ready, handoff: true }
+- name: refuses the address
+  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }, "I don't want to give my address"]
+  expect: { lead: ready, handoff: true, refused: address }
+- name: refuses the number and the city
+  messages: [{ post: "Kettle", text: "order karna hai" }, "bas yehi", "number nahi dena", "shehar nahi bataunga", "House 1, Street 2"]
+  expect: { lead: ready, handoff: true }
+- name: turns down one of two items
+  messages: [{ post: "Red leather bag", text: "price?" }, { post: "Black wallet", text: "and this?" }, "I don't want the wallet, I'll take the bag"]
+  expect: { lead: interested, handoff: false, items: 2 }
+- name: turns down the item
+  messages: [{ post: "Red leather bag", text: "price?" }, "no I don't like it"]
+  expect: { lead: none, in_reply: 'looking for|UK|link|screenshot' }
+- name: adds a second item when asked
+  messages: [{ post: "Red leather bag", text: "I want this" }, { post: "Black wallet", text: "yes this one too" }]
+  expect: { lead: interested, wanted: 2 }
 - name: keeps helping after a refusal
   messages: [{ post: "Red leather bag", text: "I want this" }, "I won't give my number", "what colours does it come in?"]
   expect: { not_in_reply: '(share|send|provide)[^.?!]*(number|phone)' }

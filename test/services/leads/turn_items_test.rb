@@ -47,6 +47,16 @@ module Leads
       assert_equal %w[declined wants wants], lead.customer_items.reload.map(&:status)
     end
 
+    test "wanting nothing at all turns down every item" do
+      lead = lead_with_items("Wool Scarf", "Leather Gloves")
+      lead.customer_items.first.update!(status: "wants")
+      create_dm!(@conversation, :customer, "no thanks, I don't want anything")
+
+      turn_items.record!(facts: facts("refused" => "purchase", "wants_to_buy" => "no"), phone_given: false)
+
+      assert_equal %w[declined declined], lead.customer_items.reload.map(&:status)
+    end
+
     test "wanting to buy without a number, or sending a phone number, means the newest item" do
       lead = lead_with_items("Wool Scarf", "Leather Gloves")
       create_dm!(@conversation, :customer, "0300 0000000")

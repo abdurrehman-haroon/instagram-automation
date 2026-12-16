@@ -35,7 +35,10 @@ Chat So Far
 <% end %>
 
 Missing Info
-- <%= Array(@summary["missing_info"]).presence&.join(", ") || "None" %>
+- <%= Array(@summary["missing_info"]).map { |detail| Array(@summary["refused_info"]).include?(detail) ? "#{detail} (refused)" : detail }.presence&.join(", ") || "None" %>
+<% if @summary.dig("collected_info", "phone").blank? %>
+No number: reply to them in Instagram DMs.
+<% end %>
 
 Recent Messages
 <% Array(@summary["recent_messages"]).each do |message| %>

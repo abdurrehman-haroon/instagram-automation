@@ -33,11 +33,33 @@ module Workflow
       assert_equal "ready_for_human", state["stage"]
     end
 
-    test "declining to buy closes politely" do
+    test "declining everything closes politely" do
+      lead = create_conversation!.open_lead!
+      add_item(lead, status: "declined")
+
+      assert_equal "soft_closed", resolve(lead: lead, facts: { "wants_to_buy" => "no", "refused" => "purchase" })["stage"]
+    end
+
+    test "after a refused detail the bot moves on to the next one, and with all settled the team takes over" do
       lead = create_conversation!.open_lead!
       add_item(lead, status: "wants")
 
-      assert_equal "soft_closed", resolve(lead: lead, facts: { "wants_to_buy" => "no", "refused" => "purchase" })["stage"]
+      no_phone = resolve(lead: lead, facts: { "refused" => "phone" })
+      assert_equal "needs_city", no_phone["stage"]
+
+      lead.instagram_contact.update!(city: "Lahore")
+      asked_twice = resolve(lead: lead, current: no_phone.merge("ask_counts" => { "address" => 2 }))
+      assert_equal "ready_for_human", asked_twice["stage"]
+      assert asked_twice["ready_for_human_followup"]
+      assert_equal %w[phone address], StateResolver.settled(asked_twice)
+    end
+
+    test "turning down one item while wanting another keeps the sale going" do
+      lead = create_conversation!.open_lead!
+      add_item(lead, status: "wants")
+      add_item(lead, status: "declined")
+
+      assert_equal "needs_phone", resolve(lead: lead, facts: { "declined_items" => [ 2 ] })["stage"]
     end
 
     test "a refused address is remembered until they give one" do

@@ -133,8 +133,8 @@ module Dms
         phone_given = details["phone_number"].present?
         sync_contact_details!(details: details, facts: facts)
         lead = not_a_lead ? conversation.open_lead : items.record!(facts: facts, phone_given: phone_given)
-        lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given))
         new_state = Workflow::StateResolver.new(current_state: current_state, details: details, facts: facts, lead: lead, contact: contact).call
+        lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state)))
         new_state["conversation_kind"] = "other_page" if for_other_page
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)

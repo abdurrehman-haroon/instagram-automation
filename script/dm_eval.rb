@@ -80,6 +80,7 @@ def failures(expect, conversation, replies)
     when "handoff" then conversation.handoff_active?
     when "city" then conversation.instagram_contact.reload.city || "none"
     when "items" then conversation.customer_items.count
+    when "wanted" then conversation.customer_items.where(status: "wants").count
     when "language" then state["language"]
     when "kind" then state["conversation_kind"]
     when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
@@ -93,7 +94,7 @@ def failures(expect, conversation, replies)
 end
 
 chats = YAML.load_file(Rails.root.join("test/dm_chats.yml"))
-chats = chats.select { |chat| chat["name"] == ARGV.first } if ARGV.first
+chats = chats.select { |chat| ARGV.include?(chat["name"]) } if ARGV.any?
 passed = 0
 
 chats.each do |chat|

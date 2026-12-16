@@ -81,7 +81,10 @@
                 <% missing = Array(@summary["missing_info"]) %>
                 <% if missing.any? %>
                   <% missing.each do |item| %>
-                    <span style="display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:999px;background:#ffe9d6;color:#8a3f00;font-size:12px;font-weight:700;"><%= item %></span>
+                    <span style="display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:999px;background:#ffe9d6;color:#8a3f00;font-size:12px;font-weight:700;"><%= item %><%= " (refused)" if Array(@summary["refused_info"]).include?(item) %></span>
+                  <% end %>
+                  <% if @summary.dig("collected_info", "phone").blank? %>
+                    <div style="margin-top:6px;font-size:13px;color:#8a3f00;">No number: reply to them in Instagram DMs.</div>
                   <% end %>
                 <% else %>
                   <span style="display:inline-block;padding:6px 10px;border-radius:999px;background:#def7e5;color:#0b6b36;font-size:12px;font-weight:700;">None</span>

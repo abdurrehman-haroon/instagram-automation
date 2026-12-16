@@ -29,6 +29,7 @@ module Handoffs
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
         "missing_info" => missing_info,
+        "refused_info" => refused_info,
         "recent_messages" => recent_messages
       }
     end
@@ -108,7 +109,12 @@ module Handoffs
     end
 
     def missing_info
-      %w[phone city address] - collected_info.keys
+      Lead::DETAILS.keys - collected_info.keys
+    end
+
+    # Details they declined to give. Without a number the team replies in Instagram DMs.
+    def refused_info
+      Array(conversation_state["refused"]) & missing_info
     end
 
     def ready_for_followup?

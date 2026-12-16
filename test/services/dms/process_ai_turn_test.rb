@@ -107,6 +107,45 @@ module Dms
       assert_equal 1, ActionMailer::Base.deliveries.size
     end
 
+    test "refusing the number and the address still hands over, with one email that says so" do
+      conversation = create_conversation!
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes" })
+        run_turn(conversation, "no, I won't share my number", facts: { "refused" => "phone" })
+        assert_equal "needs_city", conversation.reload.conversation_state["stage"]
+        run_turn(conversation, "Lahore", facts: { "city" => "Lahore" })
+        assert_not conversation.reload.handoff_active?
+        run_turn(conversation, "I don't want to give my address", facts: { "refused" => "address" })
+      end
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert_equal "ready", conversation.open_lead.stage
+      mail = ActionMailer::Base.deliveries.sole
+      assert_includes mail.text_part.body.to_s, "phone (refused), address (refused)"
+      assert_includes mail.text_part.body.to_s, "No number: reply to them in Instagram DMs."
+    end
+
+    test "links and posts sent while the team has the chat go on the lead, with no reply" do
+      conversation = create_conversation!
+      lead = conversation.open_lead!
+      conversation.update!(handoff_active: true, handoff_at: Time.current)
+      link = "https://www.example.co.uk/gloves"
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "also this #{link}",
+        payload: { "external_product_links" => [ link ] })
+
+      2.times do
+        result = Ai::ReplyComposer.stub(:new, ->(**) { flunk "no AI call expected" }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+        assert_equal :suppressed, result.status
+      end
+
+      assert_equal [ [ 1, link, "link" ] ], lead.customer_items.reload.map { |item| [ item.number, item.url, item.source ] }
+      assert_equal 0, conversation.instagram_messages.outbound_scope.count
+    end
+
     test "remembers a refusal, and forgets it when the number arrives" do
       conversation = create_conversation!
 

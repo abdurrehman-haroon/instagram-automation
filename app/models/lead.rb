@@ -2,6 +2,8 @@
 # When a handoff ends the lead is closed, and the customer's next message opens a new one.
 class Lead < ApplicationRecord
   STAGES = %w[browsing interested contactable ready].freeze
+  # What the team needs from the customer, and where it is kept on the contact.
+  DETAILS = { "phone" => :phone_number, "city" => :city, "address" => :address }.freeze
 
   belongs_to :instagram_conversation
   belongs_to :instagram_contact
@@ -28,12 +30,17 @@ class Lead < ApplicationRecord
     update!(closed_at: Time.current) if open?
   end
 
-  # Ready needs everything the team asks for: the items, a number to call, the city and the delivery address.
-  # A number counts on its own when the customer gave it in this visit.
-  def stage_for(contact, phone_given: false)
+  # Details the team still needs. A settled one (refused, or asked twice with no answer) is not chased any more.
+  def self.missing_details(contact, settled = [])
+    DETAILS.filter_map { |name, field| name if contact.public_send(field).blank? && settled.exclude?(name) }
+  end
+
+  # Ready needs a wanted item and every detail given or settled, so a refusal still reaches the team, who can
+  # reply in Instagram DMs. A number counts on its own when the customer gave it in this visit.
+  def stage_for(contact, phone_given: false, settled: [])
     wanted = customer_items.any?(&:wants?)
     phone = contact.phone_number.present?
-    return "ready" if wanted && phone && contact.city.present? && contact.address.present?
+    return "ready" if wanted && Lead.missing_details(contact, settled).empty?
     return "contactable" if phone && (wanted || phone_given)
     return "interested" if wanted
 

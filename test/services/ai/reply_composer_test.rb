@@ -44,6 +44,16 @@ module Ai
       assert_includes composer.send(:user_prompt), "1. https://www.example.co.uk/item (custom order from a UK website, new in these messages)"
     end
 
+    test "tells the model which details are still needed, leaving refused and twice-asked ones to the team" do
+      @conversation.instagram_contact.update!(city: "Lahore")
+      create_dm!(@conversation, :customer, "I want it")
+      state = InstagramConversation.default_conversation_state
+
+      assert_includes composer(state: state).send(:user_prompt), "still_needed: phone, address"
+      settled = state.merge("refused" => [ "phone" ], "ask_counts" => { "address" => 2 })
+      assert_includes composer(state: settled).send(:user_prompt), "still_needed: none"
+    end
+
     test "asks whether they want anything else once, before their details" do
       create_dm!(@conversation, :customer, "I want it")
       state = InstagramConversation.default_conversation_state

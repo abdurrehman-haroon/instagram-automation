@@ -5,6 +5,15 @@ module Workflow
   class StateResolver
     ASKABLE = %w[product more_items phone city address].freeze
     COUNTED_ASKS = %w[more_items phone city address].freeze
+    # Asking more often than this is nagging.
+    MAX_ASKS = 2
+
+    # Details the bot stops chasing: refused, or asked twice with no answer.
+    def self.settled(state)
+      Lead::DETAILS.keys.select do |detail|
+        Array(state["refused"]).include?(detail) || state.dig("ask_counts", detail).to_i >= MAX_ASKS
+      end
+    end
 
     def initialize(current_state:, details:, facts:, lead:, contact:)
       @current_state = InstagramConversation.normalize_conversation_state(current_state)
@@ -33,7 +42,8 @@ module Workflow
 
       state["conversation_kind"] = "product_intake" if items.any?
       state["human_review_recommended"] = items.any?
-      state["ready_for_human_followup"] = lead&.stage == "ready"
+      state["ready_for_human_followup"] = lead.present? &&
+        (lead.stage == "ready" || lead.stage_for(contact, phone_given: details["phone_number"].present?, settled: StateResolver.settled(state)) == "ready")
       state["stage"] = stage_for(state)
       state["routing_status"] = routing_status_for(state)
 
@@ -50,14 +60,13 @@ module Workflow
 
     def stage_for(state)
       return "ready_for_human" if state["ready_for_human_followup"]
-      return "soft_closed" if state["refused"].include?("purchase")
+      # Turning down one item is not turning down everything: with another item wanted, the sale goes on.
+      return "soft_closed" if state["refused"].include?("purchase") && items.none?(&:wants?)
       return (facts["wants_to_buy"] == "yes" ? "needs_product_reference" : "new_or_unclear") if items.empty?
       return "needs_buyer_intent" if items.none?(&:wants?)
-      return "needs_phone" if contact.phone_number.blank?
-      return "needs_city" if contact.city.blank?
-      return "needs_address" if contact.address.blank?
 
-      "has_product_reference"
+      missing = Lead.missing_details(contact, StateResolver.settled(state)).first
+      missing ? "needs_#{missing}" : "has_product_reference"
     end
 
     def routing_status_for(state)
