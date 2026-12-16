@@ -1,4 +1,5 @@
 require "test_helper"
+require "rake"
 
 class InstagramMessageTypeTest < ActiveSupport::TestCase
   test "each kind of Instagram message gets its type, and the first that applies wins" do
