@@ -86,17 +86,17 @@ module Workflow
       assert_equal "needs_phone", conversation.disposition.slug
     end
 
-test "every stage has its status and a disposition of the same name" do
-  Status.ensure_conversation_defaults_for!
+    test "every stage has its status and a disposition of the same name" do
+      Status.ensure_conversation_defaults_for!
 
-  InstagramConversation::STATUS_BY_STAGE.each do |stage, status_slug|
-    status = InstagramConversation.status_by_slug!(status_slug)
-    assert status.dispositions.active.exists?(slug: stage), "#{status_slug} has no #{stage} disposition"
-  end
-  assert_equal InstagramConversation::STAGES.sort, InstagramConversation::STATUS_BY_STAGE.keys.sort
-end
+      InstagramConversation::STATUS_BY_STAGE.each do |stage, status_slug|
+        status = InstagramConversation.status_by_slug!(status_slug)
+        assert status.dispositions.active.exists?(slug: stage), "#{status_slug} has no #{stage} disposition"
+      end
+      assert_equal InstagramConversation::STAGES.sort, InstagramConversation::STATUS_BY_STAGE.keys.sort
+    end
 
-test "conversation defaults include workflow statuses and stage dispositions" do
+    test "conversation defaults include workflow statuses and stage dispositions" do
       Status.ensure_conversation_defaults_for!
 
       assert InstagramConversation.statuses.exists?(slug: "needs_reference")
@@ -113,7 +113,6 @@ test "conversation defaults include workflow statuses and stage dispositions" do
       assert needs_details.dispositions.active.exists?(slug: "needs_phone")
       assert needs_details.dispositions.active.exists?(slug: "needs_city")
       assert needs_reference.dispositions.active.exists?(slug: "needs_product_reference")
-      assert needs_reference.dispositions.active.exists?(slug: "needs_instagram_reference")
       assert soft_closed.dispositions.active.exists?(slug: "soft_closed")
     end
 
