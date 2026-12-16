@@ -97,6 +97,18 @@ module Ai
       Sidekiq.redis { |redis| redis.call("DEL", ModelLimits::KEY_PREFIX + "deepinfra:openai/gpt-oss-120b") }
     end
 
+    test "a reply that skipped the schema is retried on the next model" do
+      DmSetting.current.update!(ai_models: %w[deepinfra:openai/gpt-oss-120b groq:openai/gpt-oss-120b])
+      create_dm!(@conversation, :customer, "where is my order?")
+      no_reply_text = { "choices" => [ { "message" => { "role" => "assistant", "content" => { "language" => "english" }.to_json } } ] }
+
+      requests, result = compose_all(deepinfra: true) { |_request, provider| provider == "deepinfra" ? no_reply_text : reply }
+
+      assert_equal %w[deepinfra groq], requests.pluck(:provider)
+      assert_equal "Hello!", result["reply_text"]
+      assert ModelLimits.available?("deepinfra:openai/gpt-oss-120b"), "one broken reply does not take the model out"
+    end
+
     test "a request the provider rejects reaches the job" do
       create_dm!(@conversation, :customer, "hello")
       too_long = Faraday::UnprocessableEntityError.new("too long", { status: 422, body: "context_length_exceeded" })

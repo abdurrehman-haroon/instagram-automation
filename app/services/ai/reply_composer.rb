@@ -71,8 +71,7 @@ module Ai
 
     def call
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response = complete
-      result = Ai::OutputValidator.call(response.chat_completion)
+      response, result = complete
       # Only the vision model has seen the photos, so a text model's guesses about them are dropped.
       %w[image_description photo_item photo_price photo_currency].each { |fact| result["facts"][fact] = nil } unless @photos_read
       result["llm_metadata"] = {
@@ -104,9 +103,9 @@ module Ai
     # Photos need a vision model. If none of them can read the photos, the reply is written from the text alone.
     def chat_with_vision_model
       vision_models.select { |candidate| Ai::ModelLimits.available?(candidate.name) }.each do |candidate|
-        response = chat(candidate, images: image_urls)
+        answer = chat(candidate, images: image_urls)
         @photos_read = true
-        return response
+        return answer
       rescue StandardError => e
         Ai::ModelLimits.limited!(candidate.name, e) if e.is_a?(Faraday::Error) && Ai::ModelLimits.unavailable?(e)
         Rails.logger.warn("reply_composer.vision_failed conversation_id=#{conversation.id} model=#{candidate.name} error=#{e.class}: #{e.message}")
@@ -115,8 +114,9 @@ module Ai
     end
 
     # Tries the models in order, skipping any that can't be used for now. A model that is limited, out of credit or
-    # down, or a reply that broke the JSON schema (Groq's json_validate_failed), moves on to the next model; only the
-    # last one's error reaches the job. A broken reply is usually a fluke, so the last model gets one more try.
+    # down, or a reply that broke the JSON schema, moves on to the next model; only the last one's error reaches the
+    # job. Groq rejects a broken reply itself (json_validate_failed); DeepInfra sometimes returns one, which the
+    # validator catches. A broken reply is usually a fluke, so the last model gets one more try.
     def chat_with_text_model
       candidates = text_models.select { |candidate| Ai::ModelLimits.available?(candidate.name) }
       # When all are limited, ask the first anyway: its answer says how long to wait.
@@ -127,8 +127,8 @@ module Ai
         last = index == candidates.size - 1
         begin
           return chat(candidate, images: [])
-        rescue Faraday::BadRequestError => e
-          raise unless e.response&.dig(:body).to_s.include?("json_validate_failed")
+        rescue Faraday::BadRequestError, Ai::OutputValidator::InvalidOutputError => e
+          raise unless e.is_a?(Ai::OutputValidator::InvalidOutputError) || e.response&.dig(:body).to_s.include?("json_validate_failed")
 
           Rails.logger.warn("reply_composer.invalid_json conversation_id=#{conversation.id} model=#{candidate.name}")
           next unless last
@@ -145,6 +145,7 @@ module Ai
       end
     end
 
+    # The provider's response and the checked reply.
     def chat(model, images:)
       @model = model
       user_content = images.empty? ? user_prompt : [
@@ -152,12 +153,13 @@ module Ai
         *images.map { |url| { type: "image_url", image_url: { url: url } } }
       ]
 
-      model.llm.chat(
+      response = model.llm.chat(
         messages: [ { role: "system", content: system_prompt }, { role: "user", content: user_content } ],
         model: model.id,
         response_format: Ai::OutputValidator::RESPONSE_FORMAT,
         **model.chat_options
       )
+      [ response, Ai::OutputValidator.call(response.chat_completion) ]
     end
 
     def image_urls
