@@ -58,7 +58,11 @@ module Dms
       batch.messages.each { |message| transcriber.call(message) }
 
       # "How much is this?" before its photo: wait for the photo, then answer both with one AI call.
-      Messaging::Batching::ReplyHold.new(batch: batch, conversation: conversation).wait { newer_messages_than?(batch.last_message_id) }
+      hold = Messaging::Batching::ReplyHold.new(batch: batch, conversation: conversation)
+      waited_from = Time.current
+      hold.wait { newer_messages_than?(batch.last_message_id) }
+      Rails.logger.info("process_ai_turn.waited conversation_id=#{conversation.id} last_message_id=#{batch.last_message_id} " \
+        "hold_until=#{hold.hold_until&.iso8601(3) || "none"} seconds=#{(Time.current - waited_from).round(1)}")
       if may_drop_draft && newer_messages_than?(batch.last_message_id)
         return Result.new(status: :superseded, last_message_id: batch.last_message_id)
       end

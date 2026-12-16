@@ -145,6 +145,7 @@ module Dms
       photo_lands = -> { photo ||= create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "a photo") }
       hold = Object.new
       hold.define_singleton_method(:wait) { photo_lands.call }
+      hold.define_singleton_method(:hold_until) { nil }
       seen = []
       composer = ->(batch:, **) do
         seen << batch.messages.map(&:id)
