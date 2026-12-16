@@ -194,7 +194,7 @@ All of these live in the single `dm_settings` row, edited on the DM settings pag
 | `ai_models` | deepinfra: gpt-oss-120b, gpt-oss-20b; groq: gpt-oss-120b, gpt-oss-20b |
 | `voice_notes_enabled` | true |
 | `voice_models` | deepinfra: Qwen3-ASR-1.7B, whisper-large-v3; groq: whisper-large-v3-turbo |
-| `vision_models` | deepinfra: Qwen3-VL-30B-A3B-Instruct; groq: qwen3.8-27b |
+| `vision_models` | deepinfra: gemma-4-26B-A4B-it, Qwen3-VL-30B-A3B-Instruct; groq: qwen3.8-27b |
 | `voice_note_max_megabytes` | 3 |
 | `quick_replies_enabled` | true |
 | `send_replies`, `comment_private_replies` | true, true |
