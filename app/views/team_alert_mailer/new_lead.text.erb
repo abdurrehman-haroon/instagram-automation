@@ -1,8 +1,0 @@
-<% if @level == "contactable" %><%= @customer %> gave a phone number.<% else %><%= @customer %> wants to buy something but has not given a phone number yet.<% end %> The bot is still talking to them.
-
-Phone: <%= @conversation.instagram_contact.phone_number.presence || "-" %>
-City: <%= @conversation.instagram_contact.city.presence || "-" %>
-Product: <%= @conversation.conversation_state["product_reference_value"] || "-" %>
-Their latest message: <%= @latest_message&.summary || "-" %>
-
-<%= instagram_conversation_url(@conversation) %>

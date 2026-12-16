@@ -173,13 +173,12 @@ module Ai
     test "the photo description reaches the team's handoff summary" do
       photo!
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      state = Workflow::StateResolver.new(
-        current_state: {}, batch: batch, details: {}, facts: { "image_description" => "Red leather handbag" }
-      ).call
+      facts = Ai::OutputValidator.neutral_facts("english").merge("photo_item" => "Handbag", "image_description" => "Red leather handbag")
+      Leads::TurnItems.new(conversation: @conversation, batch: batch).record!(facts: facts, phone_given: false)
 
-      summary = Handoffs::SummaryBuilder.new(conversation: @conversation, batch: batch, conversation_state: state).call
+      summary = Handoffs::SummaryBuilder.new(conversation: @conversation, batch: batch).call
 
-      assert_equal "Red leather handbag", summary["photo_description"]
+      assert_equal "Red leather handbag", summary["items"].sole["description"]
       mail = HandoffMailer.with(conversation: @conversation, summary: summary, recipient: "a@example.com").buyer_handoff
       assert_includes mail.text_part.body.to_s, "Red leather handbag"
       assert_includes mail.html_part.body.to_s, "Red leather handbag"

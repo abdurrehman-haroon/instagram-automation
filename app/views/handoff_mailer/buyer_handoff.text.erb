@@ -8,21 +8,16 @@ Customer
 Conversation
 - ID: <%= @summary.dig("conversation", "id") || "-" %>
 
-Product
-<% reference = @summary["product_reference"] || {} %>
-- <%= reference["route_label"] || "Product Reference" %>
-- Item: <%= reference["primary_text"] || @summary["product"] || "Not identified" %>
-- Details: <%= reference["secondary_text"] || "-" %>
-- Source: <%= reference["source"] || "-" %> / <%= reference["type"] || "-" %>
-- Action: <%= reference["action_label"] || "Open reference" %>
-- URL: <%= reference["asset_url"] || "-" %>
-- Media ID: <%= reference["media_id"] || "-" %>
-- Photo (described by AI): <%= @summary["photo_description"] || "-" %>
-<% Array(@summary["website_prices"]).each do |line| %>
-- Website price: <%= line %>
+Items
+<% Array(@summary["items"]).each do |item| %>
+- #<%= item["number"] %> <%= item["name"] %> [<%= item["status"] %>]<%= " #{item["price"]}" if item["price"] %><%= " (incl. #{item["vat"]} UK VAT)" if item["vat"] %>
+  <%= [item["order_type"] == "in_stock" ? "In stock" : (item["order_type"] == "custom" ? "Custom order" : nil), item["source"]&.humanize, item["variant"]].compact.join(" / ") %>
+<% if item["url"] %>  Link: <%= item["url"] %>
+<% end %><% if item["media_id"] %>  Our post: <%= item["media_id"] %>
+<% end %><% if item["description"] %>  Photo (described by AI): <%= item["description"] %>
+<% end %><% end %>
+<% if Array(@summary["items"]).empty? %>- None identified
 <% end %>
-- Attachment Types: <%= Array(reference["source_attachment_types"]).presence&.join(", ") || "-" %>
-
 Handoff Reason
 - <%= @summary["handoff_reason"] || "Customer inquiry needs human follow-up." %>
 
@@ -32,6 +27,12 @@ Latest Customer Message
 Collected Info
 - Phone: <%= @summary.dig("collected_info", "phone") || "-" %>
 - City: <%= @summary.dig("collected_info", "city") || "-" %>
+- Address: <%= @summary.dig("collected_info", "address") || "-" %>
+<% if @summary["chat_summary"].present? %>
+
+Chat So Far
+<%= @summary["chat_summary"] %>
+<% end %>
 
 Missing Info
 - <%= Array(@summary["missing_info"]).presence&.join(", ") || "None" %>

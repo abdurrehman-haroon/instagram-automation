@@ -7,7 +7,8 @@ module Dms
         "phone" => "Great! Please send your WhatsApp number, and our team will confirm the price and delivery.",
         "city" => "Great! Which city should we deliver to?",
         "product" => "Great! Which item would you like? Please share the post or link.",
-        "done" => "Thank you! Our team will contact you shortly to confirm everything. Please send your full delivery address here too.",
+        "address" => "Great! Please send your full delivery address.",
+        "done" => "Thank you! Our team will contact you shortly to confirm everything.",
         "question" => "Sure, what would you like to know?"
       },
       "roman_urdu" => {
@@ -15,7 +16,8 @@ module Dms
         "phone" => "Zabardast! Apna WhatsApp number bhej dein, hamari team price aur delivery confirm kar degi.",
         "city" => "Zabardast! Delivery kis shehar mein karni hai?",
         "product" => "Zabardast! Aap ko kaun sa item chahiye? Post ya link share kar dein.",
-        "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi. Apna poora delivery address bhi yahan bhej dein.",
+        "address" => "Zabardast! Apna poora delivery address bhej dein.",
+        "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi.",
         "question" => "Zaroor, aap kya poochna chahte hain?"
       },
       "urdu" => {
@@ -23,7 +25,8 @@ module Dms
         "phone" => "بہت خوب! اپنا واٹس ایپ نمبر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
         "city" => "بہت خوب! ڈیلیوری کس شہر میں کرنی ہے؟",
         "product" => "بہت خوب! آپ کو کون سا آئٹم چاہیے؟ پوسٹ یا لنک شیئر کر دیں۔",
-        "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔ اپنا پورا ڈیلیوری ایڈریس بھی یہاں بھیج دیں۔",
+        "address" => "بہت خوب! اپنا پورا ڈیلیوری ایڈریس بھیج دیں۔",
+        "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔",
         "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟"
       }
     }.freeze
@@ -36,21 +39,22 @@ module Dms
       button unless button.nil? || button.action == "ask_ai"
     end
 
-    def initialize(button:, state:)
+    def initialize(button:, state:, contact:, has_items:)
       @button = button
       @state = state
+      @contact = contact
+      @has_items = has_items
     end
 
     def call
       # The same facts the AI would report, filled in from the button.
-      facts = {
-        "language" => language, "product_reference" => nil, "wants_to_buy" => button.action == "wants_item" ? "yes" : "unclear",
-        "refused" => "none", "wants_human" => false, "inappropriate" => false,
-        "city" => (button.value if button.action == "set_city"), "size" => nil, "image_description" => nil
-      }
+      facts = Ai::OutputValidator.neutral_facts(language).merge(
+        "wants_to_buy" => button.action == "wants_item" ? "yes" : "unclear",
+        "city" => (button.value if button.action == "set_city")
+      )
 
       key = button.action == "has_question" ? "question" : next_step(city_given: facts["city"].present?)
-      facts["asked"] = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "product" => "product" }[key] || "none"
+      facts["asked"] = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "address" => "address", "product" => "product" }[key] || "none"
 
       {
         "reply_text" => button.reply_text_for(language) || REPLIES.dig(language, key),
@@ -61,7 +65,7 @@ module Dms
 
     private
 
-    attr_reader :button, :state
+    attr_reader :button, :contact, :has_items, :state
 
     def language
       state["language"].presence_in(DmQuickReply::LANGUAGES) || "english"
@@ -69,13 +73,14 @@ module Dms
 
     # What to ask for next, never something refused or asked twice already.
     def next_step(city_given:)
-      return "product" if state["product_reference_value"].blank?
+      return "product" unless has_items
 
-      phone = state.dig("customer_details", "phone").blank? && may_ask?("phone")
-      city = !city_given && state.dig("customer_details", "city").blank? && may_ask?("city")
+      phone = contact.phone_number.blank? && may_ask?("phone")
+      city = !city_given && contact.city.blank? && may_ask?("city")
       return "phone_and_city" if phone && city
       return "phone" if phone
       return "city" if city
+      return "address" if contact.address.blank? && may_ask?("address")
 
       "done"
     end

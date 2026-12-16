@@ -5,7 +5,7 @@ module Dms
     include ActiveJob::TestHelper
     include ActionMailer::TestHelper
 
-    EMAIL_JOBS = [ Instagram::LeadAlertJob, ActionMailer::MailDeliveryJob ].freeze
+    EMAIL_JOBS = [ ActionMailer::MailDeliveryJob ].freeze
 
     test "appends disclaimer to the first AI reply only" do
       conversation = create_conversation!
@@ -56,40 +56,54 @@ module Dms
       assert_equal "Lahore", contact.city
     end
 
-    test "a product and buying interest tell the team while the bot keeps going" do
+    test "a wanted item opens an interested lead, and the team is not emailed yet" do
       conversation = create_conversation!
 
-      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "I want the red bag", facts: { "product_reference" => "red bag", "wants_to_buy" => "yes" }) }
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes" }) }
 
-      conversation.reload
-      assert_equal "interested", conversation.lead_level
+      lead = conversation.reload.open_lead
+      assert_equal "interested", lead.stage
+      assert_equal [ [ 1, "red bag", "wants" ] ], lead.customer_items.map { |item| [ item.number, item.name, item.status ] }
       assert_not conversation.handoff_active?
-      assert_equal [ "#{conversation.title} is interested in buying" ], ActionMailer::Base.deliveries.map(&:subject)
+      assert_empty ActionMailer::Base.deliveries
     end
 
-    test "each lead level is announced once, and a phone number makes the lead contactable" do
+    test "several items in one chat are kept side by side, and a number makes the lead contactable" do
       conversation = create_conversation!
-      facts = { "product_reference" => "red bag", "wants_to_buy" => "yes" }
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "I want the red bag", facts: facts)
-        run_turn(conversation, "yes that one", facts: facts)
-        run_turn(conversation, "03000000000", facts: facts)
-        run_turn(conversation, "please call", facts: facts)
+        run_turn(conversation, "do you have red bags?", facts: { "new_item" => "red bag" })
+        run_turn(conversation, "and black wallets?", facts: { "new_item" => "black wallet" })
+        run_turn(conversation, "I'll take both", facts: { "wants_to_buy" => "yes", "wants_items" => [ 1, 2 ] })
+        run_turn(conversation, "03000000000", facts: { "wants_to_buy" => "yes" })
       end
 
-      assert_equal "contactable", conversation.reload.lead_level
-      assert_equal 2, ActionMailer::Base.deliveries.size
+      lead = conversation.reload.open_lead
+      assert_equal "contactable", lead.stage
+      assert_equal %w[wants wants], lead.customer_items.map(&:status)
+      assert_empty ActionMailer::Base.deliveries
     end
 
-    test "product, phone and city hand the chat over with one email" do
+    test "with the item, number and city known, the bot asks for the address before handing over" do
       conversation = create_conversation!
 
-      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "Lahore, 03000000000", facts: { "product_reference" => "red bag" }) }
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "red bag please, Lahore, 03000000000", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "city" => "Lahore" })
+      end
+      assert_equal "needs_address", conversation.reload.conversation_state["stage"]
+      assert_not conversation.handoff_active?
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "House 1, Street 2, Model Town", facts: { "address" => "House 1, Street 2, Model Town" })
+        run_turn(conversation, "thanks", facts: {})
+      end
 
       conversation.reload
       assert conversation.handoff_active?
-      assert_equal "ready", conversation.lead_level
+      assert_equal "House 1, Street 2, Model Town", conversation.instagram_contact.address
+      lead = conversation.open_lead
+      assert_equal "ready", lead.stage
+      assert lead.emailed_at
       assert_equal 1, ActionMailer::Base.deliveries.size
     end
 
@@ -212,7 +226,7 @@ module Dms
       transcriber.define_singleton_method(:call) { |message| message.update!(voice_transcript: "thanks, mera number 03000000000 hai") }
       composer = Object.new
       composer.define_singleton_method(:call) do
-        { "reply_text" => "Sure!", "facts" => { "product_reference" => "red bag", "wants_to_buy" => "yes" }, "llm_metadata" => {} }
+        { "reply_text" => "Sure!", "facts" => { "new_item" => "red bag", "wants_to_buy" => "yes" }, "llm_metadata" => {} }
       end
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
@@ -224,14 +238,14 @@ module Dms
       end
 
       conversation.reload
-      assert_equal "contactable", conversation.lead_level
+      assert_equal "contactable", conversation.open_lead.stage
       assert_equal "+923000000000", conversation.instagram_contact.phone_number
       assert_equal 1, conversation.instagram_messages.outbound_scope.count
     end
 
     test "a city said in a voice note moves the lead on, the same as a typed one" do
       conversation = create_conversation!
-      conversation.update!(conversation_state: ready_for_handoff_state.deep_merge("customer_details" => { "city" => nil }))
+      ready_but_for!(conversation, :city)
       audio = { "message" => { "attachments" => [ { "type" => "audio", "payload" => { "url" => "https://cdn.example.com/a.mp4" } } ] } }
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: nil, payload: audio)
       transcriber = Object.new
@@ -252,7 +266,7 @@ module Dms
 
       conversation.reload
       assert_equal "Multan", conversation.instagram_contact.city
-      assert_equal "ready", conversation.lead_level
+      assert_equal "ready", conversation.open_lead.stage
       assert conversation.handoff_active?
     end
 
@@ -408,7 +422,8 @@ module Dms
       reply = conversation.instagram_messages.outbound_scope.last.content
       assert reply.start_with?("Here are the prices on the website:\n• Matte Lipstick: £34.00 (£28.33 + £5.67 UK VAT)\n")
       assert_includes reply, "Our team will send you the final price in rupees, with shipping to Pakistan.\n\nGreat! Would you like to order it?"
-      assert_equal [ "34.00" ], conversation.reload.conversation_state["custom_order_prices"].map { |price| price["amount"] }
+      item = conversation.reload.open_lead.customer_items.sole
+      assert_equal [ "Matte Lipstick", BigDecimal("34"), "GBP", "custom" ], [ item.name, item.price, item.currency, item.order_type ]
     ensure
       TestProductPages::PAGES.clear
     end
@@ -419,11 +434,13 @@ module Dms
       run_turn(conversation, "how much?", facts: { "language" => "english", "photo_item" => "Leather Tote", "photo_price" => "£45", "photo_currency" => "GBP" })
       reply = conversation.instagram_messages.outbound_scope.last.content
       assert reply.start_with?("Here are the prices on the website:\n• Leather Tote: £45.00 (£37.50 + £7.50 UK VAT)\n")
-      assert_equal [ "screenshot" ], conversation.reload.conversation_state["custom_order_prices"].map { |price| price["source"] }
+      tote = conversation.reload.open_lead.customer_items.sole
+      assert_equal [ "screenshot", BigDecimal("45") ], [ tote.source, tote.price ]
 
       run_turn(conversation, "and this?", facts: { "language" => "english", "photo_item" => "Wallet", "photo_price" => "37000", "photo_currency" => "PKR" })
       assert_equal "Sure!", conversation.instagram_messages.outbound_scope.last.content
-      assert_equal 1, conversation.reload.conversation_state["custom_order_prices"].size
+      wallet = conversation.reload.open_lead.customer_items.find_by!(name: "Wallet")
+      assert_equal [ BigDecimal("37000"), "PKR", "Rs 37,000" ], [ wallet.price, wallet.currency, wallet.price_text ]
     end
 
     test "a link whose price can't be read asks for a screenshot" do
@@ -434,7 +451,7 @@ module Dms
 
       reply = conversation.instagram_messages.outbound_scope.last.content
       assert reply.start_with?("I couldn't read the price on the blocked.example.co.uk link. Please send a screenshot that shows the price.\n\nSure!")
-      assert_empty conversation.reload.conversation_state["custom_order_prices"]
+      assert_nil conversation.reload.open_lead.customer_items.sole.price
     end
 
     test "answers one abusive message, then stays quiet until a normal one" do
@@ -447,58 +464,6 @@ module Dms
       run_turn(conversation, "sorry, do you sell bags?")
       assert_equal 2, conversation.instagram_messages.outbound_scope.count
       assert_not conversation.reload.conversation_state["inappropriate_quiet"]
-    end
-
-    test "hydrates missing conversation details from saved contact details before planning" do
-      conversation = create_conversation!
-      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Karachi")
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "proceed"
-      )
-      state = InstagramConversation.default_conversation_state.merge(
-        "customer_details" => {
-          "phone" => nil,
-          "city" => nil,
-          "size" => nil
-        }
-      )
-
-      hydrated = ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
-        :state_with_contact_details,
-        state
-      )
-
-      assert_equal "+923000000000", hydrated.dig("customer_details", "phone")
-      assert_equal "Karachi", hydrated.dig("customer_details", "city")
-    end
-
-    test "keeps existing conversation details when hydrating from contact" do
-      conversation = create_conversation!
-      conversation.instagram_contact.update!(phone_number: "+923009999999", city: "Lahore")
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "proceed"
-      )
-      state = InstagramConversation.default_conversation_state.merge(
-        "customer_details" => {
-          "phone" => "+923000000000",
-          "city" => "Karachi",
-          "size" => nil
-        }
-      )
-
-      hydrated = ProcessAiTurn.new(inbound_message: inbound, account: connected_account).send(
-        :state_with_contact_details,
-        state
-      )
-
-      assert_equal "+923000000000", hydrated.dig("customer_details", "phone")
-      assert_equal "Karachi", hydrated.dig("customer_details", "city")
     end
 
     test "failed send keeps the failure on record and leaves the message for the next turn" do
@@ -524,8 +489,8 @@ module Dms
 
     test "failed send keeps a handoff that the team was already emailed about" do
       conversation = create_conversation!
-      conversation.update!(conversation_state: ready_for_handoff_state)
-      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "yes i want to order")
+      ready_but_for!(conversation, nil)
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "yes please")
 
       assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
 
@@ -577,14 +542,14 @@ module Dms
       end
     end
 
-    def ready_for_handoff_state
-      InstagramConversation.default_conversation_state.merge(
-        "conversation_kind" => "product_intake",
-        "product_reference_type" => "external_link",
-        "product_reference_value" => "https://www.example.co.uk/item",
-        "buyer_intent_strength" => "strong",
-        "customer_details" => { "phone" => "+923000000000", "city" => "Karachi", "size" => nil }
-      )
+    # A wanted item and every detail except the one named, if any.
+    def ready_but_for!(conversation, missing)
+      details = { phone_number: "+923000000000", city: "Karachi", address: "House 1, Street 2" }.except(missing == :phone ? :phone_number : missing)
+      conversation.instagram_contact.update!(details)
+      lead = conversation.open_lead!
+      lead.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: 1,
+        source: "link", order_type: "custom", url: "https://www.example.co.uk/item", status: "wants")
+      lead.update!(stage: "contactable")
     end
 
     def create_conversation!

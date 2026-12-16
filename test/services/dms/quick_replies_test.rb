@@ -46,21 +46,28 @@ module Dms
       reply = tap!(@conversation, button)
 
       assert_equal Dms::QuickReplyAction::REPLIES.dig("english", "phone_and_city"), reply.content
-      assert_equal "interested", @conversation.reload.lead_level
+      assert_equal "wants", @conversation.reload.open_lead.customer_items.sole.status
+      assert_equal "interested", @conversation.open_lead.stage
       assert_equal 1, @conversation.conversation_state.dig("ask_counts", "phone")
     end
 
-    test "tapping a city saves it, and with a product and phone the lead is ready" do
-      @conversation.update!(conversation_state: @conversation.conversation_state.merge(
-        "product_reference_type" => "text_reference", "product_reference_value" => "red bag", "buyer_intent_strength" => "strong",
-        "customer_details" => { "phone" => "+923000000000" }
-      ))
+    test "tapping a city saves it, then the address is asked for, and with it the lead is ready" do
+      @conversation.instagram_contact.update!(phone_number: "+923000000000")
+      lead = @conversation.open_lead!
+      lead.customer_items.create!(instagram_contact: @conversation.instagram_contact, instagram_conversation: @conversation, number: 1,
+        source: "description", name: "red bag", status: "wants")
 
       reply = tap!(@conversation, DmQuickReply.find_by!(value: "Lahore"))
 
       assert_equal "Lahore", @conversation.reload.instagram_contact.city
-      assert_equal "ready", @conversation.lead_level
-      assert @conversation.handoff_active?
+      assert reply.content.start_with?(Dms::QuickReplyAction::REPLIES.dig("english", "address"))
+      assert_not @conversation.handoff_active?
+
+      @conversation.instagram_contact.update!(address: "House 1, Street 2")
+      reply = tap!(@conversation, DmQuickReply.find_by!(value: "Karachi"))
+
+      assert_equal "ready", lead.reload.stage
+      assert @conversation.reload.handoff_active?
       assert_nil reply.payload["quick_replies"]
     end
 

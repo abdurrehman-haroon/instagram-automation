@@ -5,8 +5,8 @@ module Instagram
     setup do
       connected_account
       @conversation = create_conversation!
-      @conversation.update!(conversation_state: { "language" => "roman_urdu", "product_reference_type" => "text_reference",
-        "product_reference_value" => "red leather bag", "customer_details" => { "phone" => "+923000000000" } })
+      @conversation.update!(conversation_state: { "language" => "roman_urdu" })
+      @conversation.instagram_contact.update!(phone_number: "+923000000000")
       create_dm!(@conversation, :customer, "mujhe yeh chahiye", at: 3.hours.ago)
       @reply = create_dm!(@conversation, :assistant, "Apna shehar bata dein?", at: 3.hours.ago)
     end

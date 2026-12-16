@@ -36,13 +36,12 @@ class InstagramConversation < ApplicationRecord
     needs_buyer_intent
     needs_phone
     needs_city
+    needs_address
     needs_size_or_variation
     ready_for_human
     handoff_active
     soft_closed
   ].freeze
-  # Lowest to highest. Each level is announced to the team once.
-  LEAD_LEVELS = %w[interested contactable ready].freeze
   CONVERSATION_KINDS = %w[product_intake faq other_page unclear].freeze
   PRODUCT_REFERENCE_TYPES_V2 = %w[external_link instagram_reference text_reference image_only none].freeze
   ROUTING_STATUSES = %w[
@@ -75,6 +74,7 @@ class InstagramConversation < ApplicationRecord
     "needs_buyer_intent" => "needs_buyer_intent",
     "needs_phone" => "needs_phone",
     "needs_city" => "needs_city",
+    "needs_address" => "needs_address",
     "needs_size_or_variation" => "needs_size_or_variation",
     "ready_for_human" => "ready_for_human",
     "handoff_active" => "handoff_active",
@@ -189,16 +189,6 @@ class InstagramConversation < ApplicationRecord
     open_lead || leads.create!(instagram_contact: instagram_contact)
   end
 
-  def raise_lead_level!(level)
-    return if LEAD_LEVELS.index(level) <= (LEAD_LEVELS.index(lead_level) || -1)
-
-    update!(lead_level: level)
-    # A ready lead is announced by the handoff email.
-    return if level == "ready"
-
-    ActiveRecord.after_all_transactions_commit { Instagram::LeadAlertJob.perform_later(id, level) }
-  end
-
   def activate_handoff!(reason: nil)
     attrs = { handoff_active: true }
     attrs[:handoff_at] = Time.current unless handoff_active? && handoff_at.present?
@@ -281,12 +271,14 @@ class InstagramConversation < ApplicationRecord
       (last_human_message_at.nil? || last_human_message_at < handoff_at)
   end
 
+  # The team has dealt with this visit. Its lead is closed, so the customer's next message opens a new one, and
+  # what was asked or refused starts over. Their items, details, language and the chat's history and summary stay.
   def reset_handoff_state!
-    reset_time = Time.current
-    latest_message_id = instagram_messages.maximum(:id)
+    open_lead&.close!
+    language = conversation_state["language"]
     attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil,
-      conversation_state: self.class.default_conversation_state,
-      started_at: reset_time, last_ai_processed_message_id: latest_message_id,
+      conversation_state: self.class.default_conversation_state.merge("language" => language || "unknown"),
+      last_ai_processed_message_id: instagram_messages.maximum(:id),
       lead_level: nil, follow_up_sent_at: nil }
 
     active_status = self.class.statuses.find_by(slug: "active")

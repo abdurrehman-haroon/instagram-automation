@@ -10,7 +10,7 @@ module Workflow
     DELIVERY = /\bdeliver\w*\b|ڈیلیوری/i
     # Fields that may be empty, which models sometimes fill with the word "null" instead.
     EMPTY_WORDS = /\A(?:null|none|n\/a)?\z/i
-    NULLABLE = %w[city size photo_item photo_price photo_currency product_reference image_description].freeze
+    NULLABLE = %w[city address size photo_item photo_price photo_currency new_item image_description].freeze
     POUNDS = /£\s?(\d{1,5}(?:,\d{3})*(?:\.\d{2})?)/
     OWN_CITY = /\b(?:i live|i'm in|i am in|i'm from|i am from|my city|my address|rehta|rehti|rehte|se hoon|se hun)\b|رہتا|رہتی/i
 
@@ -25,7 +25,10 @@ module Workflow
       price_from_reply
       return facts if text.blank?
 
-      facts["wants_to_buy"] = "unclear" if facts["wants_to_buy"] == "yes" && only_asks?
+      if facts["wants_to_buy"] == "yes" && only_asks?
+        facts["wants_to_buy"] = "unclear"
+        facts["wants_items"] = []
+      end
       facts["city"] = nil if facts["city"].present? && city_only_in_delivery_question?
       facts
     end

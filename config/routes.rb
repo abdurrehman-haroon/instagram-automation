@@ -19,7 +19,12 @@ Rails.application.routes.draw do
   get "permission-usage", to: "permission_usage#index"
 
   root "dashboard#index"
-  resources :leads, only: %i[index]
+  resources :leads do
+    post :close, on: :member
+    post :reopen, on: :member
+    resources :customer_items, path: "items", except: %i[index show]
+  end
+  resources :customers, only: %i[index show edit update destroy]
 
   namespace :oauth do
     get "meta/start", to: "meta#start", as: :meta_start
@@ -36,6 +41,7 @@ Rails.application.routes.draw do
     patch :activate_handoff, on: :member
     patch :resolve_handoff, on: :member
     patch :update_contact, on: :member
+    patch :update_summary, on: :member
   end
   resources :instagram_comments, only: %i[index show]
   resources :incoming_webhooks, only: %i[index show]

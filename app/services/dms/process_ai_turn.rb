@@ -68,7 +68,7 @@ module Dms
         mark_processed!(batch)
         return Result.new(status: :noop, last_message_id: batch.last_message_id)
       end
-      current_state = state_with_contact_details(conversation.conversation_state)
+      current_state = InstagramConversation.normalize_conversation_state(conversation.conversation_state)
       # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
       button = Dms::QuickReplyAction.button_for(batch)
       other_page = Dms::OtherPageRedirect.new(batch: batch, state: current_state)
@@ -85,8 +85,9 @@ module Dms
       business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
       post_details = button || to_other_page ? [] : Instagram::OwnPostDetails.new(account: account).call(batch.shared_content)
       link_prices = button || to_other_page ? [] : CustomOrders::LinkPrice.new.call(batch.external_product_links)
+      items = Leads::TurnItems.new(conversation: conversation, batch: batch, link_prices: link_prices)
       composer_result = if button
-        Dms::QuickReplyAction.new(button: button, state: current_state).call
+        Dms::QuickReplyAction.new(button: button, state: current_state, contact: conversation.instagram_contact, has_items: items.any?).call
       elsif to_other_page
         other_page.call
       else
@@ -94,6 +95,7 @@ module Dms
           conversation: conversation,
           batch: batch,
           state: current_state,
+          items: items,
           details: details,
           business_context: business_notes,
           post_details: post_details,
@@ -127,19 +129,23 @@ module Dms
         # The team may have replied while the AI was writing.
         next Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content)
 
-        resolver = Workflow::StateResolver.new(current_state: current_state, batch: batch, details: details, facts: facts)
-        new_state = resolver.call
+        contact = conversation.instagram_contact
+        phone_given = details["phone_number"].present?
+        sync_contact_details!(details: details, facts: facts)
+        lead = not_a_lead ? conversation.open_lead : items.record!(facts: facts, phone_given: phone_given)
+        lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given))
+        new_state = Workflow::StateResolver.new(current_state: current_state, details: details, facts: facts, lead: lead, contact: contact).call
         new_state["conversation_kind"] = "other_page" if for_other_page
-        new_state["custom_order_prices"] = remembered_prices(current_state, prices) unless not_a_lead
         before_turn = conversation.slice(:conversation_state, :status, :disposition)
         conversation.update!(conversation_state: new_state)
-        sync_contact_details!(state: new_state, details: details, facts: facts)
         conversation.apply_workflow_status!(state: new_state)
-        level = resolver.lead_level(new_state) unless not_a_lead
-        conversation.raise_lead_level!(level) if level
         route_to_human!(batch: batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
         route_to_human!(batch: batch, state: new_state, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
-        route_to_human!(batch: batch, state: new_state, reason: "ready_for_human_followup") if new_state["ready_for_human_followup"]
+        # The team is emailed once per lead, when it has everything they need.
+        if lead&.stage == "ready" && lead.emailed_at.nil?
+          route_to_human!(batch: batch, state: new_state, reason: "ready_for_human_followup")
+          lead.update!(emailed_at: Time.current)
+        end
 
         # They were already answered politely once; another such message gets no reply.
         if facts["inappropriate"] && current_state["inappropriate_quiet"]
@@ -162,7 +168,7 @@ module Dms
           next Result.new(status: :suppressed, last_message_id: batch.last_message_id)
         end
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
-        quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state).call
+        quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state, lead: lead).call
 
         begin
           Dms::Sender.new(account: account, conversation: conversation).call(
@@ -180,7 +186,8 @@ module Dms
         end
 
         mark_processed!(batch)
-        book_follow_up!(state: new_state) unless not_a_lead
+        book_follow_up!(state: new_state, lead: lead) unless not_a_lead
+        ActiveRecord.after_all_transactions_commit { Instagram::ChatSummaryJob.perform_later(conversation.id) }
 
         Result.new(status: :processed, last_message_id: batch.last_message_id)
       end
@@ -209,27 +216,14 @@ module Dms
       !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
     end
 
-    def state_with_contact_details(state)
-      hydrated = InstagramConversation.normalize_conversation_state(state).deep_dup
-      contact = conversation.instagram_contact
-      return hydrated if contact.blank?
-
-      details = hydrated.fetch("customer_details").deep_dup
-      details["phone"] ||= contact.phone_number.to_s.strip.presence
-      details["city"] ||= contact.city.to_s.strip.presence
-      hydrated["customer_details"] = details
-
-      InstagramConversation.normalize_conversation_state(hydrated)
-    end
-
     # Only after asking for something, or once a product came up. The job checks again before sending.
-    def book_follow_up!(state:)
+    def book_follow_up!(state:, lead:)
       settings = DmSetting.current
       return unless settings.follow_up_enabled
       return if conversation.handoff_active? || state["refused"].any? || state["inappropriate_quiet"]
 
-      minutes = if %w[phone city].include?(state["last_asked"]) then settings.follow_up_after_ask_minutes
-      elsif state["product_reference_value"].present? then settings.follow_up_after_product_minutes
+      minutes = if %w[phone city address].include?(state["last_asked"]) then settings.follow_up_after_ask_minutes
+      elsif lead&.customer_items&.any? then settings.follow_up_after_product_minutes
       end
       return if minutes.nil?
 
@@ -266,12 +260,6 @@ module Dms
       reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }.join(" ")
     end
 
-    # Every item priced so far in this chat, newest last, for the team's summary.
-    def remembered_prices(state, prices)
-      found = prices.select { |price| price["found"] }
-      (state["custom_order_prices"].to_a + found).reverse.uniq { |price| price["link"] || price.values_at("name", "amount") }.reverse.last(10)
-    end
-
     def mark_processed!(batch)
       conversation.update!(last_ai_processed_message_id: batch.last_message_id)
     end
@@ -304,16 +292,19 @@ module Dms
       sent_last_hour >= DmSetting.current.ai_replies_per_hour
     end
 
-    def sync_contact_details!(state:, details:, facts:)
+    # What the customer has just told us replaces what was saved: they may have moved, or be ordering for someone else.
+    def sync_contact_details!(details:, facts:)
       contact = conversation.instagram_contact
-      return if contact.blank?
+      attrs = {
+        phone_number: details["phone_number"].presence,
+        city: details["city_value"].presence || facts["city"].presence,
+        address: facts["address"].presence,
+        language: facts["language"].presence_in(InstagramContact::LANGUAGES)
+      }.compact.reject { |field, value| contact.public_send(field) == value }
+      return if attrs.empty?
 
-      phone = details["phone_number"].presence || contact.phone_number.presence || state.dig("customer_details", "phone")
-      # A city the customer has just given replaces the saved one.
-      city = details["city_value"].presence || facts["city"].presence || contact.city.presence
-      attrs = { phone_number: phone, city: city }.compact.reject { |field, value| contact.public_send(field) == value }
-
-      contact.update!(attrs) if attrs.any?
+      attrs[:details_updated_at] = Time.current if attrs.except(:language).any?
+      contact.update!(attrs)
     end
 
     def route_to_human!(batch:, state:, reason:)

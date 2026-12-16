@@ -1,0 +1,166 @@
+module Leads
+  # The items of the chat's open lead, plus the new ones in the messages being answered.
+  #
+  # Links and shared posts in these messages are numbered before the AI is called, so it can say which item each
+  # message is about. One more number is kept for an item the AI finds in a photo or a description. After the AI
+  # has answered, record! saves the new items and what the customer wants or declined.
+  class TurnItems
+    Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :description, :message, keyword_init: true)
+
+    # Our own posts and stories are in stock; "reply" is only the message being replied to.
+    SHARED_TYPES = %w[post story ad].freeze
+    ORDER_TYPE_TEXT = { "custom" => "custom order from a UK website", "in_stock" => "in stock (our post)", "unknown" => "order type unknown" }.freeze
+    EARLIER_ITEMS = 8
+
+    attr_reader :lead
+
+    def initialize(conversation:, batch:, link_prices: [])
+      @conversation = conversation
+      @batch = batch
+      @link_prices = link_prices
+      @lead = conversation.open_lead
+    end
+
+    def existing
+      @existing ||= lead ? lead.customer_items.to_a : []
+    end
+
+    def pending
+      @pending ||= begin
+        number = (existing.map(&:number).max || 0)
+        (pending_links + pending_posts).each { |item| item.number = (number += 1) }
+      end
+    end
+
+    # For an item read from a photo or described in words.
+    def spare_number
+      ([ *existing.map(&:number), *pending.map(&:number) ].max || 0) + 1
+    end
+
+    def any?
+      existing.any? || pending.any?
+    end
+
+    def wanted?
+      existing.any?(&:wants?)
+    end
+
+    # What the AI sees about the items, one line each.
+    def prompt_lines
+      lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, item.variant, item.status) }
+      lines += pending.map { |item| line(item.number, item.name || item.url || "our post", money(item.price, item.currency), item.order_type, nil, "new in these messages") }
+      lines << "#{spare_number}. (for an item in a photo or described in these messages, if there is one)"
+      lines
+    end
+
+    def earlier_lines
+      contact.customer_items.where.not(lead_id: lead&.id).or(contact.customer_items.where(lead_id: nil))
+        .newest_first.limit(EARLIER_ITEMS).map do |item|
+        "- #{item.label}#{" #{item.price_text}" if item.price}: #{item.status}, #{item.created_at.to_date.to_fs(:long)}"
+      end
+    end
+
+    # Saves the new items and the customer's choices. Opens a lead once there is an item or a number to follow up.
+    def record!(facts:, phone_given:)
+      found = found_items(facts)
+      return lead if found.empty? && existing.empty? && !phone_given
+
+      @lead ||= conversation.open_lead!
+      created = found.map { |item| create_item(item) }
+      items = (existing + created).index_by(&:number)
+
+      wants = facts["wants_items"].to_a.filter_map { |number| items[number] }
+      declined = facts["declined_items"].to_a.filter_map { |number| items[number] }
+      # "I want this" or a phone number without saying which: the newest item.
+      if wants.empty? && (facts["wants_to_buy"] == "yes" || phone_given) && items.values.none?(&:wants?)
+        wants = [ (created.presence || items.values).max_by(&:number) ].compact
+      end
+      (wants - declined).each { |item| item.update!(status: "wants") unless item.status == "ordered" }
+      declined.each { |item| item.update!(status: "declined") unless item.status == "ordered" }
+      if facts["size"].present?
+        target = wants.last || created.last
+        target&.update!(variant: facts["size"])
+      end
+      lead.customer_items.reset
+      lead
+    end
+
+    private
+
+    attr_reader :batch, :conversation, :link_prices
+
+    def contact
+      conversation.instagram_contact
+    end
+
+    def line(number, label, price, order_type, variant, status)
+      details = [ price, ORDER_TYPE_TEXT[order_type], variant, status ].compact_blank.join(", ")
+      "#{number}. #{label.to_s.truncate(120)} (#{details})"
+    end
+
+    def money(price, currency)
+      return if price.nil?
+
+      currency == "GBP" ? format("£%.2f", price) : "Rs #{price.to_i}"
+    end
+
+    def pending_links
+      known = existing.filter_map(&:url)
+      Array(batch.external_product_links).reject { |link| known.include?(link) }.map do |link|
+        price = Array(link_prices).find { |found| found["link"] == link && found["found"] }
+        Pending.new(source: "link", order_type: "custom", url: link, name: price&.dig("name"),
+          price: price&.dig("amount"), currency: price&.dig("currency"), message: message_with { |m| Array(m.payload["external_product_links"]).include?(link) })
+      end
+    end
+
+    def pending_posts
+      known = existing.filter_map(&:media_id)
+      Array(batch.shared_content).filter_map do |shared|
+        shared = shared.to_h.stringify_keys
+        media_id = shared["media_id"].presence
+        next if media_id.nil? || known.include?(media_id) || SHARED_TYPES.exclude?(shared["content_type"].to_s)
+
+        known << media_id
+        Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: shared["title"].presence,
+          message: message_with { |m| Array(m.payload["shared_content"]).any? { |c| c.is_a?(Hash) && c["media_id"] == media_id } })
+      end
+    end
+
+    # The pending ones, then one read from a photo or described, unless the lead already has it by name.
+    def found_items(facts)
+      items = pending.dup
+      names = (existing.filter_map(&:name) + items.filter_map(&:name)).map(&:downcase)
+      if facts["photo_item"].present? && names.exclude?(facts["photo_item"].downcase)
+        currency = facts["photo_currency"].presence_in(CustomerItem::CURRENCIES)
+        items << Pending.new(number: spare_number, source: "screenshot", order_type: "custom", name: facts["photo_item"],
+          price: (facts["photo_price"] if currency), currency: currency, description: facts["image_description"],
+          message: message_with { |m| m.image_urls.any? })
+      elsif facts["new_item"].present? && pending.empty? && names.exclude?(facts["new_item"].downcase)
+        items << Pending.new(number: spare_number, source: "description", order_type: "unknown", name: facts["new_item"], message: batch.latest_message)
+      end
+      items
+    end
+
+    def create_item(item)
+      lead.customer_items.create!(
+        instagram_contact: contact, instagram_conversation: conversation, first_message: item.message || batch.latest_message,
+        number: item.number, source: item.source, order_type: item.order_type, name: item.name, url: item.url,
+        media_id: item.media_id, price: decimal(item.price), currency: item.currency,
+        description: item.description
+      )
+    end
+
+    def decimal(value)
+      number = value.to_s[/\d[\d,]*(?:\.\d+)?/]
+      return if number.nil?
+
+      BigDecimal(number.delete(","))
+    rescue ArgumentError
+      nil
+    end
+
+    def message_with(&block)
+      Array(batch.messages).find(&block)
+    end
+  end
+end

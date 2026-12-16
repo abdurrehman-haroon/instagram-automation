@@ -1,5 +1,5 @@
 class InstagramConversationsController < ApplicationController
-  before_action :set_instagram_conversation, only: %i[show reset update_status activate_handoff resolve_handoff update_contact]
+  before_action :set_instagram_conversation, only: %i[show reset update_status activate_handoff resolve_handoff update_contact update_summary]
 
   def index
     @statuses = InstagramConversation.all_statuses
@@ -11,6 +11,7 @@ class InstagramConversationsController < ApplicationController
   end
 
   def show
+    @lead = @instagram_conversation.open_lead || @instagram_conversation.leads.newest_first.first
     @messages = @instagram_conversation.instagram_messages.includes(:status, :disposition).recent_first.limit(300)
     @status_transitions = @instagram_conversation.status_transitions.includes(:from_status, :to_status, :from_disposition, :to_disposition).order(created_at: :desc).limit(100)
     @statuses = InstagramConversation.all_statuses
@@ -19,7 +20,7 @@ class InstagramConversationsController < ApplicationController
 
   def reset
     @instagram_conversation.reset_handoff_state!
-    redirect_to instagram_conversation_path(@instagram_conversation), notice: "Conversation AI state was reset."
+    redirect_to instagram_conversation_path(@instagram_conversation), notice: "Visit ended. The customer's next message opens a new lead."
   end
 
   def update_status
@@ -63,6 +64,13 @@ class InstagramConversationsController < ApplicationController
     end
   end
 
+  # The team can correct the summary; the AI carries on from what they wrote.
+  def update_summary
+    summary = params.dig(:instagram_conversation, :summary).to_s.strip.presence
+    @instagram_conversation.update!(summary: summary, summary_updated_at: Time.current)
+    redirect_to instagram_conversation_path(@instagram_conversation), notice: summary ? "Summary saved." : "Summary cleared."
+  end
+
   private
 
   def set_instagram_conversation
@@ -92,6 +100,6 @@ class InstagramConversationsController < ApplicationController
   end
 
   def contact_params
-    params.require(:instagram_contact).permit(:name, :phone_number, :city)
+    params.require(:instagram_contact).permit(:name, :phone_number, :city, :address, :language)
   end
 end

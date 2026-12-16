@@ -7,17 +7,20 @@ module Ai
 
     LANGUAGES = %w[english urdu roman_urdu other].freeze
     WANTS_TO_BUY = %w[yes no unclear].freeze
-    REFUSED = %w[none phone city purchase].freeze
-    ASKED = %w[none product phone city other].freeze
+    REFUSED = %w[none phone city address purchase].freeze
+    ASKED = %w[none product more_items phone city address other].freeze
 
     TEXT = { type: "string" }.freeze
     OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze
+    ITEM_NUMBERS = { type: "array", items: { type: "integer" } }.freeze
 
     PROPERTIES = {
       reply_text: TEXT,
       language: { type: "string", enum: LANGUAGES },
-      product_reference: OPTIONAL_TEXT,
+      new_item: OPTIONAL_TEXT,
       wants_to_buy: { type: "string", enum: WANTS_TO_BUY },
+      wants_items: ITEM_NUMBERS,
+      declined_items: ITEM_NUMBERS,
       refused: { type: "string", enum: REFUSED },
       asked: { type: "string", enum: ASKED },
       wants_human: { type: "boolean" },
@@ -25,6 +28,7 @@ module Ai
       other_page: { type: "boolean" },
       existing_order: { type: "boolean" },
       city: OPTIONAL_TEXT,
+      address: OPTIONAL_TEXT,
       size: OPTIONAL_TEXT,
       image_description: OPTIONAL_TEXT,
       photo_item: OPTIONAL_TEXT,
@@ -44,9 +48,9 @@ module Ai
     # Facts for a fixed reply sent without the AI: nothing learned about the customer.
     def self.neutral_facts(language)
       {
-        "language" => language, "product_reference" => nil, "wants_to_buy" => "unclear", "refused" => "none",
+        "language" => language, "new_item" => nil, "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
         "asked" => "none", "wants_human" => false, "inappropriate" => false, "other_page" => false,
-        "existing_order" => false, "city" => nil, "size" => nil, "image_description" => nil,
+        "existing_order" => false, "city" => nil, "address" => nil, "size" => nil, "image_description" => nil,
         "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
     end
@@ -61,15 +65,19 @@ module Ai
         "reply_text" => reply_text,
         "facts" => {
           "language" => LANGUAGES.include?(payload["language"]) ? payload["language"] : "other",
-          "product_reference" => payload["product_reference"].to_s.squish.presence,
+          "new_item" => payload["new_item"].to_s.squish.truncate(80).presence,
           "wants_to_buy" => WANTS_TO_BUY.include?(payload["wants_to_buy"]) ? payload["wants_to_buy"] : "unclear",
-          "refused" => REFUSED.include?(payload["refused"]) ? payload["refused"] : "none",
+          "wants_items" => item_numbers(payload["wants_items"]),
+          "declined_items" => item_numbers(payload["declined_items"]),
+          # Next to the list fields, models sometimes answer ["phone"] instead of "phone".
+          "refused" => Array(payload["refused"]).find { |value| REFUSED.include?(value) } || "none",
           "asked" => ASKED.include?(payload["asked"]) ? payload["asked"] : "none",
           "wants_human" => payload["wants_human"] == true,
           "inappropriate" => payload["inappropriate"] == true,
           "other_page" => payload["other_page"] == true,
           "existing_order" => payload["existing_order"] == true,
           "city" => payload["city"].to_s.squish.presence,
+          "address" => payload["address"].to_s.squish.truncate(300).presence,
           "size" => payload["size"].to_s.squish.presence,
           "image_description" => payload["image_description"].to_s.squish.truncate(200).presence,
           "photo_item" => payload["photo_item"].to_s.squish.truncate(80).presence,
@@ -79,6 +87,10 @@ module Ai
       }
     rescue JSON::ParserError => e
       raise InvalidOutputError, "AI output is not JSON: #{e.message}"
+    end
+
+    def self.item_numbers(value)
+      Array(value).filter_map { |number| Integer(number, exception: false) }.select(&:positive?).uniq.first(10)
     end
   end
 end

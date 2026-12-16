@@ -11,18 +11,21 @@ module Instagram
         "phone_and_city" => "Just checking in, are you still interested? Send your WhatsApp number and city whenever you're ready, and our team will take it from there.",
         "phone" => "Just checking in, are you still interested? Send your WhatsApp number whenever you're ready, and our team will take it from there.",
         "city" => "Just checking in, are you still interested? Tell us your city whenever you're ready, and our team will take it from there.",
+        "address" => "Just checking in, are you still interested? Send your full delivery address whenever you're ready, and our team will take it from there.",
         "nothing" => "Just checking in, are you still interested? Our team is happy to help whenever you're ready."
       },
       "roman_urdu" => {
         "phone_and_city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna WhatsApp number aur shehar bhej dein, hamari team aage dekh legi.",
         "phone" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna WhatsApp number bhej dein, hamari team aage dekh legi.",
         "city" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna shehar bata dein, hamari team aage dekh legi.",
+        "address" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon apna poora delivery address bhej dein, hamari team aage dekh legi.",
         "nothing" => "Bas check kar rahe thay, kya aap abhi bhi interested hain? Jab ready hon hamari team madad ke liye hazir hai."
       },
       "urdu" => {
         "phone_and_city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا واٹس ایپ نمبر اور شہر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
         "phone" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا واٹس ایپ نمبر بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
         "city" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا شہر بتا دیں، ہماری ٹیم آگے دیکھ لے گی۔",
+        "address" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب تیار ہوں تو اپنا پورا ڈیلیوری ایڈریس بھیج دیں، ہماری ٹیم آگے دیکھ لے گی۔",
         "nothing" => "صرف یاد دہانی کے لیے، کیا آپ اب بھی دلچسپی رکھتے ہیں؟ جب آپ تیار ہوں، ہماری ٹیم مدد کے لیے حاضر ہے۔"
       }
     }.freeze
@@ -47,7 +50,7 @@ module Instagram
 
         state = conversation.conversation_state
         Dms::Sender.new(conversation: conversation).call(
-          reply_text: message_for(state),
+          reply_text: message_for(conversation.instagram_contact, state),
           metadata: { "follow_up" => true },
           message_type: "follow_up"
         )
@@ -85,11 +88,11 @@ module Instagram
       morning <= now ? morning + 1.day : morning
     end
 
-    def message_for(state)
-      details = state["customer_details"]
-      missing = if details["phone"].blank? && details["city"].blank? then "phone_and_city"
-      elsif details["phone"].blank? then "phone"
-      elsif details["city"].blank? then "city"
+    def message_for(contact, state)
+      missing = if contact.phone_number.blank? && contact.city.blank? then "phone_and_city"
+      elsif contact.phone_number.blank? then "phone"
+      elsif contact.city.blank? then "city"
+      elsif contact.address.blank? then "address"
       else "nothing"
       end
 

@@ -8,6 +8,7 @@ class Lead < ApplicationRecord
   has_many :customer_items, -> { order(:number) }, dependent: :nullify, inverse_of: :lead
 
   validates :stage, inclusion: { in: STAGES }
+  validate :one_open_lead_per_chat
 
   scope :open, -> { where(closed_at: nil) }
   scope :closed, -> { where.not(closed_at: nil) }
@@ -27,11 +28,36 @@ class Lead < ApplicationRecord
     update!(closed_at: Time.current) if open?
   end
 
+  # Ready needs everything the team asks for: the items, a number to call, the city and the delivery address.
+  # A number counts on its own when the customer gave it in this visit.
+  def stage_for(contact, phone_given: false)
+    wanted = customer_items.any?(&:wants?)
+    phone = contact.phone_number.present?
+    return "ready" if wanted && phone && contact.city.present? && contact.address.present?
+    return "contactable" if phone && (wanted || phone_given)
+    return "interested" if wanted
+
+    "browsing"
+  end
+
+  def title
+    "Lead ##{id}"
+  end
+
   def wanted_items
     customer_items.select(&:wants?)
   end
 
   def next_item_number
     (customer_items.maximum(:number) || 0) + 1
+  end
+
+  private
+
+  def one_open_lead_per_chat
+    return unless open? && instagram_conversation_id
+
+    others = Lead.open.where(instagram_conversation_id: instagram_conversation_id).where.not(id: id)
+    errors.add(:base, "This chat already has an open lead. Close it first.") if others.exists?
   end
 end

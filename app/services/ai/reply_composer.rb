@@ -17,7 +17,7 @@ module Ai
     # Keep this identical between customers: Groq caches the start of a prompt, at half price.
     SYSTEM_PROMPT = <<~TEXT.freeze
       You answer the DMs of an Instagram shop. Be warm, natural and brief: usually one or two sentences.
-      Help the customer. When they want something, collect the product, their WhatsApp number and their city for the team.
+      Help the customer. When they want something, collect the items they want, their WhatsApp number, their city and their full delivery address for the team.
       When asking for the number, ask for their WhatsApp number; any number they give counts as phone.
 
       How to talk
@@ -27,17 +27,19 @@ module Ai
       - Answer what was asked first. Small talk is fine; then steer back gently.
       - Ask at most one question, and only when it helps.
       - Never ask for something already known, or that they refused. If they refuse, accept it and keep helping.
-      - Ask for phone or city only if may_ask allows it.
-      - Ask for phone or city only once they want to go ahead.
+      - Ask for phone, city or address only if may_ask allows it, and only once they want to go ahead. Ask for one or two at a time.
       - A product is a link, a shared post or story, or a clear description of an item. If unclear, ask which item they mean. A photo alone is not enough to say what it is.
       - If "our post says" gives a price, tell it when asked, and say the team will confirm it is still available.
       - Custom orders need a product link. Links from UK websites are preferred.
-      - order_type says how their item is ordered. Custom orders and in-stock items have different delivery times and return rules: give only the business_context answer for that kind. If order_type is unknown and it matters, ask which item they mean.
+      - items lists what they asked about in this visit, by number, each saying whether it is a custom order from a UK website or in stock. Custom orders and in-stock items have different delivery times and return rules: give only the business_context answer for that kind. If it is unknown and it matters, ask.
+      - "this" or "it" means the item they sent last, unless the history says otherwise. If it is still unclear which item they mean, ask.
+      - earlier items are from their past visits: use them to understand "the same one" or "like last time".
+      - When they first want an item and may_ask has more_items yes, ask once whether they would like anything else, before asking for their details.
       - Never say we have, carry or don't have an item, or that it is in stock. Only our posts and highlights show stock; for any other item say the team can order it from the UK.
       - When an amount depends on the city, use the one for their city; a city that business_context does not name gets the amount for all other cities.
       - If "our price check" was sent before your reply, it already gives the prices and says the team will send the price in rupees, or asks for a screenshot or a UK link. Don't repeat any of that or change a price. Just continue, for example ask if they want to order.
       - Ask about size or colour only if they raise it or the item clearly needs it.
-      - When product, phone and city are all known, say the team will follow up, and ask them to send their full delivery address here. Ask nothing else.
+      - When they want an item and number, city and address are all known, say the team will follow up. Ask nothing else.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
 
       Never
@@ -49,23 +51,28 @@ module Ai
 
       Report about the new messages, in the same object
       - language: roman_urdu means Urdu written in English letters; urdu means Urdu script.
-      - product_reference: the item they mean in a few words, or null.
+      - new_item: an item they describe in words that is not in items, in a few words, or null. A link, post or photo is already listed.
+      - wants_items: the numbers of the items they want to order, from items; [] if none or unclear.
+      - declined_items: the numbers of the items they say they don't want; [] if none.
       - wants_to_buy: yes if they say they want, need or will order an item ("I want this", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
-      - refused: what they just declined to give or do, else none.
+      - refused: one word, phone, city, address or purchase, when these messages decline to give or do it, even if you asked
+        something else, else none.
       - asked: what your reply asks the customer for, else none.
       - wants_human: true only if they ask for a person.
       - inappropriate: true if the new messages are abusive or sexual.
       - existing_order: true if they ask about an order they already placed or paid for: where it is, when it arrives, their balance, or whether a payment arrived.
       - other_page: true if the item they ask about is one of other_page_topics or the same kind of thing (in any language), which another of our pages sells.
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.
+      - address: the full delivery address they gave in the new messages, as written, else null.
     TEXT
 
     # How often to ask stop_if while the model writes.
     STOP_CHECK_EVERY = 0.5
 
     # stop_if is asked while the model writes; when it says yes, call gives up and returns nil.
-    def initialize(conversation:, batch:, state:, details:, business_context:, post_details: [], link_prices: [], stop_if: -> { false })
+    def initialize(conversation:, batch:, state:, details:, business_context:, items: nil, post_details: [], link_prices: [], stop_if: -> { false })
       @stop_if = stop_if
+      @items = items || Leads::TurnItems.new(conversation: conversation, batch: batch)
       @post_details = post_details
       @link_prices = link_prices
       @conversation = conversation
@@ -104,7 +111,7 @@ module Ai
 
     private
 
-    attr_reader :batch, :business_context, :conversation, :details, :link_prices, :model, :post_details, :settings,
+    attr_reader :batch, :business_context, :conversation, :details, :items, :link_prices, :model, :post_details, :settings,
       :state, :stop_if, :text_models, :vision_models
 
     # The model takes seconds, and the customer may send the photo their question was about meanwhile. So the
@@ -220,20 +227,22 @@ module Ai
     end
 
     def build_user_prompt
-      phone_known = details["phone_number"].present? || state.dig("customer_details", "phone").present?
-      city = details["city_value"].presence || state.dig("customer_details", "city")
-
       <<~TEXT
         known:
-        product: #{known_product}
-        order_type: #{order_type}
-        phone: #{phone_known ? "given" : "missing"}
-        city: #{city.presence || "missing"}
-        wants_to_buy: #{state["buyer_intent_strength"] == "strong" ? "yes" : "not yet"}
+        customer: #{customer_known}
         refused: #{Array(state["refused"]).join(", ").presence || "nothing"}
         may_ask: #{may_ask}
         other_page_topics: #{other_page_topics}
         reply_language: #{reply_language}
+
+        items (this visit):
+        #{items.prompt_lines.join("\n")}
+
+        earlier items:
+        #{items.earlier_lines.join("\n").presence || "- none"}
+
+        summary of older messages:
+        #{conversation.summary.presence || "- none"}
 
         history:
         #{history}
@@ -243,26 +252,21 @@ module Ai
       TEXT
     end
 
+    def contact
+      conversation.instagram_contact
+    end
+
+    def customer_known
+      phone = details["phone_number"].presence || contact.phone_number.presence
+      city = details["city_value"].presence || contact.city.presence
+      "number #{phone ? "given" : "missing"}, city #{city || "missing"}, address #{contact.address.present? ? "given" : "missing"}"
+    end
+
     # A photo with no words says nothing about the language, so the chat's language is kept.
     def reply_language
       guess = Dms::MessageLanguage.guess(batch.messages.filter_map(&:customer_text).join(" "))
-      guess || state["language"].presence&.then { |language| language unless language == "unknown" } || "unknown"
-    end
-
-    # Our own posts are in stock; a UK link or a screenshot of a product page is a custom order.
-    # An item sent with these messages is not in the state yet, so it is looked at first.
-    def order_type
-      return "custom order from a UK website" if batch.external_product_links.any?
-      return "in-stock (our post)" if post_details.any?
-
-      case state["product_reference_type"]
-      when "instagram_reference" then "in-stock (our post)"
-      when "external_link" then "custom order from a UK website"
-      when "text_reference"
-        state.dig("product_reference_metadata", "source") == "screenshot" ? "custom order from a UK website" : "unknown"
-      else
-        "unknown"
-      end
+      known = [ state["language"], contact.language ].find { |language| language.present? && language != "unknown" }
+      guess || known || "unknown"
     end
 
     def other_page_topics
@@ -271,28 +275,15 @@ module Ai
       settings.other_page_topics.compact_blank.join(", ").presence || "none"
     end
 
-    # Code decides when to stop asking: twice is enough, and a refusal ends it.
+    # Code decides when to stop asking: twice is enough, and a refusal ends it. "Anything else?" is asked once,
+    # when they first want an item and before their details.
     def may_ask
-      %w[phone city].map do |detail|
+      details = %w[phone city address].map do |detail|
         allowed = Array(state["refused"]).exclude?(detail) && state.dig("ask_counts", detail).to_i < MAX_ASKS
         "#{detail} #{allowed ? "yes" : "no"}"
-      end.join(", ")
-    end
-
-    def known_product
-      case state["product_reference_type"]
-      when "instagram_reference"
-        "an Instagram #{state.dig("product_reference_metadata", "content_type") || "post"} of ours"
-      when "external_link"
-        link = state["product_reference_value"].to_s
-        # A link already priced is named, so the model knows which item it is.
-        name = Array(state["custom_order_prices"]).find { |price| price["link"] == link }&.dig("name")
-        [ name, link ].compact.join(" ").truncate(HISTORY_LINE_LENGTH)
-      when "text_reference"
-        state["product_reference_value"].to_s.truncate(HISTORY_LINE_LENGTH)
-      else
-        "unknown"
       end
+      more = state.dig("ask_counts", "more_items").to_i.zero? && contact.phone_number.blank?
+      [ *details, "more_items #{more ? "yes" : "no"}" ].join(", ")
     end
 
     # Both sides of the conversation before the messages being answered now.

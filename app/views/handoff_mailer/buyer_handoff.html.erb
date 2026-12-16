@@ -21,43 +21,29 @@
               </div>
             </td>
             <td valign="top" width="50%" style="padding-left:12px;">
-              <% reference = @summary["product_reference"] || {} %>
-              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Product Reference</div>
-              <div style="margin-top:8px;border:1px solid #d7e0ee;border-radius:12px;background:#f8fbff;overflow:hidden;">
-                <div style="padding:12px 14px;background:#eef5ff;border-bottom:1px solid #d7e0ee;">
-                  <span style="display:inline-block;padding:5px 9px;border-radius:999px;background:#0b1f3f;color:#ffffff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;"><%= reference["route_label"] || "Product Reference" %></span>
-                </div>
-                <% if reference["preview_url"].present? %>
-                  <div style="padding:12px 14px 0;">
-                    <img src="<%= reference["preview_url"] %>" alt="Product reference preview" style="display:block;width:100%;max-width:260px;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid #d7e0ee;background:#ffffff;">
+              <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Items</div>
+              <% items = Array(@summary["items"]) %>
+              <% if items.empty? %>
+                <div style="margin-top:8px;font-size:14px;">None identified</div>
+              <% end %>
+              <% items.each do |item| %>
+                <div style="margin-top:8px;padding:10px 12px;border:1px solid #d7e0ee;border-radius:10px;background:#f8fbff;font-size:14px;line-height:1.6;">
+                  <div>
+                    <strong>#<%= item["number"] %> <%= item["name"] %></strong>
+                    <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;<%= item["status"] == "wants" ? "background:#def7e5;color:#0b6b36;" : "background:#eef1f6;color:#4d5f7a;" %>"><%= item["status"] %></span>
                   </div>
-                <% end %>
-                <div style="padding:12px 14px;font-size:14px;line-height:1.6;">
-                  <div style="font-weight:700;color:#14233c;"><%= reference["primary_text"] || @summary["product"] || "Not identified" %></div>
-                  <% if @summary["photo_description"].present? %>
-                    <div style="color:#4d5f7a;">Photo (described by AI): <%= @summary["photo_description"] %></div>
+                  <% if item["price"] %>
+                    <div><%= item["price"] %><%= " (incl. #{item["vat"]} UK VAT)" if item["vat"] %></div>
                   <% end %>
-                  <% Array(@summary["website_prices"]).each do |line| %>
-                    <div style="color:#4d5f7a;">Website price: <%= line %></div>
+                  <div style="color:#53647f;font-size:12px;"><%= [item["order_type"] == "in_stock" ? "In stock" : (item["order_type"] == "custom" ? "Custom order" : nil), item["source"]&.humanize, item["variant"]].compact.join(" · ") %></div>
+                  <% if item["description"] %>
+                    <div style="color:#4d5f7a;font-size:13px;">Photo (described by AI): <%= item["description"] %></div>
                   <% end %>
-                  <% if reference["secondary_text"].present? %>
-                    <div style="margin-top:2px;color:#53647f;font-size:13px;"><%= reference["secondary_text"] %></div>
-                  <% end %>
-                  <div style="margin-top:8px;color:#53647f;font-size:12px;">
-                    <span><strong>Source:</strong> <%= reference["source"] || "-" %></span>
-                    <span style="padding:0 5px;color:#9aa8bc;">|</span>
-                    <span><strong>Type:</strong> <%= reference["type"] || "-" %></span>
-                  </div>
-                  <% if Array(reference["source_attachment_types"]).any? %>
-                    <div style="margin-top:4px;color:#53647f;font-size:12px;"><strong>Attachment:</strong> <%= Array(reference["source_attachment_types"]).join(", ") %></div>
-                  <% end %>
-                  <% if reference["asset_url"].present? %>
-                    <div style="margin-top:12px;">
-                      <%= link_to(reference["action_label"] || "Open reference", reference["asset_url"], style: "display:inline-block;padding:9px 13px;border-radius:8px;background:#0b1f3f;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;") %>
-                    </div>
+                  <% if item["url"] %>
+                    <div style="margin-top:6px;"><%= link_to "Open product link", item["url"], style: "color:#0b1f3f;font-weight:700;font-size:13px;" %></div>
                   <% end %>
                 </div>
-              </div>
+              <% end %>
               <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;margin-top:12px;">Handoff Reason</div>
               <div style="margin-top:8px;font-size:14px;line-height:1.6;">
                 <%= @summary["handoff_reason"] || "Customer inquiry needs human follow-up." %>
@@ -86,6 +72,7 @@
               <div style="margin-top:8px;font-size:14px;line-height:1.7;">
                 <div><strong>Phone:</strong> <%= @summary.dig("collected_info", "phone") || "-" %></div>
                 <div><strong>City:</strong> <%= @summary.dig("collected_info", "city") || "-" %></div>
+                <div><strong>Address:</strong> <%= @summary.dig("collected_info", "address") || "-" %></div>
               </div>
             </td>
             <td valign="top" width="50%" style="padding-left:12px;">
@@ -105,6 +92,15 @@
         </table>
       </td>
     </tr>
+
+    <% if @summary["chat_summary"].present? %>
+      <tr>
+        <td style="padding:12px 24px 8px;">
+          <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Chat So Far</div>
+          <div style="margin-top:8px;font-size:14px;line-height:1.6;"><%= simple_format(@summary["chat_summary"]) %></div>
+        </td>
+      </tr>
+    <% end %>
 
     <tr>
       <td style="padding:12px 24px 20px;">

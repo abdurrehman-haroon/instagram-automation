@@ -17,12 +17,15 @@ module Comments
       assert_equal "comment_reply_sent", comment.status.slug
 
       conversation = InstagramContact.find_by!(ig_scoped_user_id: "user-1").instagram_conversations.first
-      assert_equal "media-1", conversation.conversation_state["product_reference_value"]
+      item = conversation.open_lead.customer_items.sole
+      assert_equal [ 1, "our_post", "in_stock", "media-1", "asked" ], [ item.number, item.source, item.order_type, item.media_id, item.status ]
       create_dm!(conversation, :customer, "yes please")
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
-      state = Workflow::StateResolver.new(
-        current_state: conversation.conversation_state, batch: batch, details: {}, facts: { "wants_to_buy" => "yes" }
-      ).call
+      facts = Ai::OutputValidator.neutral_facts("english").merge("wants_to_buy" => "yes")
+      lead = Leads::TurnItems.new(conversation: conversation, batch: batch).record!(facts: facts, phone_given: false)
+      state = Workflow::StateResolver.new(current_state: conversation.conversation_state, details: {}, facts: facts,
+        lead: lead, contact: conversation.instagram_contact).call
+      assert_equal "wants", item.reload.status
       assert_equal "needs_phone", state["stage"]
     end
 

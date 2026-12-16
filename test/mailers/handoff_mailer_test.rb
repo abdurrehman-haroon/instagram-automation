@@ -1,52 +1,34 @@
 require "test_helper"
 
 class HandoffMailerTest < ActionMailer::TestCase
-  test "buyer handoff includes product reference route and link" do
+  test "buyer handoff lists every item, the address and the chat summary" do
     conversation = create_conversation!
     summary = {
-      "customer" => {
-        "display_name" => "Customer",
-        "ig_scoped_user_id" => conversation.instagram_contact.ig_scoped_user_id
-      },
+      "customer" => { "display_name" => "Customer", "ig_scoped_user_id" => conversation.instagram_contact.ig_scoped_user_id },
       "conversation" => { "id" => conversation.id },
-      "product" => "https://instagram.com/stories/faradini/123",
-      "product_reference" => {
-        "type" => "instagram_reference",
-        "source" => "instagram",
-        "route" => "story_reply",
-        "route_label" => "Instagram Story Reply",
-        "content_type" => "story",
-        "media_id" => "story-123",
-        "asset_url" => "https://instagram.com/stories/faradini/123",
-        "title" => "Story product",
-        "primary_text" => "Story product",
-        "secondary_text" => "Story - Media ID story-123",
-        "action_label" => "Open story asset",
-        "preview_url" => "https://instagram.com/stories/faradini/123",
-        "source_attachment_types" => [ "story" ]
-      },
+      "items" => [
+        { "number" => 2, "name" => "Leather Tote", "status" => "wants", "source" => "screenshot", "order_type" => "custom", "price" => "£45.00", "vat" => "£7.50" },
+        { "number" => 1, "name" => "Matte Lipstick", "status" => "asked", "source" => "link", "order_type" => "custom", "url" => "https://shop.example.co.uk/lipstick" }
+      ],
+      "chat_summary" => "Asked about delivery to Karachi.",
       "handoff_reason" => "Interested buyer with required contact details collected for human follow-up.",
-      "latest_customer_message" => "i want this",
-      "website_prices" => [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)" ],
-      "collected_info" => {},
+      "latest_customer_message" => "House 1, Street 2",
+      "collected_info" => { "phone" => "+923000000000", "city" => "Karachi", "address" => "House 1, Street 2" },
       "missing_info" => [],
       "recent_messages" => []
     }
 
-    mail = HandoffMailer.with(
-      conversation: conversation,
-      summary: summary,
-      recipient: "handoff@example.com"
-    ).buyer_handoff
-    body = mail.body.encoded
+    mail = HandoffMailer.with(conversation: conversation, summary: summary, recipient: "handoff@example.com").buyer_handoff
+    text = mail.text_part.body.decoded
+    html = mail.html_part.body.decoded
 
-    assert_includes body, "Instagram Story Reply"
-    assert_includes body, "Story product"
-    assert_includes body, "Open story asset"
-    assert_includes body, "https://instagram.com/stories/faradini/123"
-    assert_includes body, "story-123"
-    assert_includes mail.text_part.body.decoded, "Website price: Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)"
-    assert_includes mail.html_part.body.decoded, "Website price: Matte Lipstick: £34.00"
+    assert_includes text, "- #2 Leather Tote [wants] £45.00 (incl. £7.50 UK VAT)"
+    assert_includes text, "Link: https://shop.example.co.uk/lipstick"
+    assert_includes text, "- Address: House 1, Street 2"
+    assert_includes text, "Asked about delivery to Karachi."
+    assert_includes html, "#2 Leather Tote"
+    assert_includes html, "Open product link"
+    assert_includes html, "House 1, Street 2"
   end
 
   private

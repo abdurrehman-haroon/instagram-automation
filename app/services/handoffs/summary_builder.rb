@@ -2,13 +2,6 @@ module Handoffs
   class SummaryBuilder
     RECENT_MESSAGES_LIMIT = 5
 
-    # Prices read from the customer's product links, as the websites show them (UK prices include VAT).
-    def self.website_prices(conversation_state)
-      Array(conversation_state["custom_order_prices"]).map do |price|
-        "#{price["name"] || "Item"}: #{price["currency"] == "GBP" ? "£" : "#{price["currency"]} "}#{price["amount"]} (#{price["link"] || "from a screenshot"})"
-      end
-    end
-
     def initialize(conversation: nil, batch: nil, conversation_state: nil, inbound_message: nil, comment: nil, reason: nil)
       @conversation = conversation
       @batch = batch
@@ -30,10 +23,8 @@ module Handoffs
       {
         "customer" => customer_payload,
         "conversation" => { "id" => conversation.id },
-        "product" => product_of_interest,
-        "product_reference" => product_reference_payload,
-        "photo_description" => conversation_state["image_description"].presence,
-        "website_prices" => website_prices,
+        "items" => items,
+        "chat_summary" => conversation.summary.presence,
         "handoff_reason" => conversation_handoff_reason,
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
@@ -73,106 +64,18 @@ module Handoffs
       }.compact
     end
 
-    def product_of_interest
-      value = conversation_state["product_reference_value"].to_s.strip
-      value.presence || "Not identified"
-    end
+    # Every item of the open lead, the wanted ones first.
+    def items
+      lead = conversation.open_lead || conversation.leads.newest_first.first
+      return [] if lead.nil?
 
-    def product_reference_payload
-      metadata = conversation_state.fetch("product_reference_metadata", {}).deep_stringify_keys
-      metadata = latest_batch_reference_metadata if metadata.blank?
-      {
-        "type" => conversation_state["product_reference_type"].to_s.presence,
-        "value" => product_of_interest,
-        "source" => metadata["source"].presence,
-        "route" => metadata["route"].presence,
-        "route_label" => reference_route_label(metadata["route"]),
-        "content_type" => metadata["content_type"].presence,
-        "media_id" => metadata["media_id"].presence,
-        "asset_url" => metadata["asset_url"].presence,
-        "title" => metadata["title"].presence,
-        "primary_text" => reference_primary_text(metadata),
-        "secondary_text" => reference_secondary_text(metadata),
-        "action_label" => reference_action_label(metadata),
-        "preview_url" => reference_preview_url(metadata),
-        "source_attachment_types" => Array(metadata["source_attachment_types"]).map(&:to_s).reject(&:blank?).uniq
-      }.compact
-    end
-
-    def latest_batch_reference_metadata
-      item = Array(batch&.shared_content).first
-      return {} unless item.is_a?(Hash)
-
-      item = item.deep_stringify_keys
-      attachment_types = Array(item["source_attachment_types"]).map(&:to_s)
-      {
-        "source" => "instagram",
-        "route" => reference_route_for(item: item, attachment_types: attachment_types),
-        "content_type" => item["content_type"].presence,
-        "media_id" => item["media_id"].presence,
-        "asset_url" => item["asset_url"].presence,
-        "title" => item["title"].presence,
-        "source_attachment_types" => attachment_types
-      }.compact
-    end
-
-    def reference_route_for(item:, attachment_types:)
-      return "story_reply" if item["content_type"].to_s == "story" || attachment_types.include?("story")
-      return "message_reply" if item["content_type"].to_s == "reply" || attachment_types.include?("reply_to")
-      return "post_share" if item["content_type"].to_s == "post"
-
-      "instagram_reference"
-    end
-
-    def reference_route_label(route)
-      case route.to_s
-      when "custom_order"
-        "Custom Order Link"
-      when "story_reply"
-        "Instagram Story Reply"
-      when "message_reply"
-        "Instagram Reply Context"
-      when "post_share"
-        "Instagram Post"
-      when "post_comment"
-        "Comment On Instagram Post"
-      else
-        route.to_s.humanize.presence || "Product Reference"
+      lead.customer_items.sort_by { |item| [ item.wants? ? 0 : 1, item.number ] }.map do |item|
+        {
+          "number" => item.number, "name" => item.label, "status" => item.status, "source" => item.source,
+          "order_type" => item.order_type, "price" => item.price_text, "vat" => (format("£%.2f", item.vat) if item.vat),
+          "variant" => item.variant, "url" => item.url, "media_id" => item.media_id, "description" => item.description
+        }.compact
       end
-    end
-
-    def reference_primary_text(metadata)
-      metadata["title"].presence ||
-        metadata["media_id"].presence ||
-        product_of_interest
-    end
-
-    def reference_secondary_text(metadata)
-      parts = []
-      parts << metadata["content_type"].to_s.humanize if metadata["content_type"].present?
-      parts << "Media ID #{metadata['media_id']}" if metadata["media_id"].present?
-      parts.join(" - ").presence
-    end
-
-    def reference_action_label(metadata)
-      case metadata["route"].to_s
-      when "custom_order"
-        "Open product link"
-      when "story_reply"
-        "Open story asset"
-      when "post_share"
-        "Open post asset"
-      else
-        "Open reference"
-      end
-    end
-
-    def reference_preview_url(metadata)
-      return nil unless metadata["source"].to_s == "instagram"
-      return nil unless metadata["asset_url"].present?
-      return metadata["asset_url"] if %w[story post reply].include?(metadata["content_type"].to_s)
-
-      nil
     end
 
     def conversation_handoff_reason
@@ -195,22 +98,17 @@ module Handoffs
         "No text provided"
     end
 
-    def website_prices
-      self.class.website_prices(conversation_state)
-    end
-
     def collected_info
-      details = conversation_state.fetch("customer_details", {})
       contact = conversation.instagram_contact
       {
-        "phone" => details["phone"].to_s.strip.presence || contact&.phone_number,
-        "city" => details["city"].to_s.strip.presence || contact&.city
+        "phone" => contact&.phone_number.presence,
+        "city" => contact&.city.presence,
+        "address" => contact&.address.presence
       }.compact
     end
 
     def missing_info
-      details = collected_info
-      %w[phone city].select { |field| details[field].to_s.strip.blank? }
+      %w[phone city address] - collected_info.keys
     end
 
     def ready_for_followup?

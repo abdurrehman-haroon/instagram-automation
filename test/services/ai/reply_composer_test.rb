@@ -8,45 +8,48 @@ module Ai
     end
 
     test "tells the model what is already known and what just arrived" do
+      @conversation.instagram_contact.update!(address: "House 1, Street 2")
       create_dm!(@conversation, :customer, "my number is 03000000000")
       create_dm!(@conversation, :customer, nil, payload: { "shared_content" => [ { "content_type" => "post", "title" => "Blue dress post" } ] })
       state = InstagramConversation.default_conversation_state.merge("refused" => [ "city" ])
 
       prompt = composer(state: state, details: { "phone_number" => "+923000000000" }).send(:user_prompt)
 
-      assert_includes prompt, "phone: given"
-      assert_includes prompt, "city: missing"
+      assert_includes prompt, "customer: number given, city missing, address given"
       assert_includes prompt, "refused: city"
       assert_includes prompt, "[shared an Instagram post: Blue dress post]"
-      assert_not_includes prompt, "+923000000000\nproduct"
+      assert_not_includes prompt, "+923000000000\nrefused"
     end
 
-    test "names a priced link, so the model knows which item it is" do
-      create_dm!(@conversation, :customer, "can you order it?")
-      link = "https://www.example.co.uk/scarf"
-      state = InstagramConversation.default_conversation_state.merge(
-        "product_reference_type" => "external_link", "product_reference_value" => link,
-        "custom_order_prices" => [ { "link" => link, "name" => "Silk Scarf", "found" => true, "amount" => "99.00", "currency" => "GBP" } ]
-      )
+    test "lists the lead's items by number, with price, kind and status, and the summary of older messages" do
+      lead = @conversation.open_lead!
+      lead.customer_items.create!(instagram_contact: @conversation.instagram_contact, instagram_conversation: @conversation, number: 1,
+        source: "link", order_type: "custom", name: "Silk Scarf", url: "https://www.example.co.uk/scarf", price: 99, currency: "GBP", status: "wants")
+      lead.customer_items.create!(instagram_contact: @conversation.instagram_contact, instagram_conversation: @conversation, number: 2,
+        source: "our_post", order_type: "in_stock", media_id: "post-1", name: "Red leather bag", variant: "brown")
+      @conversation.update!(summary: "Asked about delivery to Karachi.")
+      create_dm!(@conversation, :customer, "how long will they take?")
 
-      assert_includes composer(state: state).send(:user_prompt), "product: Silk Scarf #{link}"
+      prompt = composer.send(:user_prompt)
+
+      assert_includes prompt, "1. Silk Scarf (£99.00, custom order from a UK website, wants)"
+      assert_includes prompt, "2. Red leather bag (in stock (our post), brown, asked)"
+      assert_includes prompt, "3. (for an item in a photo or described in these messages, if there is one)"
+      assert_includes prompt, "summary of older messages:\nAsked about delivery to Karachi."
     end
 
-    test "says whether the item is in stock or a custom order" do
-      create_dm!(@conversation, :customer, "how long will it take?")
-      state = InstagramConversation.default_conversation_state
-
-      assert_includes composer(state: state.merge("product_reference_type" => "instagram_reference")).send(:user_prompt), "order_type: in-stock (our post)"
-      assert_includes composer(state: state.merge("product_reference_type" => "external_link")).send(:user_prompt), "order_type: custom order from a UK website"
-      screenshot = state.merge("product_reference_type" => "text_reference", "product_reference_metadata" => { "source" => "screenshot" })
-      assert_includes composer(state: screenshot).send(:user_prompt), "order_type: custom order from a UK website"
-      assert_includes composer(state: state.merge("product_reference_type" => "text_reference")).send(:user_prompt), "order_type: unknown"
-    end
-
-    test "an item sent with the question decides the order type before it is saved" do
+    test "a link sent with the question is listed as a new custom order" do
       create_dm!(@conversation, :customer, "how long will it take?", payload: { "external_product_links" => [ "https://www.example.co.uk/item" ] })
 
-      assert_includes composer.send(:user_prompt), "order_type: custom order from a UK website"
+      assert_includes composer.send(:user_prompt), "1. https://www.example.co.uk/item (custom order from a UK website, new in these messages)"
+    end
+
+    test "asks whether they want anything else once, before their details" do
+      create_dm!(@conversation, :customer, "I want it")
+      state = InstagramConversation.default_conversation_state
+
+      assert_includes composer(state: state).send(:user_prompt), "may_ask: phone yes, city yes, address yes, more_items yes"
+      assert_includes composer(state: state.merge("ask_counts" => { "more_items" => 1 })).send(:user_prompt), "more_items no"
     end
 
     test "a photo with no words is answered in the chat's language" do

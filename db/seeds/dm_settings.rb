@@ -8,7 +8,7 @@ DmSetting.current.update!(
   ai_models: [ "deepinfra:openai/gpt-oss-120b", "deepinfra:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b" ],
   vision_models: [ "deepinfra:google/gemma-4-26B-A4B-it", "deepinfra:Qwen/Qwen3-VL-30B-A3B-Instruct", "groq:qwen/qwen3.8-27b" ],
   ai_replies_per_hour: 20,
-  max_context_messages: 6,
+  max_context_messages: 12,
   assistant_rules: [],
 
   follow_up_enabled: true,

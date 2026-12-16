@@ -1,141 +1,61 @@
 module Workflow
-  # Turns what the model understood, plus what code read for itself, into the conversation's new state.
-  # The model never decides that something is a lead: that happens here.
+  # Turns what the model understood into the chat's new flow state: what was asked or refused, the language and
+  # the stage. Items live on the lead (Leads::TurnItems) and the customer's details on their contact.
+  # The model never decides that something is a lead: Lead#stage_for does.
   class StateResolver
-    def initialize(current_state:, batch:, details:, facts:)
+    ASKABLE = %w[product more_items phone city address].freeze
+    COUNTED_ASKS = %w[more_items phone city address].freeze
+
+    def initialize(current_state:, details:, facts:, lead:, contact:)
       @current_state = InstagramConversation.normalize_conversation_state(current_state)
-      @batch = batch
       @details = details
       @facts = facts
+      @lead = lead
+      @contact = contact
     end
 
     def call
       state = current_state.deep_dup
-      apply_product_reference(state)
-
-      customer = state["customer_details"]
-      customer["phone"] = details["phone_number"].presence || customer["phone"]
-      customer["city"] = details["city_value"].presence || facts["city"].presence || customer["city"]
-      customer["size"] = facts["size"].presence || customer["size"]
 
       refused = Array(state["refused"])
       refused |= [ facts["refused"] ] if facts["refused"].present? && facts["refused"] != "none"
       refused -= [ "phone" ] if details["phone_number"].present?
       refused -= [ "city" ] if details["city_value"].present? || facts["city"].present?
+      refused -= [ "address" ] if facts["address"].present?
       refused -= [ "purchase" ] if facts["wants_to_buy"] == "yes"
       state["refused"] = refused
 
       asked = facts["asked"].to_s
-      state["last_asked"] = asked.presence_in(%w[product phone city])
-      state["ask_counts"] = state["ask_counts"].merge(asked => state["ask_counts"][asked].to_i + 1) if %w[phone city].include?(asked)
+      state["last_asked"] = asked.presence_in(ASKABLE)
+      state["ask_counts"] = state["ask_counts"].merge(asked => state["ask_counts"][asked].to_i + 1) if COUNTED_ASKS.include?(asked)
       state["inappropriate_quiet"] = facts["inappropriate"] == true
-
-      state["buyer_intent_strength"] = buyer_intent(refused: refused)
       state["language"] = facts["language"].presence || state["language"]
-      state["image_description"] = facts["image_description"].presence || state["image_description"]
 
-      product = state["product_reference_value"].present?
-      strong = state["buyer_intent_strength"] == "strong"
-      state["conversation_kind"] = "product_intake" if product
-      state["human_review_recommended"] = product
-      state["ready_for_human_followup"] = product && strong && customer["phone"].present? && customer["city"].present?
+      state["conversation_kind"] = "product_intake" if items.any?
+      state["human_review_recommended"] = items.any?
+      state["ready_for_human_followup"] = lead&.stage == "ready"
       state["stage"] = stage_for(state)
       state["routing_status"] = routing_status_for(state)
 
       InstagramConversation.normalize_conversation_state(state)
     end
 
-    # How valuable this conversation is to the team right now, or nil.
-    def lead_level(state)
-      return "ready" if state["ready_for_human_followup"]
-
-      product = state["product_reference_value"].present?
-      strong = state["buyer_intent_strength"] == "strong"
-      # A number saved from an earlier chat is not news until they show interest again.
-      phone_is_news = details["phone_number"].present? || product || strong
-      return "contactable" if state.dig("customer_details", "phone").present? && phone_is_news
-
-      "interested" if product && strong
-    end
-
     private
 
-    attr_reader :batch, :current_state, :details, :facts
+    attr_reader :contact, :current_state, :details, :facts, :lead
 
-    # A link or a shared post is certain, and so is an item read from a screenshot: the newest one becomes the
-    # product. The model's own description only fills the gap when there is none of these.
-    def apply_product_reference(state)
-      link = batch.external_product_links.to_a.first
-      shared = batch.shared_content.to_a.first
-
-      if link
-        state["product_reference_type"] = "external_link"
-        state["product_reference_value"] = link
-        state["product_reference_metadata"] = { "source" => "external_link", "route" => "custom_order", "asset_url" => link }
-      elsif shared
-        shared = shared.deep_stringify_keys
-        state["product_reference_type"] = "instagram_reference"
-        state["product_reference_value"] = shared["media_id"].presence || shared["asset_url"].presence ||
-          shared_title(shared).presence || shared["content_type"].presence
-        state["product_reference_metadata"] = {
-          "source" => "instagram",
-          "route" => shared_route(shared),
-          "content_type" => shared["content_type"].presence,
-          "media_id" => shared["media_id"].presence,
-          "asset_url" => shared["asset_url"].presence,
-          "title" => shared_title(shared).presence,
-          "source_attachment_types" => Array(shared["source_attachment_types"]).map(&:to_s).compact_blank.uniq
-        }.compact
-      elsif facts["photo_item"].present?
-        state["product_reference_type"] = "text_reference"
-        state["product_reference_value"] = facts["photo_item"]
-        state["product_reference_metadata"] = { "source" => "screenshot" }
-      elsif facts["product_reference"].present? && !%w[external_link instagram_reference].include?(state["product_reference_type"]) &&
-          state.dig("product_reference_metadata", "source") != "screenshot"
-        state["product_reference_type"] = "text_reference"
-        state["product_reference_value"] = facts["product_reference"]
-      end
-    end
-
-    def shared_route(item)
-      types = Array(item["source_attachment_types"]).map(&:to_s)
-      return "story_reply" if item["content_type"] == "story" || types.include?("story")
-      return "message_reply" if item["content_type"] == "reply" || types.include?("reply_to")
-      return "post_share" if item["content_type"] == "post"
-
-      "instagram_reference"
-    end
-
-    def shared_title(item)
-      title = item["title"].to_s.strip.presence
-      return title if title && title != "Instagram reply context"
-
-      types = Array(item["source_attachment_types"]).map(&:to_s)
-      return "Instagram story reply reference" if item["content_type"] == "story" || types.include?("story")
-      return "Instagram reply reference" if item["content_type"] == "reply" || types.include?("reply_to")
-
-      title
-    end
-
-    def buyer_intent(refused:)
-      return "none" if refused.include?("purchase") || facts["wants_to_buy"] == "no"
-      # Sending a number is as clear as saying yes.
-      return "strong" if details["phone_number"].present? || facts["wants_to_buy"] == "yes"
-
-      current_state["buyer_intent_strength"]
+    def items
+      @items ||= lead ? lead.customer_items.to_a : []
     end
 
     def stage_for(state)
       return "ready_for_human" if state["ready_for_human_followup"]
       return "soft_closed" if state["refused"].include?("purchase")
-
-      strong = state["buyer_intent_strength"] == "strong"
-      if state["product_reference_value"].blank?
-        return strong ? "needs_product_reference" : "new_or_unclear"
-      end
-      return "needs_buyer_intent" unless strong
-      return "needs_phone" if state.dig("customer_details", "phone").blank?
-      return "needs_city" if state.dig("customer_details", "city").blank?
+      return (facts["wants_to_buy"] == "yes" ? "needs_product_reference" : "new_or_unclear") if items.empty?
+      return "needs_buyer_intent" if items.none?(&:wants?)
+      return "needs_phone" if contact.phone_number.blank?
+      return "needs_city" if contact.city.blank?
+      return "needs_address" if contact.address.blank?
 
       "has_product_reference"
     end
@@ -145,7 +65,7 @@ module Workflow
       when "soft_closed" then "soft_closed"
       when "ready_for_human" then "ready_for_human_followup"
       when "needs_product_reference" then "needs_reference"
-      when "needs_phone", "needs_city" then "needs_customer_details"
+      when "needs_phone", "needs_city", "needs_address" then "needs_customer_details"
       else state["human_review_recommended"] ? "human_review_recommended" : "awaiting_customer"
       end
     end

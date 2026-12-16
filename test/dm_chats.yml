@@ -47,14 +47,20 @@
   messages: [{ post: "Red leather bag", text: "I want this" }, "0300 0000000"]
   expect: { lead: contactable, asks: city }
 - name: everything at once
-  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }]
+  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000, House 1 Street 2 Gulshan, Karachi" }]
   expect: { lead: ready, handoff: true }
+- name: everything but the address
+  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }]
+  expect: { lead: contactable, handoff: false, asks: address }
 - name: step by step
-  messages: [{ post: "Running shoes", text: "price?" }, "ok I want it", "03000000000", "multan"]
+  messages: [{ post: "Running shoes", text: "price?" }, "ok I want it", "03000000000", "multan", "House 5, Street 9, Gulgasht Colony"]
   expect: { lead: ready, handoff: true, city: Multan }
 - name: small town
   messages: [{ post: "Kettle", text: "order karna hai" }, "0300 0000000", "Chiniot se hoon"]
-  expect: { lead: ready, city: Chiniot }
+  expect: { lead: contactable, city: Chiniot, asks: address }
+- name: two items in one chat
+  messages: [{ post: "Red leather bag", text: "price?" }, { post: "Black wallet", text: "and this one?" }, "I want both", "nothing else"]
+  expect: { lead: interested, items: 2 }
 - name: confirms the same item
   messages: [{ post: "Blue dress", text: "price?" }, "no it's the same item, I want it"]
   expect: { lead: interested }

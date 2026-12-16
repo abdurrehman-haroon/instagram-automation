@@ -1,0 +1,24 @@
+<% if @lead.errors.any? %>
+  <%= render "shared/ui/card" do %>
+    <ul><% @lead.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <%= form_with model: @lead, local: true do |f| %>
+    <% if @lead.new_record? %>
+      <%= render "shared/ui/field", label: "Customer chat", id: "lead_instagram_conversation_id" do %>
+        <%= f.select :instagram_conversation_id,
+          InstagramConversation.includes(:instagram_contact).ordered_by_last_message.limit(500).map { |conversation| [ conversation.instagram_contact.display_name, conversation.id ] },
+          { include_blank: "Pick a customer" }, class: "select" %>
+      <% end %>
+    <% end %>
+    <%= render "shared/ui/field", label: "Stage", id: "lead_stage", hint: "The bot only moves a lead up. You can set any stage." do %>
+      <%= f.select :stage, Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, {}, class: "select" %>
+    <% end %>
+    <% if @lead.persisted? %>
+      <label class="meta"><%= check_box_tag "lead[closed]", "1", !@lead.open? %> Closed</label>
+    <% end %>
+    <p><%= f.submit "Save lead", class: button_class(:primary) %></p>
+  <% end %>
+<% end %>

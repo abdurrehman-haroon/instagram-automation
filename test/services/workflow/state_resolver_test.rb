@@ -2,66 +2,57 @@ require "test_helper"
 
 module Workflow
   class StateResolverTest < ActiveSupport::TestCase
-    test "a shared post is the product, whatever the model calls it" do
-      state = resolve(shared: [ { "content_type" => "post", "asset_url" => "https://www.instagram.com/p/abc123/" } ],
-        facts: { "product_reference" => "a dress" })
-
-      assert_equal "instagram_reference", state["product_reference_type"]
-      assert_equal "https://www.instagram.com/p/abc123/", state["product_reference_value"]
-      assert_equal "post_share", state.dig("product_reference_metadata", "route")
-      assert_equal "needs_buyer_intent", state["stage"]
+    test "with no item, wanting to buy asks which item" do
+      assert_equal "needs_product_reference", resolve(facts: { "wants_to_buy" => "yes" })["stage"]
+      assert_equal "new_or_unclear", resolve["stage"]
     end
 
-    test "a link stays the product when later messages only describe it" do
-      link = "https://www.example.co.uk/item"
-      first = resolve(links: [ link ])
-      later = resolve(current: first, facts: { "product_reference" => "that one", "wants_to_buy" => "yes" })
+    test "an item not yet wanted waits for interest, then the details are collected one by one" do
+      conversation = create_conversation!
+      lead = conversation.open_lead!
+      item = add_item(lead)
 
-      assert_equal link, later["product_reference_value"]
-      assert_equal "needs_phone", later["stage"]
-      assert_equal "needs_customer_details", later["routing_status"]
+      assert_equal "needs_buyer_intent", resolve(lead: lead)["stage"]
+      item.update!(status: "wants")
+      assert_equal "needs_phone", resolve(lead: lead)["stage"]
+      conversation.instagram_contact.update!(phone_number: "+923000000000")
+      assert_equal "needs_city", resolve(lead: lead)["stage"]
+      conversation.instagram_contact.update!(city: "Karachi")
+      state = resolve(lead: lead)
+      assert_equal "needs_address", state["stage"]
+      assert_equal "needs_customer_details", state["routing_status"]
     end
 
-    test "an item read from a newer screenshot replaces an older link, and stays when later described" do
-      first = resolve(links: [ "https://www.example.co.uk/scarf" ])
-      screenshot = resolve(current: first, facts: { "photo_item" => "Cashmere Lined Leather Gloves", "product_reference" => "gloves" })
-      later = resolve(current: screenshot, facts: { "product_reference" => "that one" })
+    test "a ready lead is ready for the team" do
+      lead = create_conversation!.open_lead!
+      lead.update!(stage: "ready")
 
-      assert_equal [ "text_reference", "Cashmere Lined Leather Gloves" ], screenshot.values_at("product_reference_type", "product_reference_value")
-      assert_equal "Cashmere Lined Leather Gloves", later["product_reference_value"]
+      state = resolve(lead: lead)
+
+      assert state["ready_for_human_followup"]
+      assert_equal "ready_for_human", state["stage"]
     end
 
-    test "a described item counts as the product" do
-      state = resolve(facts: { "product_reference" => "red leather bag", "wants_to_buy" => "yes" })
+    test "declining to buy closes politely" do
+      lead = create_conversation!.open_lead!
+      add_item(lead, status: "wants")
 
-      assert_equal "text_reference", state["product_reference_type"]
-      assert_equal "needs_phone", state["stage"]
+      assert_equal "soft_closed", resolve(lead: lead, facts: { "wants_to_buy" => "no", "refused" => "purchase" })["stage"]
     end
 
-    test "a phone number counts as wanting to buy" do
-      state = resolve(current: { "product_reference_type" => "text_reference", "product_reference_value" => "red leather bag" },
-        details: { "phone_number" => "+923000000000" })
+    test "a refused address is remembered until they give one" do
+      refused = resolve(facts: { "refused" => "address" })
+      assert_equal [ "address" ], refused["refused"]
 
-      assert_equal "strong", state["buyer_intent_strength"]
-      assert_equal "needs_city", state["stage"]
-      assert_not state["ready_for_human_followup"]
+      assert_empty resolve(current: refused, facts: { "address" => "House 1, Street 2" })["refused"]
     end
 
-    test "declining to buy closes politely and is not a ready lead" do
-      state = resolve(
-        current: { "product_reference_type" => "text_reference", "product_reference_value" => "red leather bag",
-          "customer_details" => { "phone" => "+923000000000", "city" => "Karachi" }, "buyer_intent_strength" => "strong" },
-        facts: { "wants_to_buy" => "no", "refused" => "purchase" }
-      )
+    test "asking for the address or more items is counted, so it is not asked forever" do
+      first = resolve(facts: { "asked" => "address" })
+      second = resolve(current: first, facts: { "asked" => "more_items" })
 
-      assert_equal "soft_closed", state["stage"]
-      assert_not state["ready_for_human_followup"]
-    end
-
-    test "a saved phone number alone is not news" do
-      resolver = resolver_for(current: { "customer_details" => { "phone" => "+923000000000" } })
-
-      assert_nil resolver.lead_level(resolver.call)
+      assert_equal "more_items", second["last_asked"]
+      assert_equal({ "address" => 1, "more_items" => 1 }, second["ask_counts"])
     end
 
     test "conversation state normalization repairs text reference urls" do
@@ -132,9 +123,14 @@ module Workflow
       resolver_for(**options).call
     end
 
-    def resolver_for(current: {}, shared: [], links: [], details: {}, facts: {})
-      batch = Messaging::Batching::InboundBatchBuilder::Batch.new(messages: [], shared_content: shared, external_product_links: links)
-      StateResolver.new(current_state: current, batch: batch, details: details, facts: facts)
+    def resolver_for(current: {}, details: {}, facts: {}, lead: nil)
+      contact = lead&.instagram_contact || InstagramContact.new
+      StateResolver.new(current_state: current, details: details, facts: facts, lead: lead, contact: contact)
+    end
+
+    def add_item(lead, status: "asked")
+      lead.customer_items.create!(instagram_contact: lead.instagram_contact, instagram_conversation: lead.instagram_conversation,
+        number: lead.next_item_number, source: "description", name: "Red leather bag", status: status)
     end
   end
 end

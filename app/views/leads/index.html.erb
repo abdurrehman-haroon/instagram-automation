@@ -1,93 +1,55 @@
 <% content_for :page_title, "Leads" %>
-<% content_for :page_description, "Customer contacts with linked conversations and comment activity." %>
+<% content_for :page_description, "One lead per customer visit, with every item they asked about. The team is emailed once a lead is ready." %>
+<% content_for :page_actions do %>
+  <%= link_to "New lead", new_lead_path, class: button_class(:primary) %>
+<% end %>
 
-<%= render "shared/ui/table_shell", title: "Leads" do %>
-  <% if @leads.any? %>
+<%= render "shared/ui/card" do %>
+  <%= form_with url: leads_path, method: :get, local: true do %>
+    <div class="filter-grid">
+      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city", class: "input" %>
+      <%= select_tag :stage, options_for_select(Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, params[:stage]), include_blank: "All stages", class: "select" %>
+      <%= select_tag :state, options_for_select([ [ "Open and closed", "" ], [ "Open", "open" ], [ "Closed", "closed" ] ], params[:state]), class: "select" %>
+    </div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+  <% end %>
+<% end %>
+
+<div class="divider"></div>
+<% if @leads.any? %>
+  <%= render "shared/ui/table_shell", title: "Leads" do %>
     <table class="table">
       <thead>
-        <tr>
-          <th>Customer</th>
-          <th>Username</th>
-          <th>Phone</th>
-          <th>City</th>
-          <th>Lead</th>
-          <th>Status</th>
-          <th>Handoff</th>
-          <th>Comments</th>
-          <th>Last Message</th>
-          <th></th>
-        </tr>
+        <tr><th>Customer</th><th>Stage</th><th>Items</th><th>Phone</th><th>City</th><th>Address</th><th>Opened</th><th>Emailed</th><th>State</th><th></th></tr>
       </thead>
       <tbody>
-        <% @leads.each do |conversation| %>
-          <% contact = conversation.instagram_contact %>
-          <% recent_comments = @recent_comments_by_contact_id.fetch(contact&.id, []) %>
-          <% comments_modal_id = "lead-comments-modal-#{conversation.id}" %>
+        <% @leads.each do |lead| %>
+          <% contact = lead.instagram_contact %>
+          <% wanted = lead.customer_items.select(&:wants?) %>
           <tr>
-            <td data-label="Customer"><%= contact&.display_name || "-" %></td>
-            <td data-label="Username"><%= contact&.username.present? ? "@#{contact.username}" : "-" %></td>
-            <td data-label="Phone" class="mobile-low"><%= contact&.phone_number.presence || "-" %></td>
-            <td data-label="City" class="mobile-low"><%= contact&.city.presence || "-" %></td>
-            <td data-label="Lead"><%= conversation.lead_level&.titleize || "-" %></td>
-            <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name || "-" %></span></td>
-            <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
-            <td data-label="Comments"><label class="button" for="<%= comments_modal_id %>"><%= pluralize(conversation.try(:linked_comments_count).to_i, "comment") %></label></td>
-            <td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
-            <td data-label="Action"><%= link_to "Open", instagram_conversation_path(conversation), class: "button primary" %></td>
-          </tr>
-          <tr class="table-modal-row">
-            <td colspan="10">
-              <input class="modal-toggle" type="checkbox" id="<%= comments_modal_id %>">
-              <div class="modal-backdrop static-modal">
-                <div class="modal" role="dialog" aria-modal="true" aria-labelledby="<%= comments_modal_id %>-title">
-                  <div class="modal-head row">
-                    <div>
-                      <h3 id="<%= comments_modal_id %>-title">Recent Comments</h3>
-                      <p class="meta">Latest comments linked to this lead.</p>
-                    </div>
-                    <label class="button" for="<%= comments_modal_id %>">Close</label>
-                  </div>
-                  <div class="modal-body">
-                    <div class="row" style="margin-bottom:.75rem;">
-                      <strong><%= contact&.display_name || "Lead" %></strong>
-                      <span class="badge muted"><%= pluralize(conversation.try(:linked_comments_count).to_i, "comment") %></span>
-                    </div>
-
-                    <% if recent_comments.any? %>
-                      <div class="comment-list">
-                        <% recent_comments.each do |comment| %>
-                          <article class="comment-item">
-                            <div class="row">
-                              <div class="comment-item-main">
-                                <span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span>
-                                <span class="meta"><%= comment.event_timestamp&.to_fs(:long) || comment.created_at.to_fs(:long) %></span>
-                              </div>
-                              <%= link_to "Open full comment", instagram_comment_path(comment), class: "button" %>
-                            </div>
-                            <p><%= comment.comment_text.presence || comment.summary %></p>
-                            <% if comment.reply_text.present? %>
-                              <p class="meta"><strong>Reply:</strong> <%= truncate(comment.reply_text, length: 140) %></p>
-                            <% end %>
-                            <div class="comment-item-meta">
-                              <span><strong>Status:</strong> <%= comment.status&.name || "-" %></span>
-                              <span><strong>Media:</strong> <%= comment.media_id || "-" %></span>
-                            </div>
-                          </article>
-                        <% end %>
-                      </div>
-                    <% else %>
-                      <%= render "shared/ui/empty_state", title: "No linked comments", description: "Comments from this lead will appear here once received." %>
-                    <% end %>
-                  </div>
-                </div>
-                <label class="modal-click-catcher" for="<%= comments_modal_id %>" aria-label="Close lead comments modal"></label>
+            <td data-label="Customer"><%= link_to contact.display_name, customer_path(contact) %></td>
+            <td data-label="Stage"><%= lead_stage_badge(lead.stage) %></td>
+            <td data-label="Items">
+              <%= lead.customer_items.size %> (<%= wanted.size %> wanted)
+              <% if wanted.any? %><div class="meta"><%= wanted.map(&:label).to_sentence.truncate(80) %></div><% end %>
+            </td>
+            <td data-label="Phone" class="mobile-low"><%= contact.phone_number.presence || "-" %></td>
+            <td data-label="City" class="mobile-low"><%= contact.city.presence || "-" %></td>
+            <td data-label="Address" class="mobile-low"><%= contact.address.present? ? "Given" : "-" %></td>
+            <td data-label="Opened"><%= lead.created_at.to_fs(:long) %></td>
+            <td data-label="Emailed" class="mobile-low"><%= lead.emailed_at&.to_fs(:long) || "-" %></td>
+            <td data-label="State"><%= lead_state_badge(lead) %></td>
+            <td data-label="Actions">
+              <div class="actions-row">
+                <%= link_to "View", lead_path(lead), class: button_class(:primary) %>
+                <%= link_to "Edit", edit_lead_path(lead), class: button_class(:ghost) %>
               </div>
             </td>
           </tr>
         <% end %>
       </tbody>
     </table>
-  <% else %>
-    <%= render "shared/ui/empty_state", title: "No leads yet", description: "Leads appear here once a customer conversation is created." %>
   <% end %>
+<% else %>
+  <%= render "shared/ui/empty_state", title: "No leads yet", description: "A lead opens when a customer asks about an item or sends their number." %>
 <% end %>

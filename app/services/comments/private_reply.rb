@@ -49,20 +49,14 @@ module Comments
 
     # So that "yes" or "price?" in the DM is understood to be about the post they commented on.
     def remember_post!(conversation, comment)
-      conversation.update!(
-        conversation_state: conversation.conversation_state.merge(
-          "conversation_kind" => "product_intake",
-          "product_reference_type" => "instagram_reference",
-          "product_reference_value" => comment.media_id,
-          "product_reference_metadata" => {
-            "source" => "instagram", "route" => "post_comment", "content_type" => "post",
-            "media_id" => comment.media_id, "title" => "Post they commented on"
-          },
-          "buyer_intent_strength" => "none",
-          "ready_for_human_followup" => false,
-          "stage" => "needs_buyer_intent"
-        )
+      lead = conversation.open_lead!
+      return if comment.media_id.blank? || lead.customer_items.exists?(media_id: comment.media_id)
+
+      lead.customer_items.create!(
+        instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: lead.next_item_number,
+        source: "our_post", order_type: "in_stock", media_id: comment.media_id, name: "Post they commented on"
       )
+      conversation.update!(conversation_state: conversation.conversation_state.merge("conversation_kind" => "product_intake", "stage" => "needs_buyer_intent"))
     end
   end
 end

@@ -25,4 +25,21 @@ class LeadTest < ActiveSupport::TestCase
     assert_equal "ready", lead.reload.stage
     assert_not_nil lead.ready_at
   end
+
+  test "ready needs a wanted item, a number, a city and an address" do
+    conversation = create_conversation!
+    contact = conversation.instagram_contact
+    lead = conversation.open_lead!
+    item = lead.customer_items.create!(instagram_contact: contact, instagram_conversation: conversation, number: 1, source: "description", name: "Bag")
+
+    assert_equal "browsing", lead.stage_for(contact)
+    assert_equal "contactable", lead.stage_for(contact.tap { |c| c.phone_number = "+923000000000" }, phone_given: true)
+    assert_equal "browsing", lead.stage_for(contact), "a saved number alone, with nothing wanted"
+    item.update!(status: "wants")
+    assert_equal "contactable", lead.stage_for(contact)
+    contact.city = "Karachi"
+    assert_equal "contactable", lead.stage_for(contact)
+    contact.address = "House 1, Street 2"
+    assert_equal "ready", lead.stage_for(contact)
+  end
 end

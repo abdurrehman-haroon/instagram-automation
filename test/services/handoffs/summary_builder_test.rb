@@ -2,54 +2,24 @@ require "test_helper"
 
 module Handoffs
   class SummaryBuilderTest < ActiveSupport::TestCase
-    test "includes structured instagram product reference in buyer handoff summary" do
+    test "lists every item of the lead, wanted first, with the customer's details and the chat summary" do
       conversation = create_conversation!
-      state = InstagramConversation.default_conversation_state.merge(
-        "conversation_kind" => "product_intake",
-        "product_reference_type" => "instagram_reference",
-        "product_reference_value" => "https://instagram.com/stories/faradini/123",
-        "product_reference_metadata" => {
-          "source" => "instagram",
-          "route" => "story_reply",
-          "content_type" => "story",
-          "media_id" => "story-123",
-          "asset_url" => "https://instagram.com/stories/faradini/123",
-          "title" => "Instagram story",
-          "source_attachment_types" => [ "story" ]
-        }
-      )
+      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Karachi")
+      conversation.update!(summary: "Asked about delivery.")
+      lead = conversation.open_lead!
+      add = ->(**attrs) { lead.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: lead.next_item_number, **attrs) }
+      add.call(source: "link", order_type: "custom", name: "Matte Lipstick", url: "https://shop.example.co.uk/lipstick", price: 34, currency: "GBP")
+      add.call(source: "screenshot", order_type: "custom", name: "Leather Tote", price: 45, currency: "GBP", status: "wants", description: "A brown tote")
 
-      summary = SummaryBuilder.new(conversation: conversation, conversation_state: state).call
-      reference = summary.fetch("product_reference")
+      summary = SummaryBuilder.new(conversation: conversation).call
 
-      assert_equal "https://instagram.com/stories/faradini/123", summary.fetch("product")
-      assert_equal "instagram_reference", reference.fetch("type")
-      assert_equal "instagram", reference.fetch("source")
-      assert_equal "story_reply", reference.fetch("route")
-      assert_equal "Instagram Story Reply", reference.fetch("route_label")
-      assert_equal "story", reference.fetch("content_type")
-      assert_equal "story-123", reference.fetch("media_id")
-      assert_equal "https://instagram.com/stories/faradini/123", reference.fetch("asset_url")
-      assert_equal "Instagram story", reference.fetch("primary_text")
-      assert_equal "Story - Media ID story-123", reference.fetch("secondary_text")
-      assert_equal "Open story asset", reference.fetch("action_label")
-      assert_equal "https://instagram.com/stories/faradini/123", reference.fetch("preview_url")
-      assert_equal [ "story" ], reference.fetch("source_attachment_types")
-    end
-
-    test "lists the prices read from the customer's links" do
-      conversation = create_conversation!
-      state = InstagramConversation.default_conversation_state.merge("custom_order_prices" => [
-        { "link" => "https://shop.example.co.uk/lipstick", "found" => true, "name" => "Matte Lipstick", "amount" => "34.00", "currency" => "GBP" },
-        { "link" => "https://shop.example.com/sneakers", "found" => true, "name" => nil, "amount" => "99.00", "currency" => "USD" },
-        { "link" => nil, "found" => true, "name" => "Leather Tote", "amount" => "45.00", "currency" => "GBP", "source" => "screenshot" }
-      ])
-
-      summary = SummaryBuilder.new(conversation: conversation, conversation_state: state).call
-
-      assert_equal [ "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)", "Item: USD 99.00 (https://shop.example.com/sneakers)",
-        "Leather Tote: £45.00 (from a screenshot)" ],
-        summary.fetch("website_prices")
+      tote, lipstick = summary.fetch("items")
+      assert_equal({ "number" => 2, "name" => "Leather Tote", "status" => "wants", "source" => "screenshot", "order_type" => "custom",
+        "price" => "£45.00", "vat" => "£7.50", "description" => "A brown tote" }, tote)
+      assert_equal [ "Matte Lipstick", "https://shop.example.co.uk/lipstick" ], lipstick.values_at("name", "url")
+      assert_equal({ "phone" => "+923000000000", "city" => "Karachi" }, summary.fetch("collected_info"))
+      assert_equal [ "address" ], summary.fetch("missing_info")
+      assert_equal "Asked about delivery.", summary.fetch("chat_summary")
     end
 
     test "recent messages are newest first in buyer handoff summary" do

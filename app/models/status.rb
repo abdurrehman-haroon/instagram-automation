@@ -100,7 +100,8 @@ class Status < ApplicationRecord
     needs_customer_details_rows = [
       [ "Needs Phone", "needs_phone", 10 ],
       [ "Needs City", "needs_city", 20 ],
-      [ "Needs Size or Variation", "needs_size_or_variation", 30 ]
+      [ "Needs Size or Variation", "needs_size_or_variation", 30 ],
+      [ "Needs Address", "needs_address", 40 ]
     ]
     human_review_rows = [
       [ "Has Product Reference", "has_product_reference", 10 ],

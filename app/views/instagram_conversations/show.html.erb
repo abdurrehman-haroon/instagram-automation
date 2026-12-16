@@ -19,7 +19,7 @@
   <div class="actions-row conversation-actions">
     <%= button_to "Activate Handoff", activate_handoff_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
     <%= button_to "Resolve Handoff", resolve_handoff_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
-    <%= button_to "Reset AI State", reset_instagram_conversation_path(@instagram_conversation), method: :post, class: button_class(:danger), data: { turbo_confirm: "Reset AI conversation state for this thread?" } %>
+    <%= button_to "End visit", reset_instagram_conversation_path(@instagram_conversation), method: :post, class: button_class(:danger), form: { data: { turbo_confirm: "Close this visit's lead and start the AI fresh? Items, details and the summary are kept." } } %>
   </div>
 </div>
 
@@ -61,29 +61,58 @@
         <%= f.text_field :city, class: "input", placeholder: "City" %>
       <% end %>
     </div>
+    <div class="grid-2">
+      <%= render "shared/ui/field", label: "Delivery address" do %>
+        <%= f.text_area :address, rows: 2, class: "textarea", placeholder: "Full delivery address" %>
+      <% end %>
+      <%= render "shared/ui/field", label: "Language" do %>
+        <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "select" %>
+      <% end %>
+    </div>
     <%= f.submit "Save Contact", class: button_class(:secondary) %>
+  <% end %>
+<% end %>
+
+<%= render "shared/ui/card" do %>
+  <div class="row">
+    <h3>Lead and items</h3>
+    <div class="actions-row">
+      <% if @lead %>
+        <%= link_to "Open #{@lead.title}", lead_path(@lead), class: button_class(:primary) %>
+      <% else %>
+        <%= link_to "New lead", new_lead_path(instagram_conversation_id: @instagram_conversation.id), class: button_class(:primary) %>
+      <% end %>
+      <%= link_to "Customer page", customer_path(@instagram_conversation.instagram_contact), class: button_class(:ghost) %>
+    </div>
+  </div>
+  <% if @lead %>
+    <p><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %> <span class="meta">Opened <%= @lead.created_at.to_fs(:long) %></span></p>
+    <%= render "customer_items/table", items: @lead.customer_items, lead: @lead %>
+  <% else %>
+    <p class="meta">No lead yet. One opens when the customer asks about an item or sends their number.</p>
   <% end %>
 <% end %>
 
 <div class="grid-2">
   <%= render "shared/ui/card" do %>
-    <h3>Lead State Summary</h3>
-    <% state = @instagram_conversation.conversation_state %>
-    <p><strong>Lead:</strong> <%= @instagram_conversation.lead_level&.humanize || "-" %></p>
-    <p><strong>Stage:</strong> <%= state["stage"].humanize %></p>
-    <p><strong>Product:</strong> <%= [ state["product_reference_type"], state["product_reference_value"] ].compact.join(": ").presence || "-" %></p>
-    <% if state["image_description"].present? %>
-      <p><strong>Photo (described by AI):</strong> <%= state["image_description"] %></p>
+    <h3>Chat summary</h3>
+    <p class="meta">What the AI knows about messages older than the last <%= DmSetting.current.max_context_messages %> it sees.
+      Updated <%= @instagram_conversation.summary_updated_at&.to_fs(:long) || "never" %>. Correct it here and the AI carries on from your version.</p>
+    <%= form_with model: @instagram_conversation, url: update_summary_instagram_conversation_path(@instagram_conversation), method: :patch, local: true do |f| %>
+      <%= f.text_area :summary, rows: 6, class: "textarea", placeholder: "No summary yet" %>
+      <p><%= f.submit "Save summary", class: button_class(:secondary) %></p>
     <% end %>
-    <% Handoffs::SummaryBuilder.website_prices(state).each do |line| %>
-      <p><strong>Website price:</strong> <%= line %></p>
-    <% end %>
-    <p><strong>Missing:</strong> <%= %w[phone city].select { |detail| state.dig("customer_details", detail).blank? }.join(", ").presence || "-" %></p>
-    <p><strong>Refused:</strong> <%= state["refused"].join(", ").presence || "-" %></p>
-    <p><strong>Language:</strong> <%= state["language"].humanize %></p>
   <% end %>
 
-  <%= render "shared/ui/json_panel", title: "Raw conversation_state JSON", value: @instagram_conversation.conversation_state %>
+  <%= render "shared/ui/card" do %>
+    <h3>Chat state</h3>
+    <% state = @instagram_conversation.conversation_state %>
+    <p><strong>Stage:</strong> <%= state["stage"].to_s.humanize %></p>
+    <p><strong>Last asked:</strong> <%= state["last_asked"]&.humanize || "-" %></p>
+    <p><strong>Refused:</strong> <%= Array(state["refused"]).join(", ").presence || "-" %></p>
+    <p><strong>Language:</strong> <%= state["language"].to_s.humanize %></p>
+    <%= render "shared/ui/json_panel", title: "Raw conversation_state JSON", value: state %>
+  <% end %>
 </div>
 
 <div class="card timeline-card">

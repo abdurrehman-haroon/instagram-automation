@@ -17,15 +17,21 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Recent Comments"
   end
 
-  test "show lists the prices read from the customer's links" do
+  test "show lists the open lead's items, and the summary can be corrected" do
     conversation = create_conversation!
-    conversation.update!(conversation_state: InstagramConversation.default_conversation_state.merge("custom_order_prices" => [
-      { "link" => "https://shop.example.co.uk/lipstick", "found" => true, "name" => "Matte Lipstick", "amount" => "34.00", "currency" => "GBP" }
-    ]))
+    lead = conversation.open_lead!
+    lead.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: 1,
+      source: "link", order_type: "custom", name: "Matte Lipstick", url: "https://shop.example.co.uk/lipstick", price: 34, currency: "GBP", status: "wants")
 
     get instagram_conversation_path(conversation)
 
-    assert_includes response.body, "Matte Lipstick: £34.00 (https://shop.example.co.uk/lipstick)"
+    assert_includes response.body, "Matte Lipstick"
+    assert_includes response.body, "£34.00"
+    assert_includes response.body, "incl. £5.67 UK VAT"
+    assert_select "a[href=?]", lead_path(lead)
+
+    patch update_summary_instagram_conversation_path(conversation), params: { instagram_conversation: { summary: "Team quoted Rs 9,000." } }
+    assert_equal "Team quoted Rs 9,000.", conversation.reload.summary
   end
 
   test "show lists latest message first" do

@@ -63,18 +63,27 @@ rescue Faraday::TooManyRequestsError => error
   retry
 end
 
+ASKS = { "city" => /city|shehar|شہر/i, "address" => /address|pata|ایڈریس|پتہ/i }.freeze
+
+# The newest lead's stage, closed ones included, since a ready lead may be closed by a later reset. Browsing is not a lead.
+def lead_stage(conversation)
+  stage = conversation.leads.newest_first.first&.stage
+  stage.nil? || stage == "browsing" ? "none" : stage
+end
+
 def failures(expect, conversation, replies)
   state = conversation.conversation_state
   last = replies.last.to_s
   expect.filter_map do |key, wanted|
     got = case key
-    when "lead" then conversation.lead_level || "none"
+    when "lead" then lead_stage(conversation)
     when "handoff" then conversation.handoff_active?
-    when "city" then state.dig("customer_details", "city") || "none"
+    when "city" then conversation.instagram_contact.reload.city || "none"
+    when "items" then conversation.customer_items.count
     when "language" then state["language"]
     when "kind" then state["conversation_kind"]
     when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
-    when "asks" then last.match?(/#{wanted}|shehar|شہر/i) ? wanted : "not asked"
+    when "asks" then last.match?(ASKS.fetch(wanted, /#{wanted}/i)) ? wanted : "not asked"
     when "no_question" then !last.match?(/[?؟]/)
     when "in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? wanted : "not found"
     when "not_in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? "found in reply" : wanted
