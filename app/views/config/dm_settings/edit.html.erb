@@ -17,12 +17,6 @@
   <% end %>
 
   <%= render "shared/ui/card" do %>
-    <h2>Reply timing</h2>
-    <p class="meta">The bot starts answering straight away. If more messages arrive before it sends, it answers them all together.</p>
-    <%= render "number", f: f, field: :photo_wait_seconds, label: "Wait for a photo that \"how much is this?\" points at, or after a bare \"hi\" (seconds, 0 for never)" %>
-  <% end %>
-
-  <%= render "shared/ui/card" do %>
     <h2>AI</h2>
     <%= render "list", f: f, field: :ai_models, label: "Models, in order", hint: "One per line, as provider:model (deepinfra or groq). The next is used while one is limited, out of credit or down." %>
     <%= render "list", f: f, field: :vision_models, label: "Photo models, in order", hint: "One per line, as provider:model. They look at customers' photos and screenshots, so each must read images." %>

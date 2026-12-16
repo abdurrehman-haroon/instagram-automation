@@ -137,29 +137,25 @@ module Dms
       assert_nil conversation.ai_turn_claimed_until
     end
 
-    test "a message pointing at a photo waits for it, and both are answered with one AI call" do
+    test "the AI is stopped when the photo lands, and the photo and question get one reply" do
       conversation = create_conversation!
       question = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "how much is this?")
       photo = nil
-      # The photo lands while the turn waits for it.
-      photo_lands = -> { photo ||= create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "a photo") }
-      hold = Object.new
-      hold.define_singleton_method(:wait) { photo_lands.call }
-      hold.define_singleton_method(:hold_until) { nil }
       seen = []
-      composer = ->(batch:, **) do
+      composer = ->(batch:, stop_if:, **) do
         seen << batch.messages.map(&:id)
-        Struct.new(:reply) { def call = { "reply_text" => reply, "facts" => {}, "llm_metadata" => {} } }.new("It is £35.")
+        # The photo lands while the AI writes about the question alone, which stops it.
+        photo ||= create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "a photo")
+        answer = stop_if.call ? nil : { "reply_text" => "It is £35.", "facts" => {}, "llm_metadata" => {} }
+        Struct.new(:answer) { def call = answer }.new(answer)
       end
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
-        Messaging::Batching::ReplyHold.stub(:new, ->(**) { hold }) do
-          Ai::ReplyComposer.stub(:new, composer) { ProcessAiTurn.new(inbound_message: question, account: connected_account).call }
-        end
+        Ai::ReplyComposer.stub(:new, composer) { ProcessAiTurn.new(inbound_message: question, account: connected_account).call }
       end
 
-      assert_equal [ [ question.id, photo.id ] ], seen
-      assert_equal 1, conversation.instagram_messages.outbound_scope.count
+      assert_equal [ [ question.id ], [ question.id, photo.id ] ], seen
+      assert_equal [ "It is £35." ], conversation.instagram_messages.outbound_scope.pluck(:content).map { |text| text.split("\n\n").first }
     end
 
     test "a fast typer still gets an answer after three dropped drafts" do

@@ -93,8 +93,8 @@ Each level is announced once, straight away: after the turn commits, `Instagram:
 - Answer split messages in one reply without a timer (`Dms::ProcessAiTurn`):
   - One worker answers a conversation at a time. It claims it with `instagram_conversations.ai_turn_claimed_until`, which runs out after 3 minutes in case the worker dies. A message's job that finds the conversation claimed leaves its message to that worker.
   - The worker shows "typing..." and calls the AI straight away, without locking the conversation, so new messages are saved meanwhile.
-  - Before sending, it locks the conversation and looks for newer messages. If there are any, it drops the draft and answers them all together, up to 3 times; then it sends.
-  - A message that points at an item not yet sent ("how much is this?" before the photo), or a bare "hi", waits before the AI is called, until the next message arrives or `photo_wait_seconds` after it (`Messaging::Batching::ReplyHold`). Instagram delivers a caption 4 to 7 seconds before its photo, so an AI call on the caption alone would be thrown away. There is no wait when the customer sent an item in the last 10 minutes, since "this" can mean that one.
+  - While the AI writes, the worker keeps looking for newer messages (`Ai::ReplyComposer`'s `stop_if`). When one arrives it stops waiting for the AI and starts again with all of them, so "how much is this?" is answered with its photo, which Instagram delivers 2 to 5 seconds after the caption. There is no timer.
+  - Before sending, it locks the conversation and looks once more. Newer messages restart the turn up to 3 times; then a reply is sent so a fast typer still gets an answer.
 - Skip the model for messages that are only an emoji or a thank you.
 - Cap AI replies per customer (20 an hour), then pass the chat to the team.
 - Lower the output limit from 2,000 to 800 tokens.
@@ -186,7 +186,6 @@ All of these live in the single `dm_settings` row, edited on the DM settings pag
 
 | Setting | Default |
 |---|---|
-| `photo_wait_seconds` | 8 |
 | `ai_replies_per_hour` | 20 |
 | `follow_up_enabled` | true |
 | `follow_up_after_ask_minutes`, `follow_up_after_product_minutes` | 120, 240 |

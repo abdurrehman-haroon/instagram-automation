@@ -4,8 +4,6 @@ DmSetting.current.update!(
   send_replies: true,
   comment_private_replies: true,
 
-  photo_wait_seconds: 8,
-
   # Models are "provider:model". DeepInfra goes first; Groq's free tier is the fallback.
   ai_models: [ "deepinfra:openai/gpt-oss-120b", "deepinfra:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b" ],
   vision_models: [ "deepinfra:Qwen/Qwen3-VL-30B-A3B-Instruct", "groq:qwen/qwen3.8-27b" ],

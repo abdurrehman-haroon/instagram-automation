@@ -109,6 +109,26 @@ module Ai
       assert ModelLimits.available?("deepinfra:openai/gpt-oss-120b"), "one broken reply does not take the model out"
     end
 
+    test "gives up on a slow model as soon as stop_if says so" do
+      create_dm!(@conversation, :customer, "how much is this?")
+      checks = 0
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      requests, result = compose_all(stop_if: -> { (checks += 1) == 2 }) { sleep(5); reply }
+
+      assert_nil result
+      assert_equal 1, requests.size
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 3
+    end
+
+    test "a model error still reaches the job when it runs in its own thread" do
+      create_dm!(@conversation, :customer, "hello")
+
+      assert_raises(Faraday::BadRequestError) do
+        compose_all { raise Faraday::BadRequestError.new("bad request", { status: 400, body: "nope" }) }
+      end
+    end
+
     test "a request the provider rejects reaches the job" do
       create_dm!(@conversation, :customer, "hello")
       too_long = Faraday::UnprocessableEntityError.new("too long", { status: 422, body: "context_length_exceeded" })
@@ -179,7 +199,7 @@ module Ai
     end
 
     # Stubs the HTTP clients below langchainrb, to check what would really be sent to each provider.
-    def compose_all(deepinfra: false)
+    def compose_all(deepinfra: false, stop_if: -> { false })
       requests = []
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
       with_env("GROQ_API_KEY" => "test", "DEEPINFRA_API_KEY" => (deepinfra ? "test" : nil), "GROQ_MAX_TOKENS" => nil) do
@@ -193,7 +213,7 @@ module Ai
         LlmFactory.stub(:build, config) do
           result = ReplyComposer.new(
             conversation: @conversation, batch: batch, state: InstagramConversation.default_conversation_state,
-            details: {}, business_context: []
+            details: {}, business_context: [], stop_if: stop_if
           ).call
           [ requests, result ]
         end

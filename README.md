@@ -47,7 +47,7 @@ Replies can carry Instagram quick-reply buttons, edited on the dashboard's Butto
 
 ### DM settings
 
-Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent, how long to wait for a photo that a message points at and which AI models to use, in order (the next is used while one is limited, out of credit or down), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
+Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent and which AI models to use, in order (the next is used while one is limited, out of credit or down), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
 
 The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 

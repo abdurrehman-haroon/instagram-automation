@@ -54,7 +54,12 @@ module Ai
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.
     TEXT
 
-    def initialize(conversation:, batch:, state:, details:, business_context:, post_details: [], link_prices: [])
+    # How often to ask stop_if while the model writes.
+    STOP_CHECK_EVERY = 0.5
+
+    # stop_if is asked while the model writes; when it says yes, call gives up and returns nil.
+    def initialize(conversation:, batch:, state:, details:, business_context:, post_details: [], link_prices: [], stop_if: -> { false })
+      @stop_if = stop_if
       @post_details = post_details
       @link_prices = link_prices
       @conversation = conversation
@@ -71,7 +76,9 @@ module Ai
 
     def call
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response, result = complete
+      response, result = complete_unless_stopped
+      return if response.nil?
+
       # Only the vision model has seen the photos, so a text model's guesses about them are dropped.
       %w[image_description photo_item photo_price photo_currency].each { |fact| result["facts"][fact] = nil } unless @photos_read
       result["llm_metadata"] = {
@@ -92,7 +99,28 @@ module Ai
     private
 
     attr_reader :batch, :business_context, :conversation, :details, :link_prices, :model, :post_details, :settings,
-      :state, :text_models, :vision_models
+      :state, :stop_if, :text_models, :vision_models
+
+    # The model takes seconds, and the customer may send the photo their question was about meanwhile. So the
+    # model writes in its own thread while this one keeps asking stop_if, and gives up as soon as it says yes;
+    # the thread is left to finish and its answer is dropped. The prompts are built first, here, so the thread
+    # only talks to the AI provider and never needs a database connection.
+    def complete_unless_stopped
+      system_prompt
+      user_prompt
+      writer = Thread.new { Rails.application.executor.wrap { complete } }
+      writer.report_on_exception = false
+
+      ActiveSupport::Dependencies.interlock.permit_concurrent_loads do
+        until writer.join(STOP_CHECK_EVERY)
+          next unless stop_if.call
+
+          Rails.logger.info("reply_composer.stopped conversation_id=#{conversation.id}")
+          return
+        end
+      end
+      writer.value
+    end
 
     def complete
       return chat_with_vision_model || chat_with_text_model if image_urls.any?
@@ -167,6 +195,14 @@ module Ai
     end
 
     def system_prompt
+      @system_prompt ||= build_system_prompt
+    end
+
+    def user_prompt
+      @user_prompt ||= build_user_prompt
+    end
+
+    def build_system_prompt
       extra_rules = settings.assistant_rules.compact_blank.map { |rule| "- #{rule}" }
       notes = business_context.map { |note| "[#{note.source_kind}] #{note.title}\n#{note.content}" }
 
@@ -177,7 +213,7 @@ module Ai
       ].compact.join("\n\n")
     end
 
-    def user_prompt
+    def build_user_prompt
       phone_known = details["phone_number"].present? || state.dig("customer_details", "phone").present?
       city = details["city_value"].presence || state.dig("customer_details", "city")
 

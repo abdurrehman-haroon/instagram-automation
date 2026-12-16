@@ -1,6 +1,5 @@
 # The single row of settings for how the bot handles DMs. Defaults live in the table.
 class DmSetting < ApplicationRecord
-  validates :photo_wait_seconds, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :ai_replies_per_hour, :voice_note_max_megabytes, :max_context_messages, :follow_up_after_ask_minutes, :follow_up_after_product_minutes,
     numericality: { only_integer: true, greater_than: 0 }
   validates :ai_models, :voice_models, :vision_models, presence: true

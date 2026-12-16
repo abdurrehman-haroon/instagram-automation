@@ -57,15 +57,10 @@ module Dms
       transcriber = Ai::VoiceTranscriber.new
       batch.messages.each { |message| transcriber.call(message) }
 
-      # "How much is this?" before its photo: wait for the photo, then answer both with one AI call.
-      hold = Messaging::Batching::ReplyHold.new(batch: batch, conversation: conversation)
-      waited_from = Time.current
-      hold.wait { newer_messages_than?(batch.last_message_id) }
-      Rails.logger.info("process_ai_turn.waited conversation_id=#{conversation.id} last_message_id=#{batch.last_message_id} " \
-        "hold_until=#{hold.hold_until&.iso8601(3) || "none"} seconds=#{(Time.current - waited_from).round(1)}")
-      if may_drop_draft && newer_messages_than?(batch.last_message_id)
-        return Result.new(status: :superseded, last_message_id: batch.last_message_id)
-      end
+      # A newer message makes this turn start again with it: the photo after "how much is this?", the question
+      # after "hi". Asked again while the AI writes, so the AI is stopped as soon as one arrives.
+      newer_arrived = -> { may_drop_draft && newer_messages_than?(batch.last_message_id) }
+      return Result.new(status: :superseded, last_message_id: batch.last_message_id) if newer_arrived.call
 
       if batch.only_acknowledgement?
         mark_processed!(batch)
@@ -100,9 +95,11 @@ module Dms
           details: details,
           business_context: business_notes,
           post_details: post_details,
-          link_prices: CustomOrders::PriceReply.covered(link_prices)
+          link_prices: CustomOrders::PriceReply.covered(link_prices),
+          stop_if: newer_arrived
         ).call
       end
+      return Result.new(status: :superseded, last_message_id: batch.last_message_id) if composer_result.nil?
       fix_language!(composer_result, batch)
       Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: batch, reply_text: composer_result["reply_text"]).call
       # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
