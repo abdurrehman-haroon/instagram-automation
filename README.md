@@ -5,7 +5,11 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 - Answers DMs, collecting a product reference, phone number and city
 - Hands the conversation to the team by email when the customer is ready or asks for a person
 - Replies to comment questions with a "please DM us" message
-- Gives admins a dashboard for leads, conversations, handoffs, prompts and policies
+- Gives admins a dashboard for leads, conversations, handoffs, settings and business content
+
+It is in development and not released yet.
+
+More docs: [`docs/code.md`](docs/code.md) (stack and coding rules), [`docs/plan.md`](docs/plan.md) (agreed work and its status) and [`CLAUDE.md`](CLAUDE.md) (rules for working in the repo).
 
 ## How it works
 
@@ -141,19 +145,19 @@ Then open `/setup/new` to create the admin login, and connect Instagram from Ins
 
 ## Tests
 
-Needs Postgres and Redis.
+Run them in the running web container, on the test database and a spare Redis slot:
 
 ```bash
-bin/rails test
+docker compose exec -e RAILS_ENV=test -e REDIS_URL=redis://redis:6379/15 web bin/rails test
 ```
 
-## Deploy
+Add a file path to run one file. See [`docs/code.md`](docs/code.md#tests) for the eval chats.
 
-`docker-compose.prod.yml` runs Caddy, the web app, Sidekiq, Postgres and Redis, configured by `.env.production`. Migrations are not run automatically:
+## Production setup
+
+Not used yet. `docker-compose.prod.yml` runs Caddy, the web app, Sidekiq, Postgres and Redis, configured by `.env.production`. Migrations are not run automatically:
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec web bin/rails db:migrate
 ```
-
-`config/deploy.yml` (Kamal) is an unused template.
