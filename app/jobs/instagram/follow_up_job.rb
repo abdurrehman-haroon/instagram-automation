@@ -48,9 +48,8 @@ module Instagram
           next
         end
 
-        state = conversation.conversation_state
         Dms::Sender.new(conversation: conversation).call(
-          reply_text: message_for(conversation.instagram_contact, state),
+          reply_text: message_for(conversation.instagram_contact),
           metadata: { "follow_up" => true },
           message_type: "follow_up"
         )
@@ -61,10 +60,9 @@ module Instagram
     private
 
     def due?(conversation, reply_id, settings)
-      state = conversation.conversation_state
       return false unless settings.follow_up_enabled
       return false if conversation.handoff_active? || conversation.follow_up_sent_at.present?
-      return false if state["refused"].any? || state["ready_for_human_followup"] || state["inappropriate_quiet"]
+      return false if conversation.refused.any? || conversation.stage == "ready_for_human" || conversation.inappropriate_quiet?
       return false if conversation.instagram_messages.not_failed.maximum(:id) != reply_id
 
       Time.current < window_closes_at(conversation)
@@ -88,7 +86,7 @@ module Instagram
       morning <= now ? morning + 1.day : morning
     end
 
-    def message_for(contact, state)
+    def message_for(contact)
       missing = if contact.phone_number.blank? && contact.city.blank? then "phone_and_city"
       elsif contact.phone_number.blank? then "phone"
       elsif contact.city.blank? then "city"
@@ -96,7 +94,7 @@ module Instagram
       else "nothing"
       end
 
-      MESSAGES.fetch(state["language"], MESSAGES["english"]).fetch(missing)
+      MESSAGES.fetch(contact.language, MESSAGES["english"]).fetch(missing)
     end
 
     def failed_conversation

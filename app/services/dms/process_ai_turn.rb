@@ -68,7 +68,7 @@ module Dms
         mark_processed!(batch)
         return Result.new(status: :noop, last_message_id: batch.last_message_id)
       end
-      current_state = InstagramConversation.normalize_conversation_state(conversation.conversation_state)
+      current_state = conversation.chat_state
       # A tapped button or a question for the other page needs no AI, so it is answered even when the AI reply limit is reached.
       button = Dms::QuickReplyAction.button_for(batch)
       other_page = Dms::OtherPageRedirect.new(batch: batch, state: current_state)
@@ -135,15 +135,14 @@ module Dms
         lead = not_a_lead ? conversation.open_lead : items.record!(facts: facts, phone_given: phone_given)
         new_state = Workflow::StateResolver.new(current_state: current_state, details: details, facts: facts, lead: lead, contact: contact).call
         lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state)))
-        new_state["conversation_kind"] = "other_page" if for_other_page
-        before_turn = conversation.slice(:conversation_state, :status, :disposition)
-        conversation.update!(conversation_state: new_state)
-        conversation.apply_workflow_status!(state: new_state)
-        route_to_human!(batch: batch, state: new_state, reason: "user_requested_human") if facts["wants_human"]
-        route_to_human!(batch: batch, state: new_state, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
+        before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
+        conversation.update!(new_state.slice(*InstagramConversation::CHAT_STATE_COLUMNS))
+        conversation.apply_workflow_status!
+        route_to_human!(batch: batch, reason: "user_requested_human") if facts["wants_human"]
+        route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
         # The team is emailed once per lead, when it has everything they need.
         if lead&.stage == "ready" && lead.emailed_at.nil?
-          route_to_human!(batch: batch, state: new_state, reason: "ready_for_human_followup")
+          route_to_human!(batch: batch, reason: "ready_for_human_followup")
           lead.update!(emailed_at: Time.current)
         end
 
@@ -307,13 +306,12 @@ module Dms
       contact.update!(attrs)
     end
 
-    def route_to_human!(batch:, state:, reason:)
+    def route_to_human!(batch:, reason:)
       Handoffs::Activate.call(
         conversation: conversation,
         account: account,
         reason: reason,
-        batch: batch,
-        conversation_state: state
+        batch: batch
       )
     rescue StandardError => e
       Rails.logger.error("process_ai_turn.route_to_human_failed conversation_id=#{conversation.id} error=#{e.message}")

@@ -11,7 +11,7 @@ module Ai
       @conversation.instagram_contact.update!(address: "House 1, Street 2")
       create_dm!(@conversation, :customer, "my number is 03000000000")
       create_dm!(@conversation, :customer, nil, payload: { "shared_content" => [ { "content_type" => "post", "title" => "Blue dress post" } ] })
-      state = InstagramConversation.default_conversation_state.merge("refused" => [ "city" ])
+      state = InstagramConversation.new.chat_state.merge("refused" => [ "city" ])
 
       prompt = composer(state: state, details: { "phone_number" => "+923000000000" }).send(:user_prompt)
 
@@ -47,7 +47,7 @@ module Ai
     test "tells the model which details are still needed, leaving refused and twice-asked ones to the team" do
       @conversation.instagram_contact.update!(city: "Lahore")
       create_dm!(@conversation, :customer, "I want it")
-      state = InstagramConversation.default_conversation_state
+      state = InstagramConversation.new.chat_state
 
       assert_includes composer(state: state).send(:user_prompt), "still_needed: phone, address"
       settled = state.merge("refused" => [ "phone" ], "ask_counts" => { "address" => 2 })
@@ -56,7 +56,7 @@ module Ai
 
     test "asks whether they want anything else once, before their details" do
       create_dm!(@conversation, :customer, "I want it")
-      state = InstagramConversation.default_conversation_state
+      state = InstagramConversation.new.chat_state
 
       assert_includes composer(state: state).send(:user_prompt), "may_ask: phone yes, city yes, address yes, more_items yes"
       assert_includes composer(state: state.merge("ask_counts" => { "more_items" => 1 })).send(:user_prompt), "more_items no"
@@ -64,7 +64,7 @@ module Ai
 
     test "a photo with no words is answered in the chat's language" do
       create_dm!(@conversation, :customer, nil)
-      state = InstagramConversation.default_conversation_state
+      state = InstagramConversation.new.chat_state
 
       assert_includes composer(state: state.merge("language" => "roman_urdu")).send(:user_prompt), "reply_language: roman_urdu"
       assert_includes composer(state: state).send(:user_prompt), "reply_language: unknown"
@@ -84,7 +84,7 @@ module Ai
 
     test "stops asking for a detail after two asks or a refusal" do
       create_dm!(@conversation, :customer, "hello")
-      state = InstagramConversation.default_conversation_state.merge("ask_counts" => { "phone" => 2 })
+      state = InstagramConversation.new.chat_state.merge("ask_counts" => { "phone" => 2 })
 
       assert_includes composer(state: state).send(:user_prompt), "may_ask: phone no, city yes"
       assert_includes composer(state: state.merge("refused" => [ "city" ], "ask_counts" => {})).send(:user_prompt), "may_ask: phone yes, city no"
@@ -110,7 +110,7 @@ module Ai
 
     private
 
-    def composer(state: InstagramConversation.default_conversation_state, details: {}, business_context: [])
+    def composer(state: InstagramConversation.new.chat_state, details: {}, business_context: [])
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
       model = LlmFactory::Model.new(name: "groq:test-model", provider: "groq", id: "test-model", llm: Object.new, chat_options: {})
       LlmFactory.stub(:build, { text_models: [ model ], vision_models: [] }) do

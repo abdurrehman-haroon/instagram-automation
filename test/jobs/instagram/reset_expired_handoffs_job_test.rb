@@ -7,7 +7,7 @@ module Instagram
     setup { connected_account }
 
     test "messages missed during a pause are answered and the team is told" do
-      conversation = paused_conversation(conversation_state: { "language" => "roman_urdu", "ask_counts" => { "phone" => 1 } })
+      conversation = paused_conversation(ask_counts: { "phone" => 1 })
       create_dm!(conversation, :human, "we can do that", at: 6.hours.ago)
       webhook = create_webhook!({ "message" => { "mid" => "m1" } }, id: "m1")
       missed = create_dm!(conversation, :customer, "what about delivery?", at: 5.hours.ago, webhook: webhook)
@@ -16,7 +16,7 @@ module Instagram
 
       conversation.reload
       assert_not conversation.handoff_active?
-      assert_equal({ "phone" => 1 }, conversation.conversation_state["ask_counts"], "a missed message keeps the chat's state")
+      assert_equal({ "phone" => 1 }, conversation.ask_counts, "a missed message keeps the chat's state")
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
       assert_equal [ missed.id ], batch.message_ids
       assert_enqueued_email_with TeamAlertMailer, :customer_waiting, params: { conversation: conversation, recipient: "owner@example.com" }

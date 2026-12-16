@@ -477,13 +477,19 @@ CREATE TABLE public.instagram_conversations (
     handoff_at timestamp(6) without time zone,
     last_human_message_at timestamp(6) without time zone,
     last_ai_processed_message_id bigint,
-    conversation_state jsonb DEFAULT '{}'::jsonb NOT NULL,
     team_alerted_at timestamp(6) without time zone,
     follow_up_sent_at timestamp(6) without time zone,
     ai_turn_claimed_until timestamp(6) without time zone,
     summary text,
     summary_through_message_id bigint,
-    summary_updated_at timestamp(6) without time zone
+    summary_updated_at timestamp(6) without time zone,
+    stage character varying DEFAULT 'new_or_unclear'::character varying NOT NULL,
+    refused character varying[] DEFAULT '{}'::character varying[] NOT NULL,
+    ask_counts jsonb DEFAULT '{}'::jsonb NOT NULL,
+    last_asked character varying,
+    inappropriate_quiet boolean DEFAULT false NOT NULL,
+    CONSTRAINT instagram_conversations_last_asked CHECK (((last_asked)::text = ANY ((ARRAY['product'::character varying, 'more_items'::character varying, 'phone'::character varying, 'city'::character varying, 'address'::character varying])::text[]))),
+    CONSTRAINT instagram_conversations_stage CHECK (((stage)::text = ANY ((ARRAY['new_or_unclear'::character varying, 'needs_product_reference'::character varying, 'needs_buyer_intent'::character varying, 'needs_phone'::character varying, 'needs_city'::character varying, 'needs_address'::character varying, 'has_product_reference'::character varying, 'ready_for_human'::character varying, 'soft_closed'::character varying])::text[])))
 );
 
 
@@ -1528,6 +1534,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216180000'),
 ('20261216170000'),
 ('20261216160000'),
 ('20261216150000'),

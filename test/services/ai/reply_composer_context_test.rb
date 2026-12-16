@@ -211,7 +211,7 @@ module Ai
         end
         LlmFactory.stub(:build, config) do
           result = ReplyComposer.new(
-            conversation: @conversation, batch: batch, state: InstagramConversation.default_conversation_state,
+            conversation: @conversation, batch: batch, state: InstagramConversation.new.chat_state,
             details: {}, business_context: [], stop_if: stop_if
           ).call
           [ requests, result ]

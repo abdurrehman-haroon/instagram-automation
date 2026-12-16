@@ -72,7 +72,7 @@ def lead_stage(conversation)
 end
 
 def failures(expect, conversation, replies)
-  state = conversation.conversation_state
+  conversation.reload
   last = replies.last.to_s
   expect.filter_map do |key, wanted|
     got = case key
@@ -81,9 +81,10 @@ def failures(expect, conversation, replies)
     when "city" then conversation.instagram_contact.reload.city || "none"
     when "items" then conversation.customer_items.count
     when "wanted" then conversation.customer_items.where(status: "wants").count
-    when "language" then state["language"]
-    when "kind" then state["conversation_kind"]
-    when "refused" then state["refused"].include?(wanted) ? wanted : state["refused"].join(",")
+    when "language" then conversation.instagram_contact.reload.language || "unknown"
+    # Sent to the other page: the last reply was that page's fixed redirect.
+    when "kind" then conversation.instagram_messages.assistant_scope.order(:id).last&.llm_metadata&.key?("other_page") ? "other_page" : "none"
+    when "refused" then conversation.refused.include?(wanted) ? wanted : conversation.refused.join(",")
     when "asks" then last.match?(ASKS.fetch(wanted, /#{wanted}/i)) ? wanted : "not asked"
     when "no_question" then !last.match?(/[?؟]/)
     when "in_reply" then last.match?(Regexp.new(wanted, Regexp::IGNORECASE)) ? wanted : "not found"

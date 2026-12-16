@@ -23,7 +23,7 @@ module Comments
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
       facts = Ai::OutputValidator.neutral_facts("english").merge("wants_to_buy" => "yes")
       lead = Leads::TurnItems.new(conversation: conversation, batch: batch).record!(facts: facts, phone_given: false)
-      state = Workflow::StateResolver.new(current_state: conversation.conversation_state, details: {}, facts: facts,
+      state = Workflow::StateResolver.new(current_state: conversation.chat_state, details: {}, facts: facts,
         lead: lead, contact: conversation.instagram_contact).call
       assert_equal "wants", item.reload.status
       assert_equal "needs_phone", state["stage"]

@@ -55,7 +55,7 @@ module Comments
         instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: lead.next_item_number,
         source: "our_post", order_type: "in_stock", media_id: comment.media_id, name: "Post they commented on"
       )
-      conversation.update!(conversation_state: conversation.conversation_state.merge("conversation_kind" => "product_intake", "stage" => "needs_buyer_intent"))
+      conversation.update!(stage: "needs_buyer_intent")
     end
   end
 end

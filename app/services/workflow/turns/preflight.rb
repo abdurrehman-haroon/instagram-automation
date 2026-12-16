@@ -38,7 +38,7 @@ module Workflow
         batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
         return if batch.empty?
 
-        facts = Ai::OutputValidator.neutral_facts(conversation.conversation_state["language"])
+        facts = Ai::OutputValidator.neutral_facts(conversation.chat_state["language"])
         Leads::TurnItems.new(conversation: conversation, batch: batch).record!(facts: facts, phone_given: false)
       end
     end

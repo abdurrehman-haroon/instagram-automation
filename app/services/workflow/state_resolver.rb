@@ -16,7 +16,7 @@ module Workflow
     end
 
     def initialize(current_state:, details:, facts:, lead:, contact:)
-      @current_state = InstagramConversation.normalize_conversation_state(current_state)
+      @current_state = current_state
       @details = details
       @facts = facts
       @lead = lead
@@ -40,14 +40,10 @@ module Workflow
       state["inappropriate_quiet"] = facts["inappropriate"] == true
       state["language"] = facts["language"].presence || state["language"]
 
-      state["conversation_kind"] = "product_intake" if items.any?
-      state["human_review_recommended"] = items.any?
-      state["ready_for_human_followup"] = lead.present? &&
+      ready = lead.present? &&
         (lead.stage == "ready" || lead.stage_for(contact, phone_given: details["phone_number"].present?, settled: StateResolver.settled(state)) == "ready")
-      state["stage"] = stage_for(state)
-      state["routing_status"] = routing_status_for(state)
-
-      InstagramConversation.normalize_conversation_state(state)
+      state["stage"] = stage_for(state, ready: ready)
+      state
     end
 
     private
@@ -58,8 +54,8 @@ module Workflow
       @items ||= lead ? lead.customer_items.to_a : []
     end
 
-    def stage_for(state)
-      return "ready_for_human" if state["ready_for_human_followup"]
+    def stage_for(state, ready:)
+      return "ready_for_human" if ready
       # Turning down one item is not turning down everything: with another item wanted, the sale goes on.
       return "soft_closed" if state["refused"].include?("purchase") && items.none?(&:wants?)
       return (facts["wants_to_buy"] == "yes" ? "needs_product_reference" : "new_or_unclear") if items.empty?
@@ -67,16 +63,6 @@ module Workflow
 
       missing = Lead.missing_details(contact, StateResolver.settled(state)).first
       missing ? "needs_#{missing}" : "has_product_reference"
-    end
-
-    def routing_status_for(state)
-      case state["stage"]
-      when "soft_closed" then "soft_closed"
-      when "ready_for_human" then "ready_for_human_followup"
-      when "needs_product_reference" then "needs_reference"
-      when "needs_phone", "needs_city", "needs_address" then "needs_customer_details"
-      else state["human_review_recommended"] ? "human_review_recommended" : "awaiting_customer"
-      end
     end
   end
 end

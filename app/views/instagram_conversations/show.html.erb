@@ -106,12 +106,11 @@
 
   <%= render "shared/ui/card" do %>
     <h3>Chat state</h3>
-    <% state = @instagram_conversation.conversation_state %>
-    <p><strong>Stage:</strong> <%= state["stage"].to_s.humanize %></p>
-    <p><strong>Last asked:</strong> <%= state["last_asked"]&.humanize || "-" %></p>
-    <p><strong>Refused:</strong> <%= Array(state["refused"]).join(", ").presence || "-" %></p>
-    <p><strong>Language:</strong> <%= state["language"].to_s.humanize %></p>
-    <%= render "shared/ui/json_panel", title: "Raw conversation_state JSON", value: state %>
+    <p><strong>Stage:</strong> <%= @instagram_conversation.stage.humanize %></p>
+    <p><strong>Last asked:</strong> <%= @instagram_conversation.last_asked&.humanize || "-" %></p>
+    <p><strong>Refused:</strong> <%= @instagram_conversation.refused.join(", ").presence || "-" %></p>
+    <p><strong>Times asked:</strong> <%= @instagram_conversation.ask_counts.map { |detail, count| "#{detail.humanize.downcase} #{count}" }.join(", ").presence || "-" %></p>
+    <p><strong>Quiet after an abusive message:</strong> <%= @instagram_conversation.inappropriate_quiet? ? "Yes" : "No" %></p>
   <% end %>
 </div>
 

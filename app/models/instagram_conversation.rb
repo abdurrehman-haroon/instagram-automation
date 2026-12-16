@@ -2,70 +2,25 @@ class InstagramConversation < ApplicationRecord
   include ActsAsStatusable
   include HasExternalLogPayload
 
-  DEFAULT_CONVERSATION_STATE = {
-    "stage" => "new_or_unclear",
-    "conversation_kind" => "unclear",
-    "language" => "unknown",
-    "refused" => [],
-    "ask_counts" => {},
-    "last_asked" => nil,
-    "inappropriate_quiet" => false,
-    "routing_status" => "awaiting_customer",
-    "human_review_recommended" => false,
-    "ready_for_human_followup" => false
-  }.freeze
-
+  # Where the chat is in the sale. Workflow::StateResolver sets it after every turn.
   STAGES = %w[
-    new_or_unclear
-    needs_product_reference
-    has_product_reference
-    faq_only
-    answered_faq
-    needs_buyer_intent
-    needs_phone
-    needs_city
-    needs_address
-    needs_size_or_variation
-    ready_for_human
-    handoff_active
-    soft_closed
+    new_or_unclear needs_product_reference needs_buyer_intent needs_phone needs_city needs_address
+    has_product_reference ready_for_human soft_closed
   ].freeze
-  CONVERSATION_KINDS = %w[product_intake faq other_page unclear].freeze
-  ROUTING_STATUSES = %w[
-    needs_reference
-    needs_customer_details
-    human_review_recommended
-    ready_for_human_followup
-    faq_resolved
-    awaiting_customer
-    soft_closed
-  ].freeze
-
-  WORKFLOW_STATUS_BY_ROUTING = {
-    "needs_reference" => "needs_reference",
-    "needs_customer_details" => "needs_customer_details",
-    "human_review_recommended" => "human_review_recommended",
-    "ready_for_human_followup" => "ready_for_human_followup",
-    "faq_resolved" => "faq_resolved",
-    "awaiting_customer" => "awaiting_customer",
+  # The dashboard status for each stage. The disposition is the stage itself.
+  STATUS_BY_STAGE = {
+    "new_or_unclear" => "awaiting_customer",
+    "needs_product_reference" => "needs_reference",
+    "needs_buyer_intent" => "human_review_recommended",
+    "has_product_reference" => "human_review_recommended",
+    "needs_phone" => "needs_customer_details",
+    "needs_city" => "needs_customer_details",
+    "needs_address" => "needs_customer_details",
+    "ready_for_human" => "ready_for_human_followup",
     "soft_closed" => "soft_closed"
   }.freeze
-
-  WORKFLOW_DISPOSITION_BY_STAGE = {
-    "new_or_unclear" => "new_or_unclear",
-    "needs_product_reference" => "needs_product_reference",
-    "has_product_reference" => "has_product_reference",
-    "faq_only" => "faq_only",
-    "answered_faq" => "answered_faq",
-    "needs_buyer_intent" => "needs_buyer_intent",
-    "needs_phone" => "needs_phone",
-    "needs_city" => "needs_city",
-    "needs_address" => "needs_address",
-    "needs_size_or_variation" => "needs_size_or_variation",
-    "ready_for_human" => "ready_for_human",
-    "handoff_active" => "handoff_active",
-    "soft_closed" => "soft_closed"
-  }.freeze
+  # The columns the bot keeps about a chat between turns.
+  CHAT_STATE_COLUMNS = %w[stage refused ask_counts last_asked inappropriate_quiet].freeze
 
   # Meta only allows free-form replies for 24 hours after the customer's last message.
   REPLY_WINDOW = 23.hours
@@ -80,6 +35,7 @@ class InstagramConversation < ApplicationRecord
   has_many :customer_items, dependent: :destroy
 
   validates :instagram_contact_id, uniqueness: true
+  validates :stage, inclusion: { in: STAGES }
 
   scope :recent_first, -> { order(last_message_at: :desc, updated_at: :desc) }
   scope :active, -> { joins(:status).where(statuses: { slug: "active" }) }
@@ -90,42 +46,6 @@ class InstagramConversation < ApplicationRecord
   scope :recent, -> { where("last_message_at >= ?", 7.days.ago) }
 
   before_validation :assign_default_status_and_disposition, on: :create
-
-  def self.default_conversation_state
-    DEFAULT_CONVERSATION_STATE.deep_dup
-  end
-
-  def self.normalize_conversation_state(value)
-    source = value.is_a?(Hash) ? value.deep_stringify_keys : {}
-    # Only known keys are kept, so ones from older designs disappear when a conversation is next saved.
-    state = default_conversation_state.deep_merge(source.slice(*DEFAULT_CONVERSATION_STATE.keys))
-
-    state["conversation_kind"] = normalize_enum(
-      value: state["conversation_kind"],
-      allowed: CONVERSATION_KINDS,
-      fallback: "unclear"
-    )
-    state["stage"] = normalize_enum(
-      value: state["stage"],
-      allowed: STAGES,
-      fallback: "new_or_unclear"
-    )
-    state["routing_status"] = normalize_enum(
-      value: state["routing_status"],
-      allowed: ROUTING_STATUSES,
-      fallback: "awaiting_customer"
-    )
-
-    state["refused"] = Array(state["refused"]).map(&:to_s).compact_blank.uniq
-    state["ask_counts"] = state["ask_counts"].is_a?(Hash) ? state["ask_counts"].transform_values(&:to_i) : {}
-    state["inappropriate_quiet"] = ActiveModel::Type::Boolean.new.cast(state["inappropriate_quiet"]) || false
-    state["language"] = state["language"].to_s.strip.presence || "unknown"
-
-    state["human_review_recommended"] = ActiveModel::Type::Boolean.new.cast(state["human_review_recommended"])
-    state["ready_for_human_followup"] = ActiveModel::Type::Boolean.new.cast(state["ready_for_human_followup"])
-
-    state
-  end
 
   def title
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
@@ -176,12 +96,10 @@ class InstagramConversation < ApplicationRecord
     instagram_messages.customer_scope.inbound_scope.recent_first.first
   end
 
-  def conversation_state
-    self.class.normalize_conversation_state(self[:conversation_state])
-  end
-
-  def conversation_state=(value)
-    super(self.class.normalize_conversation_state(value))
+  # What the bot remembers about the chat, as one hash a turn can work on and then save with
+  # update!(state.slice(*CHAT_STATE_COLUMNS)). The language is the customer's, kept on their contact.
+  def chat_state
+    attributes.slice(*CHAT_STATE_COLUMNS).merge("language" => instagram_contact&.language || "unknown")
   end
 
   def handoff_cooldown_active?(business_content:)
@@ -233,9 +151,8 @@ class InstagramConversation < ApplicationRecord
   # what was asked or refused starts over. Their items, details, language and the chat's history and summary stay.
   def reset_handoff_state!
     open_lead&.close!
-    language = conversation_state["language"]
     attributes = { handoff_active: false, handoff_at: nil, last_human_message_at: nil,
-      conversation_state: self.class.default_conversation_state.merge("language" => language || "unknown"),
+      stage: "new_or_unclear", refused: [], ask_counts: {}, last_asked: nil, inappropriate_quiet: false,
       last_ai_processed_message_id: instagram_messages.maximum(:id),
       follow_up_sent_at: nil }
 
@@ -248,16 +165,11 @@ class InstagramConversation < ApplicationRecord
     update!(attributes)
   end
 
-  def apply_workflow_status!(state: conversation_state)
-    normalized = self.class.normalize_conversation_state(state)
-    status_slug = WORKFLOW_STATUS_BY_ROUTING.fetch(normalized["routing_status"], "awaiting_customer")
-    status = self.class.statuses.find_by(slug: status_slug) || self.class.statuses.find_by(slug: "active")
+  def apply_workflow_status!
+    status = self.class.statuses.find_by(slug: STATUS_BY_STAGE.fetch(stage)) || self.class.statuses.find_by(slug: "active")
     return unless status
 
-    disposition_slug = WORKFLOW_DISPOSITION_BY_STAGE[normalized["stage"]]
-    disposition = status.dispositions.active.find_by(slug: disposition_slug) ||
-      status.dispositions.active.first
-
+    disposition = status.dispositions.active.find_by(slug: stage) || status.dispositions.active.first
     update!(status: status, disposition: disposition) if status_id != status.id || disposition_id != disposition&.id
   end
 
@@ -278,12 +190,6 @@ class InstagramConversation < ApplicationRecord
 
     self.status = default_status
     self.disposition = default_status.dispositions.active.find_by(slug: "general") if default_status.requires_disposition?
-    self.conversation_state = self[:conversation_state]
-  end
-
-  def self.normalize_enum(value:, allowed:, fallback:)
-    enum_value = value.to_s
-    allowed.include?(enum_value) ? enum_value : fallback
   end
 
   def handoff_disposition_for(status:, reason:)

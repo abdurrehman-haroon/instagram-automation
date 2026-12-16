@@ -26,7 +26,7 @@ module Dms
       reply = run_turn(@conversation, "my number is 03000000000", facts: { "asked" => "city" })
       assert_includes reply.payload["quick_replies"].pluck("title"), "Lahore"
 
-      @conversation.update!(conversation_state: @conversation.conversation_state.merge("refused" => [ "city" ]))
+      @conversation.update!(refused: [ "city" ])
       reply = run_turn(@conversation, "ok", facts: { "asked" => "city" })
       assert_nil reply.payload["quick_replies"]
     end
@@ -48,7 +48,7 @@ module Dms
       assert_equal Dms::QuickReplyAction::REPLIES.dig("english", "phone_and_city"), reply.content
       assert_equal "wants", @conversation.reload.open_lead.customer_items.sole.status
       assert_equal "interested", @conversation.open_lead.stage
-      assert_equal 1, @conversation.conversation_state.dig("ask_counts", "phone")
+      assert_equal 1, @conversation.ask_counts["phone"]
     end
 
     test "tapping a city saves it, then the address is asked for, and with it the lead is ready" do

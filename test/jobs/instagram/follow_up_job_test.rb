@@ -5,7 +5,7 @@ module Instagram
     setup do
       connected_account
       @conversation = create_conversation!
-      @conversation.update!(conversation_state: { "language" => "roman_urdu" })
+      @conversation.instagram_contact.update!(language: "roman_urdu")
       @conversation.instagram_contact.update!(phone_number: "+923000000000")
       create_dm!(@conversation, :customer, "mujhe yeh chahiye", at: 3.hours.ago)
       @reply = create_dm!(@conversation, :assistant, "Apna shehar bata dein?", at: 3.hours.ago)
@@ -35,11 +35,11 @@ module Instagram
     end
 
     test "does nothing after a refusal or during a handoff" do
-      @conversation.update!(conversation_state: @conversation.conversation_state.merge("refused" => [ "city" ]))
+      @conversation.update!(refused: [ "city" ])
       travel_to_daytime { FollowUpJob.perform_now(@conversation.id, @reply.id) }
       assert_nil @conversation.reload.follow_up_sent_at
 
-      @conversation.update!(conversation_state: @conversation.conversation_state.merge("refused" => []), handoff_active: true)
+      @conversation.update!(refused: [], handoff_active: true)
       travel_to_daytime { FollowUpJob.perform_now(@conversation.id, @reply.id) }
       assert_nil @conversation.reload.follow_up_sent_at
     end

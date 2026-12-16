@@ -90,7 +90,7 @@ module Dms
       perform_enqueued_jobs(only: EMAIL_JOBS) do
         run_turn(conversation, "red bag please, Lahore, 03000000000", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "city" => "Lahore" })
       end
-      assert_equal "needs_address", conversation.reload.conversation_state["stage"]
+      assert_equal "needs_address", conversation.reload.stage
       assert_not conversation.handoff_active?
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
@@ -113,7 +113,7 @@ module Dms
       perform_enqueued_jobs(only: EMAIL_JOBS) do
         run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes" })
         run_turn(conversation, "no, I won't share my number", facts: { "refused" => "phone" })
-        assert_equal "needs_city", conversation.reload.conversation_state["stage"]
+        assert_equal "needs_city", conversation.reload.stage
         run_turn(conversation, "Lahore", facts: { "city" => "Lahore" })
         assert_not conversation.reload.handoff_active?
         run_turn(conversation, "I don't want to give my address", facts: { "refused" => "address" })
@@ -150,10 +150,10 @@ module Dms
       conversation = create_conversation!
 
       run_turn(conversation, "no, not my number", facts: { "refused" => "phone" })
-      assert_equal [ "phone" ], conversation.reload.conversation_state["refused"]
+      assert_equal [ "phone" ], conversation.reload.refused
 
       run_turn(conversation, "fine, 03000000000")
-      assert_empty conversation.reload.conversation_state["refused"]
+      assert_empty conversation.reload.refused
     end
 
     test "a reply the same as the last one is not sent again" do
@@ -327,7 +327,7 @@ module Dms
 
       run_turn(conversation, "I want the red bag", facts: { "product_reference" => "red bag", "wants_to_buy" => "yes", "asked" => "phone" })
       assert_enqueued_with(job: Instagram::FollowUpJob, args: [ conversation.id, conversation.instagram_messages.maximum(:id) ])
-      assert_equal 1, conversation.reload.conversation_state.dig("ask_counts", "phone")
+      assert_equal 1, conversation.reload.ask_counts["phone"]
 
       clear_enqueued_jobs
       run_turn(conversation, "no, not my number", facts: { "refused" => "phone" })
@@ -347,7 +347,6 @@ module Dms
 
       conversation.reload
       assert_includes conversation.instagram_messages.outbound_scope.last.content, "@home.example"
-      assert_equal "other_page", conversation.conversation_state["conversation_kind"]
       assert_nil conversation.open_lead
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
     end
@@ -403,7 +402,7 @@ module Dms
 
     test "a photo with no words keeps the language the chat was in" do
       conversation = create_conversation!
-      conversation.update!(conversation_state: conversation.conversation_state.merge("language" => "roman_urdu"))
+      conversation.instagram_contact.update!(language: "roman_urdu")
 
       photo = { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example.com/photo.jpg" } } ] } }
       run_turn(conversation, nil, facts: { "existing_order" => true, "language" => "urdu" }, payload: photo)
@@ -417,7 +416,7 @@ module Dms
       run_turn(conversation, "Where is my order? I ordered last week.", facts: { "existing_order" => true, "language" => "roman_urdu" })
 
       assert_equal Dms::OrderStatusReply::REPLIES["english"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
-      assert_equal "english", conversation.conversation_state["language"]
+      assert_equal "english", conversation.chat_state["language"]
     end
 
     test "the AI gets the price from our own post, and may say it" do
@@ -502,13 +501,13 @@ module Dms
 
       run_turn(conversation, "sorry, do you sell bags?")
       assert_equal 2, conversation.instagram_messages.outbound_scope.count
-      assert_not conversation.reload.conversation_state["inappropriate_quiet"]
+      assert_not conversation.reload.inappropriate_quiet?
     end
 
     test "failed send keeps the failure on record and leaves the message for the next turn" do
       conversation = create_conversation!
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
-      state_before = conversation.conversation_state
+      state_before = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS)
       status_before = conversation.status
 
       error = assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
@@ -521,7 +520,7 @@ module Dms
       assert_equal inbound.platform_message_id, failed.in_reply_to_platform_message_id
 
       conversation.reload
-      assert_equal state_before, conversation.conversation_state
+      assert_equal state_before, conversation.reload.slice(*InstagramConversation::CHAT_STATE_COLUMNS)
       assert_equal status_before, conversation.status
       assert_nil conversation.last_ai_processed_message_id
     end
@@ -537,7 +536,7 @@ module Dms
       assert_enqueued_emails 1
       assert conversation.handoff_active?
       assert_equal "handoff_active", conversation.status.slug
-      assert conversation.conversation_state["ready_for_human_followup"]
+      assert_equal "ready_for_human", conversation.stage
     end
 
     test "failed reply does not use up the first reply disclaimer" do

@@ -2,10 +2,9 @@ module Handoffs
   class SummaryBuilder
     RECENT_MESSAGES_LIMIT = 5
 
-    def initialize(conversation: nil, batch: nil, conversation_state: nil, inbound_message: nil, comment: nil, reason: nil)
+    def initialize(conversation: nil, batch: nil, inbound_message: nil, comment: nil, reason: nil)
       @conversation = conversation
       @batch = batch
-      @conversation_state = (conversation_state || conversation&.conversation_state || {}).deep_stringify_keys
       @inbound_message = inbound_message
       @comment = comment
       @reason = reason
@@ -17,7 +16,7 @@ module Handoffs
 
     private
 
-    attr_reader :batch, :comment, :conversation, :conversation_state, :inbound_message, :reason
+    attr_reader :batch, :comment, :conversation, :inbound_message, :reason
 
     def conversation_summary
       {
@@ -114,11 +113,11 @@ module Handoffs
 
     # Details they declined to give. Without a number the team replies in Instagram DMs.
     def refused_info
-      Array(conversation_state["refused"]) & missing_info
+      Array(conversation&.refused) & missing_info
     end
 
     def ready_for_followup?
-      conversation_state["ready_for_human_followup"] == true
+      conversation&.stage == "ready_for_human"
     end
   end
 end

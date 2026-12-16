@@ -18,19 +18,14 @@ module Workflow
       conversation.instagram_contact.update!(phone_number: "+923000000000")
       assert_equal "needs_city", resolve(lead: lead)["stage"]
       conversation.instagram_contact.update!(city: "Karachi")
-      state = resolve(lead: lead)
-      assert_equal "needs_address", state["stage"]
-      assert_equal "needs_customer_details", state["routing_status"]
+      assert_equal "needs_address", resolve(lead: lead)["stage"]
     end
 
     test "a ready lead is ready for the team" do
       lead = create_conversation!.open_lead!
       lead.update!(stage: "ready")
 
-      state = resolve(lead: lead)
-
-      assert state["ready_for_human_followup"]
-      assert_equal "ready_for_human", state["stage"]
+      assert_equal "ready_for_human", resolve(lead: lead)["stage"]
     end
 
     test "declining everything closes politely" do
@@ -50,7 +45,6 @@ module Workflow
       lead.instagram_contact.update!(city: "Lahore")
       asked_twice = resolve(lead: lead, current: no_phone.merge("ask_counts" => { "address" => 2 }))
       assert_equal "ready_for_human", asked_twice["stage"]
-      assert asked_twice["ready_for_human_followup"]
       assert_equal %w[phone address], StateResolver.settled(asked_twice)
     end
 
@@ -77,15 +71,6 @@ module Workflow
       assert_equal({ "address" => 1, "more_items" => 1 }, second["ask_counts"])
     end
 
-    test "keys from older designs are dropped when the state is read" do
-      state = InstagramConversation.normalize_conversation_state(
-        "product_reference_value" => "https://www.example.co.uk/item", "customer_details" => { "phone" => "+923000000000" }, "language" => "urdu"
-      )
-
-      assert_equal InstagramConversation.default_conversation_state.keys.sort, state.keys.sort
-      assert_equal "urdu", state["language"]
-    end
-
     test "syncs workflow stage to conversation status and disposition" do
       contact = InstagramContact.create!(ig_scoped_user_id: "stage-sync-user")
       active = InstagramConversation.status_by_slug!("active")
@@ -94,20 +79,24 @@ module Workflow
         status: active,
         disposition: active.dispositions.active.find_by(slug: "general")
       )
-      state = InstagramConversation.default_conversation_state.merge(
-        "stage" => "needs_phone",
-        "conversation_kind" => "product_intake",
-        "routing_status" => "needs_customer_details",
-        "human_review_recommended" => true
-      )
-
-      conversation.apply_workflow_status!(state: state)
+      conversation.update!(stage: "needs_phone")
+      conversation.apply_workflow_status!
 
       assert_equal "needs_customer_details", conversation.status.slug
       assert_equal "needs_phone", conversation.disposition.slug
     end
 
-    test "conversation defaults include workflow statuses and stage dispositions" do
+test "every stage has its status and a disposition of the same name" do
+  Status.ensure_conversation_defaults_for!
+
+  InstagramConversation::STATUS_BY_STAGE.each do |stage, status_slug|
+    status = InstagramConversation.status_by_slug!(status_slug)
+    assert status.dispositions.active.exists?(slug: stage), "#{status_slug} has no #{stage} disposition"
+  end
+  assert_equal InstagramConversation::STAGES.sort, InstagramConversation::STATUS_BY_STAGE.keys.sort
+end
+
+test "conversation defaults include workflow statuses and stage dispositions" do
       Status.ensure_conversation_defaults_for!
 
       assert InstagramConversation.statuses.exists?(slug: "needs_reference")
@@ -134,7 +123,7 @@ module Workflow
       resolver_for(**options).call
     end
 
-    def resolver_for(current: {}, details: {}, facts: {}, lead: nil)
+    def resolver_for(current: InstagramConversation.new.chat_state, details: {}, facts: {}, lead: nil)
       contact = lead&.instagram_contact || InstagramContact.new
       StateResolver.new(current_state: current, details: details, facts: facts, lead: lead, contact: contact)
     end
