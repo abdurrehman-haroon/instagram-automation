@@ -32,6 +32,31 @@ module Ai
       assert_includes composer(state: state).send(:user_prompt), "product: Silk Scarf #{link}"
     end
 
+    test "says whether the item is in stock or a custom order" do
+      create_dm!(@conversation, :customer, "how long will it take?")
+      state = InstagramConversation.default_conversation_state
+
+      assert_includes composer(state: state.merge("product_reference_type" => "instagram_reference")).send(:user_prompt), "order_type: in-stock (our post)"
+      assert_includes composer(state: state.merge("product_reference_type" => "external_link")).send(:user_prompt), "order_type: custom order from a UK website"
+      screenshot = state.merge("product_reference_type" => "text_reference", "product_reference_metadata" => { "source" => "screenshot" })
+      assert_includes composer(state: screenshot).send(:user_prompt), "order_type: custom order from a UK website"
+      assert_includes composer(state: state.merge("product_reference_type" => "text_reference")).send(:user_prompt), "order_type: unknown"
+    end
+
+    test "an item sent with the question decides the order type before it is saved" do
+      create_dm!(@conversation, :customer, "how long will it take?", payload: { "external_product_links" => [ "https://www.example.co.uk/item" ] })
+
+      assert_includes composer.send(:user_prompt), "order_type: custom order from a UK website"
+    end
+
+    test "a photo with no words is answered in the chat's language" do
+      create_dm!(@conversation, :customer, nil)
+      state = InstagramConversation.default_conversation_state
+
+      assert_includes composer(state: state.merge("language" => "roman_urdu")).send(:user_prompt), "reply_language: roman_urdu"
+      assert_includes composer(state: state).send(:user_prompt), "reply_language: unknown"
+    end
+
     test "the start of the prompt is the same for every customer, so it can be cached" do
       create_dm!(@conversation, :customer, "hello")
       notes = [ Knowledge::BusinessNotes::Note.new(source_kind: "faq", title: "Charges", content: "Answer: Rs 250") ]

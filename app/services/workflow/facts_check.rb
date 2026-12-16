@@ -1,9 +1,11 @@
 module Workflow
   # The model sometimes breaks two rules its prompt already gives, about 2 times in 3 on some models:
-  # it reads "price?" as wanting to buy, and the city in "do you deliver to Lahore?" as the customer's own.
+  # it reads "price?" or "do you have it?" as wanting to buy, and the city in "do you deliver to Lahore?" as
+  # the customer's own.
   # Both decide the lead, so the customer's own words are checked here.
   class FactsCheck
     PRICE_QUESTION = /\b(?:price|prices|how much|cost|rate|kitne|kitna|kitni|qeemat|keemat)\b|قیمت|کتنے|کتنا/i
+    AVAILABILITY_QUESTION = /\b(?:do you have|have you got|do you sell|can you get|available|milega|milegi|mil jayega|mil jayegi|mil sakta|mil sakti)\b|ملے گا|ملے گی|دستیاب/i
     WANTS = /\b(?:want|wanna|need|order|buy|book|take|chahiye|chahye|chaiye|lena|leni|lun|mangwa\w*)\b|چاہیے|لینا|لوں|آرڈر|منگوا/i
     DELIVERY = /\bdeliver\w*\b|ڈیلیوری/i
     # Fields that may be empty, which models sometimes fill with the word "null" instead.
@@ -23,7 +25,7 @@ module Workflow
       price_from_reply
       return facts if text.blank?
 
-      facts["wants_to_buy"] = "unclear" if facts["wants_to_buy"] == "yes" && only_asks_price?
+      facts["wants_to_buy"] = "unclear" if facts["wants_to_buy"] == "yes" && only_asks?
       facts["city"] = nil if facts["city"].present? && city_only_in_delivery_question?
       facts
     end
@@ -44,8 +46,8 @@ module Workflow
       facts["photo_currency"] = "GBP"
     end
 
-    def only_asks_price?
-      text.match?(PRICE_QUESTION) && !text.match?(WANTS)
+    def only_asks?
+      (text.match?(PRICE_QUESTION) || text.match?(AVAILABILITY_QUESTION)) && !text.match?(WANTS)
     end
 
     def city_only_in_delivery_question?

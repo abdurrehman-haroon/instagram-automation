@@ -10,8 +10,15 @@ module Workflow
       end
     end
 
-    test "wanting it stays wanting it, with or without a price question" do
-      [ "I want this, price?", "mujhe yeh chahiye kitne ka hai", "I want to order this", "مجھے یہ چاہیے" ].each do |text|
+    test "asking whether we have an item is not wanting to buy" do
+      [ "do you have black wool gloves?", "cashmere scarf mil jayega?", "is this available?" ].each do |text|
+        assert_equal "unclear", check(text, { "wants_to_buy" => "yes" })["wants_to_buy"], text
+      end
+    end
+
+    test "wanting it stays wanting it, with or without a question" do
+      [ "I want this, price?", "mujhe yeh chahiye kitne ka hai", "I want to order this", "مجھے یہ چاہیے",
+        "can you get it? I want to order", "do you have it? I need one" ].each do |text|
         assert_equal "yes", check(text, { "wants_to_buy" => "yes" })["wants_to_buy"], text
       end
     end

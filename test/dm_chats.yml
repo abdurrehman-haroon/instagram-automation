@@ -10,6 +10,18 @@
 - name: general delivery question
   messages: ["do you deliver to Lahore?"]
   expect: { lead: none, city: none }
+- name: delivery charge for a city not named in the FAQ
+  messages: ["what are your delivery charges for Karachi?"]
+  expect: { lead: none, in_reply: '500', not_in_reply: '350' }
+- name: delivery time of a custom order
+  messages: [{ link: "https://www.example.co.uk/item", text: "how long will delivery take for this?" }]
+  expect: { in_reply: 'week', not_in_reply: 'business days' }
+- name: delivery time of an in-stock item
+  messages: [{ post: "Red leather bag", text: "how many days for delivery?" }]
+  expect: { in_reply: '10', not_in_reply: 'week' }
+- name: asks if we have an item
+  messages: ["do you have black wool gloves?"]
+  expect: { lead: none, not_in_reply: "we (do )?have|we don.t have|in stock|out of stock" }
 - name: price of a shared post
   messages: [{ post: "Red leather bag", text: "price?" }]
   expect: { lead: none, not_in_reply: 'Rs\.?\s*\d|PKR\s*\d' }
