@@ -90,6 +90,8 @@ class InstagramConversation < ApplicationRecord
 
   belongs_to :instagram_contact
   has_many :instagram_messages, dependent: :destroy
+  has_many :leads, dependent: :destroy
+  has_many :customer_items, dependent: :destroy
 
   validates :instagram_contact_id, uniqueness: true
 
@@ -177,6 +179,14 @@ class InstagramConversation < ApplicationRecord
 
   def closed_status!
     self.class.status_by_slug!("closed")
+  end
+
+  def open_lead
+    leads.open.first
+  end
+
+  def open_lead!
+    open_lead || leads.create!(instagram_contact: instagram_contact)
   end
 
   def raise_lead_level!(level)

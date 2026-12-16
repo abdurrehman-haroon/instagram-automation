@@ -9,6 +9,11 @@ class InstagramContact < ApplicationRecord
   has_many :instagram_conversations, dependent: :destroy
   has_many :instagram_messages, dependent: :destroy
   has_many :instagram_comments, dependent: :nullify
+  has_many :leads, dependent: :destroy
+  has_many :customer_items, dependent: :destroy
+
+  LANGUAGES = %w[english urdu roman_urdu].freeze
+  validates :language, inclusion: { in: LANGUAGES }, allow_nil: true
 
   validates :ig_scoped_user_id, presence: true, uniqueness: true
 

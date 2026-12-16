@@ -26,6 +26,55 @@ CREATE TABLE public.ar_internal_metadata (
 
 
 --
+-- Name: customer_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.customer_items (
+    id bigint NOT NULL,
+    instagram_contact_id bigint NOT NULL,
+    instagram_conversation_id bigint NOT NULL,
+    lead_id bigint,
+    first_message_id bigint,
+    number integer NOT NULL,
+    source character varying NOT NULL,
+    order_type character varying DEFAULT 'unknown'::character varying NOT NULL,
+    name character varying,
+    url character varying,
+    media_id character varying,
+    description text,
+    variant character varying,
+    price numeric(10,2),
+    currency character varying,
+    vat numeric(10,2),
+    status character varying DEFAULT 'asked'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT customer_items_order_type CHECK (((order_type)::text = ANY ((ARRAY['custom'::character varying, 'in_stock'::character varying, 'unknown'::character varying])::text[]))),
+    CONSTRAINT customer_items_source CHECK (((source)::text = ANY ((ARRAY['link'::character varying, 'our_post'::character varying, 'screenshot'::character varying, 'description'::character varying])::text[]))),
+    CONSTRAINT customer_items_status CHECK (((status)::text = ANY ((ARRAY['asked'::character varying, 'wants'::character varying, 'declined'::character varying, 'ordered'::character varying])::text[])))
+);
+
+
+--
+-- Name: customer_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.customer_items_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: customer_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.customer_items_id_seq OWNED BY public.customer_items.id;
+
+
+--
 -- Name: data_deletion_requests; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -389,7 +438,10 @@ CREATE TABLE public.instagram_contacts (
     updated_at timestamp(6) without time zone NOT NULL,
     external_log_id bigint,
     phone_number character varying,
-    city character varying
+    city character varying,
+    address text,
+    language character varying,
+    details_updated_at timestamp(6) without time zone
 );
 
 
@@ -436,6 +488,9 @@ CREATE TABLE public.instagram_conversations (
     lead_level character varying,
     follow_up_sent_at timestamp(6) without time zone,
     ai_turn_claimed_until timestamp(6) without time zone,
+    summary text,
+    summary_through_message_id bigint,
+    summary_updated_at timestamp(6) without time zone,
     CONSTRAINT instagram_conversations_lead_level CHECK (((lead_level)::text = ANY (ARRAY[('interested'::character varying)::text, ('contactable'::character varying)::text, ('ready'::character varying)::text])))
 );
 
@@ -517,7 +572,7 @@ CREATE TABLE public.instagram_messages (
     voice_transcript text,
     message_type character varying DEFAULT 'text'::character varying NOT NULL,
     CONSTRAINT chk_instagram_messages_direction_enum CHECK (((direction)::text = ANY (ARRAY[('inbound'::character varying)::text, ('outbound'::character varying)::text]))),
-    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY ((ARRAY['button_tap'::character varying, 'voice_note'::character varying, 'image'::character varying, 'video'::character varying, 'story_reply'::character varying, 'story_mention'::character varying, 'shared_post'::character varying, 'ad_reply'::character varying, 'file'::character varying, 'text'::character varying, 'follow_up'::character varying, 'other'::character varying])::text[]))),
+    CONSTRAINT chk_instagram_messages_message_type CHECK (((message_type)::text = ANY (ARRAY[('button_tap'::character varying)::text, ('voice_note'::character varying)::text, ('image'::character varying)::text, ('video'::character varying)::text, ('story_reply'::character varying)::text, ('story_mention'::character varying)::text, ('shared_post'::character varying)::text, ('ad_reply'::character varying)::text, ('file'::character varying)::text, ('text'::character varying)::text, ('follow_up'::character varying)::text, ('other'::character varying)::text]))),
     CONSTRAINT chk_instagram_messages_role_enum CHECK (((role)::text = ANY (ARRAY[('customer'::character varying)::text, ('assistant'::character varying)::text, ('human'::character varying)::text, ('system'::character varying)::text])))
 );
 
@@ -539,6 +594,43 @@ CREATE SEQUENCE public.instagram_messages_id_seq
 --
 
 ALTER SEQUENCE public.instagram_messages_id_seq OWNED BY public.instagram_messages.id;
+
+
+--
+-- Name: leads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leads (
+    id bigint NOT NULL,
+    instagram_conversation_id bigint NOT NULL,
+    instagram_contact_id bigint NOT NULL,
+    stage character varying DEFAULT 'browsing'::character varying NOT NULL,
+    ready_at timestamp(6) without time zone,
+    emailed_at timestamp(6) without time zone,
+    closed_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT leads_stage CHECK (((stage)::text = ANY ((ARRAY['browsing'::character varying, 'interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
+);
+
+
+--
+-- Name: leads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.leads_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: leads_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.leads_id_seq OWNED BY public.leads.id;
 
 
 --
@@ -621,6 +713,13 @@ CREATE SEQUENCE public.statuses_id_seq
 --
 
 ALTER SEQUENCE public.statuses_id_seq OWNED BY public.statuses.id;
+
+
+--
+-- Name: customer_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items ALTER COLUMN id SET DEFAULT nextval('public.customer_items_id_seq'::regclass);
 
 
 --
@@ -715,6 +814,13 @@ ALTER TABLE ONLY public.instagram_messages ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: leads id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads ALTER COLUMN id SET DEFAULT nextval('public.leads_id_seq'::regclass);
+
+
+--
 -- Name: status_transitions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -734,6 +840,14 @@ ALTER TABLE ONLY public.statuses ALTER COLUMN id SET DEFAULT nextval('public.sta
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: customer_items customer_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items
+    ADD CONSTRAINT customer_items_pkey PRIMARY KEY (id);
 
 
 --
@@ -841,6 +955,14 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
+-- Name: leads leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -897,6 +1019,55 @@ CREATE INDEX idx_on_instagram_conversation_id_message_type_17f187952b ON public.
 --
 
 CREATE INDEX idx_status_transitions_statusable_created_at ON public.status_transitions USING btree (statusable_type, statusable_id, created_at);
+
+
+--
+-- Name: index_customer_items_on_first_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_customer_items_on_first_message_id ON public.customer_items USING btree (first_message_id);
+
+
+--
+-- Name: index_customer_items_on_instagram_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_customer_items_on_instagram_contact_id ON public.customer_items USING btree (instagram_contact_id);
+
+
+--
+-- Name: index_customer_items_on_instagram_conversation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_customer_items_on_instagram_conversation_id ON public.customer_items USING btree (instagram_conversation_id);
+
+
+--
+-- Name: index_customer_items_on_lead_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_customer_items_on_lead_id ON public.customer_items USING btree (lead_id);
+
+
+--
+-- Name: index_customer_items_on_lead_id_and_media_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_media_id ON public.customer_items USING btree (lead_id, media_id) WHERE (media_id IS NOT NULL);
+
+
+--
+-- Name: index_customer_items_on_lead_id_and_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_number ON public.customer_items USING btree (lead_id, number);
+
+
+--
+-- Name: index_customer_items_on_lead_id_and_url; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_url ON public.customer_items USING btree (lead_id, url) WHERE (url IS NOT NULL);
 
 
 --
@@ -1236,6 +1407,27 @@ CREATE INDEX index_instagram_messages_on_status_id ON public.instagram_messages 
 
 
 --
+-- Name: index_leads_on_instagram_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_leads_on_instagram_contact_id ON public.leads USING btree (instagram_contact_id);
+
+
+--
+-- Name: index_leads_on_instagram_conversation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_leads_on_instagram_conversation_id ON public.leads USING btree (instagram_conversation_id);
+
+
+--
+-- Name: index_leads_one_open_per_conversation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_leads_one_open_per_conversation ON public.leads USING btree (instagram_conversation_id) WHERE (closed_at IS NULL);
+
+
+--
 -- Name: index_status_transitions_on_changed_by_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1365,6 +1557,30 @@ ALTER TABLE ONLY public.instagram_message_llm_metadata
 
 
 --
+-- Name: customer_items fk_rails_5c690d3a36; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items
+    ADD CONSTRAINT fk_rails_5c690d3a36 FOREIGN KEY (first_message_id) REFERENCES public.instagram_messages(id) ON DELETE SET NULL;
+
+
+--
+-- Name: leads fk_rails_62ac1d8ed8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT fk_rails_62ac1d8ed8 FOREIGN KEY (instagram_contact_id) REFERENCES public.instagram_contacts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: customer_items fk_rails_665dd6d608; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items
+    ADD CONSTRAINT fk_rails_665dd6d608 FOREIGN KEY (instagram_contact_id) REFERENCES public.instagram_contacts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: instagram_conversations fk_rails_6f1c30424f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1421,6 +1637,14 @@ ALTER TABLE ONLY public.instagram_messages
 
 
 --
+-- Name: leads fk_rails_d3d4d33d8d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT fk_rails_d3d4d33d8d FOREIGN KEY (instagram_conversation_id) REFERENCES public.instagram_conversations(id) ON DELETE CASCADE;
+
+
+--
 -- Name: instagram_messages fk_rails_d9cf61b2ef; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1453,11 +1677,27 @@ ALTER TABLE ONLY public.instagram_comments
 
 
 --
+-- Name: customer_items fk_rails_e423f08a31; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items
+    ADD CONSTRAINT fk_rails_e423f08a31 FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
+
+
+--
 -- Name: instagram_contacts fk_rails_f11c99d48f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.instagram_contacts
     ADD CONSTRAINT fk_rails_f11c99d48f FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
+
+
+--
+-- Name: customer_items fk_rails_f2a3401ffe; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_items
+    ADD CONSTRAINT fk_rails_f2a3401ffe FOREIGN KEY (instagram_conversation_id) REFERENCES public.instagram_conversations(id) ON DELETE CASCADE;
 
 
 --
@@ -1491,6 +1731,8 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216140100'),
+('20261216140000'),
 ('20261216130000'),
 ('20261216120000'),
 ('20261216110000'),
