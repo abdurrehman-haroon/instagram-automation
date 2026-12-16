@@ -94,7 +94,7 @@ Each level is announced once, straight away: after the turn commits, `Instagram:
   - One worker answers a conversation at a time. It claims it with `instagram_conversations.ai_turn_claimed_until`, which runs out after 3 minutes in case the worker dies. A message's job that finds the conversation claimed leaves its message to that worker.
   - The worker shows "typing..." and calls the AI straight away, without locking the conversation, so new messages are saved meanwhile.
   - Before sending, it locks the conversation and looks for newer messages. If there are any, it drops the draft and answers them all together, up to 3 times; then it sends.
-  - Only a message that points at an item not yet sent ("how much is this?" before the photo) or a bare "hi" holds the send, until the next message arrives or `photo_wait_seconds` after it (`Messaging::Batching::ReplyHold`). Instagram often delivers a caption before its photo.
+  - A message that points at an item not yet sent ("how much is this?" before the photo), or a bare "hi", waits before the AI is called, until the next message arrives or `photo_wait_seconds` after it (`Messaging::Batching::ReplyHold`). Instagram delivers a caption 4 to 7 seconds before its photo, so an AI call on the caption alone would be thrown away. There is no wait when the customer sent an item in the last 10 minutes, since "this" can mean that one.
 - Skip the model for messages that are only an emoji or a thank you.
 - Cap AI replies per customer (20 an hour), then pass the chat to the team.
 - Lower the output limit from 2,000 to 800 tokens.

@@ -3,7 +3,7 @@ module Dms
     PRICE_TALK = /\bprices?\b|\bpriced\b|\bcosts?\b|\brupees?\b|£|\bqeemat\b|\bkeemat\b|قیمت/i
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
-    # A draft is dropped this many times for newer messages; then one is sent so a fast typer still gets an answer.
+    # Newer messages restart the turn this many times; then a reply is sent so a fast typer still gets an answer.
     MAX_DROPPED_DRAFTS = 3
     MAX_ROUNDS = 8
     # Longer than any turn, so a worker that crashed doesn't keep the conversation for long.
@@ -57,6 +57,12 @@ module Dms
       transcriber = Ai::VoiceTranscriber.new
       batch.messages.each { |message| transcriber.call(message) }
 
+      # "How much is this?" before its photo: wait for the photo, then answer both with one AI call.
+      Messaging::Batching::ReplyHold.new(batch: batch, conversation: conversation).wait { newer_messages_than?(batch.last_message_id) }
+      if may_drop_draft && newer_messages_than?(batch.last_message_id)
+        return Result.new(status: :superseded, last_message_id: batch.last_message_id)
+      end
+
       if batch.only_acknowledgement?
         mark_processed!(batch)
         return Result.new(status: :noop, last_message_id: batch.last_message_id)
@@ -108,8 +114,6 @@ module Dms
       for_other_page = facts["other_page"] && other_page.enabled?
       # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
       not_a_lead = for_other_page || facts["existing_order"]
-
-      Messaging::Batching::ReplyHold.new(batch: batch).wait { newer_messages_than?(batch.last_message_id) }
 
       delivery_error = nil
       result = conversation.with_lock do
