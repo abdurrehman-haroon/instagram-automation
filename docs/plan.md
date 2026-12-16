@@ -74,9 +74,18 @@ Nothing right now.
 
 ### 3. Business content answers
 
-**Status:** blocked, waiting on the product team.
+**Status:** blocked, waiting on the product team for the last answers.
 
 **Goal:** short, correct answers in Knowledge for delivery time and charges, payment, returns, order steps and tracking. All of it goes into every AI reply, so keep it short.
+
+**Answered and in the seed:** delivery time, delivery charges, how prices are quoted, returns and exchanges, and which UK sites (any).
+
+**Still to ask:**
+
+- Cash on delivery: yes or no, and partial? How much is the advance?
+- Wrong size or damaged item: what happens?
+- Tracking: do customers get updates or a tracking number?
+- Anything customers often ask that is missing.
 
 **Next steps:** enter the answers on the dashboard's Knowledge page, then copy them into `db/seeds/instagram_account_business_content.rb`.
 
