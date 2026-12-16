@@ -33,7 +33,7 @@ module Messaging
     end
 
     test "blocks comment missing media context" do
-      comment = instagram_comment(payload: { "event" => { "comment" => { "id" => "c1", "text" => "price?" } } })
+      comment = instagram_comment(media_id: nil)
       policy = OutboundPolicy.new(channel: "instagram_comment", comment: comment, parent_comment_id: "c1", reply_text: "DM us")
 
       assert policy.blocked?
@@ -42,13 +42,7 @@ module Messaging
 
     test "blocks business echo comment" do
       account = connected_account
-      comment = instagram_comment(payload: {
-        "event" => {
-          "from" => { "id" => account.ig_user_id },
-          "media" => { "id" => "media-1" },
-          "comment" => { "id" => "c1", "text" => "hello" }
-        }
-      })
+      comment = instagram_comment(commenter_id: account.ig_user_id)
       policy = OutboundPolicy.new(channel: "instagram_comment", comment: comment, instagram_account: account, parent_comment_id: "c1", reply_text: "DM us")
 
       assert policy.blocked?
@@ -77,18 +71,14 @@ module Messaging
       InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)
     end
 
-    def instagram_comment(payload: nil)
+    def instagram_comment(media_id: "media-1", commenter_id: "commenter-1")
       InstagramComment.create!(
         comment_id: "comment-#{SecureRandom.hex(4)}",
         role: "customer",
         status: InstagramComment.status_by_slug!("comment_reply_skipped"),
-        payload: payload || {
-          "event" => {
-            "from" => { "id" => "commenter-1" },
-            "media" => { "id" => "media-1" },
-            "comment" => { "id" => "comment-1", "text" => "price?" }
-          }
-        }
+        media_id: media_id,
+        commenter_id: commenter_id,
+        comment_text: "price?"
       )
     end
   end

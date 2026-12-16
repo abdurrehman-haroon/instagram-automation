@@ -97,62 +97,6 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
     assert_equal "price?", comment.comment_text
   end
 
-  test "comment helpers prefer direct columns and fall back to payload" do
-    direct_comment = InstagramComment.create!(
-      comment_id: "comment-direct-values",
-      role: "customer",
-      status: InstagramComment.status_by_slug!("comment_reply_skipped"),
-      platform_comment_id: "platform-direct",
-      media_id: "media-direct",
-      parent_comment_id: "parent-direct",
-      commenter_id: "commenter-direct",
-      commenter_username: "direct_user",
-      comment_text: "direct text",
-      payload: {
-        "event" => {
-          "media" => { "id" => "media-payload" },
-          "comment" => {
-            "id" => "comment-direct-values",
-            "text" => "payload text",
-            "parent_id" => "parent-payload",
-            "from" => { "id" => "commenter-payload", "username" => "payload_user" }
-          }
-        }
-      }
-    )
-
-    assert_equal "platform-direct", direct_comment.platform_comment_id_value
-    assert_equal "media-direct", direct_comment.media_id
-    assert_equal "parent-direct", direct_comment.parent_comment_id
-    assert_equal "commenter-direct", direct_comment.commenter_id
-    assert_equal "direct_user", direct_comment.commenter_username
-    assert_equal "direct text", direct_comment.comment_text
-
-    fallback_comment = InstagramComment.create!(
-      comment_id: "comment-payload-values",
-      role: "customer",
-      status: InstagramComment.status_by_slug!("comment_reply_skipped"),
-      payload: {
-        "event" => {
-          "media" => { "id" => "media-payload" },
-          "comment" => {
-            "id" => "comment-payload-values",
-            "text" => "payload text",
-            "parent_id" => "parent-payload",
-            "from" => { "id" => "commenter-payload", "username" => "payload_user" }
-          }
-        }
-      }
-    )
-
-    assert_equal "comment-payload-values", fallback_comment.platform_comment_id_value
-    assert_equal "media-payload", fallback_comment.media_id
-    assert_equal "parent-payload", fallback_comment.parent_comment_id
-    assert_equal "commenter-payload", fallback_comment.commenter_id
-    assert_equal "payload_user", fallback_comment.commenter_username
-    assert_equal "payload text", fallback_comment.comment_text
-  end
-
   test "comment duplicate detection uses direct parent ids" do
     parent = InstagramComment.create!(
       comment_id: "parent-comment-1",

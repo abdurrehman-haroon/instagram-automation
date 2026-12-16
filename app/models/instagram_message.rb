@@ -111,7 +111,7 @@ class InstagramMessage < ApplicationRecord
   def mark_sent!(response_payload:)
     assign_status_without_disposition!("message_sent")
     self.payload = response_payload
-    self.error_message = nil if has_attribute?(:error_message)
+    self.error_message = nil
     save!
   end
 
@@ -125,7 +125,7 @@ class InstagramMessage < ApplicationRecord
     self.status = self.class.status_by_slug!("message_failed")
     self.disposition = failure_disposition_for(error)
     self.payload = response_payload if response_payload
-    self.error_message = error.to_s if has_attribute?(:error_message)
+    self.error_message = error.to_s
     save!
   end
 
