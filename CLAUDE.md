@@ -51,6 +51,8 @@ Use made-up values such as `owner@example.com` and `03000000000`. If you find pe
 
 - `db/seeds/instagram_account_business_content.rb` must match the business content in the database (profile, FAQs and policies). When business content changes, update the seed too. If the database is newer than the seed, copy its content into the seed.
 - `db/seeds/dm_settings.rb` must match the DM settings saved on the dashboard in the same way.
+- `db/seeds/dm_quick_replies.rb` must match the quick reply buttons saved on the dashboard in the same way.
+- Every profile and setting the team edits on the dashboard belongs in a seed. Login details and the Instagram connection (tokens) never do.
 - Seeds hold business content and settings only, never conversations, contacts or messages.
 
 ## Working rules
