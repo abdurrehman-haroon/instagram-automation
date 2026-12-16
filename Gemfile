@@ -67,8 +67,4 @@ end
 group :test do
   gem "minitest", "~> 6.1"
   gem "minitest-mock"
-
-  # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
-  gem "capybara"
-  gem "selenium-webdriver"
 end

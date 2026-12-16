@@ -205,11 +205,6 @@ a { color: inherit; }
 }
 .table tbody tr { transition: background var(--transition-fast); }
 .table tbody tr:hover { background: color-mix(in srgb, var(--accent) 60%, transparent); }
-.table-modal-row > td {
-  padding: 0 !important;
-  border: 0 !important;
-  height: 0;
-}
 
 .input, .select, .textarea {
   width: 100%;
@@ -345,41 +340,7 @@ pre.json {
   overflow-wrap: anywhere;
 }
 
-.skeleton {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--muted) 90%, transparent) 25%, color-mix(in srgb, white 30%, var(--muted)) 37%, color-mix(in srgb, var(--muted) 90%, transparent) 63%);
-  background-size: 400% 100%;
-  animation: shimmer 1.25s linear infinite;
-  border-radius: 8px;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 6, 23, .55);
-  backdrop-filter: blur(4px);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-}
-.modal-backdrop.open { display: flex; animation: fadeIn var(--transition-normal); }
-.modal {
-  width: min(96vw, 560px);
-  background: var(--card);
-  color: var(--card-foreground);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
-  transform: translateY(4px) scale(.98);
-  animation: modalIn var(--transition-normal);
-}
-.modal-head, .modal-foot { padding: 1rem; border-bottom: 1px solid var(--border); }
-.modal-foot { border-bottom: 0; border-top: 1px solid var(--border); display:flex; justify-content:flex-end; gap:.6rem; }
-.modal-body { padding: 1rem; }
-
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes modalIn { from { opacity:0; transform: translateY(10px) scale(.97); } to { opacity:1; transform: translateY(0) scale(1); } }
-@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
 @media (max-width: 960px) {
   .app-shell {
@@ -552,17 +513,6 @@ pre.json {
 .responsive-table .table td:empty::after {
     content: "-";
   }
-  .responsive-table .table .table-modal-row {
-    display: contents;
-  }
-  .responsive-table .table .table-modal-row td {
-    display: contents;
-    padding: 0;
-    border: 0;
-  }
-  .responsive-table .table .table-modal-row td::before {
-    content: none;
-  }
   .responsive-table .table td .button {
     width: 100%;
   }
@@ -732,30 +682,6 @@ pre.json {
   color: var(--muted-foreground);
   font-size: .82rem;
 }
-.modal-toggle {
-  display: none;
-}
-.modal-toggle:checked + .static-modal {
-  display: flex;
-  animation: fadeIn var(--transition-normal);
-}
-.static-modal {
-  display: none;
-}
-.static-modal .modal {
-  position: relative;
-  z-index: 2;
-}
-.static-modal .modal-head h3 {
-  margin: 0;
-}
-.modal-click-catcher {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  cursor: pointer;
-}
-
 .message-bubble {
   padding: 0.75rem;
   border-radius: 12px;

@@ -619,7 +619,6 @@ CREATE TABLE public.status_transitions (
     to_status_id bigint NOT NULL,
     from_disposition_id bigint,
     to_disposition_id bigint,
-    changed_by_id bigint,
     notes text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
@@ -1287,13 +1286,6 @@ CREATE UNIQUE INDEX index_leads_one_open_per_conversation ON public.leads USING 
 
 
 --
--- Name: index_status_transitions_on_changed_by_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_status_transitions_on_changed_by_id ON public.status_transitions USING btree (changed_by_id);
-
-
---
 -- Name: index_status_transitions_on_from_disposition_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1534,6 +1526,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216190000'),
 ('20261216180000'),
 ('20261216170000'),
 ('20261216160000'),

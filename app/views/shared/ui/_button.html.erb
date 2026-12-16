@@ -1,8 +1,0 @@
-<% variant ||= :default %>
-<% type ||= "button" %>
-<% classes = [button_class(variant), local_assigns[:class]].compact.join(" ") %>
-<% if local_assigns[:href].present? %>
-  <%= link_to(local_assigns[:label] || "Action", local_assigns[:href], class: classes) %>
-<% else %>
-  <button type="<%= type %>" class="<%= classes %>"><%= local_assigns[:label] || "Action" %></button>
-<% end %>

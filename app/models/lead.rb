@@ -51,10 +51,6 @@ class Lead < ApplicationRecord
     "Lead ##{id}"
   end
 
-  def wanted_items
-    customer_items.select(&:wants?)
-  end
-
   def next_item_number
     (customer_items.maximum(:number) || 0) + 1
   end

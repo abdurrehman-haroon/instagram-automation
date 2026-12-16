@@ -98,11 +98,6 @@ class InstagramMessage < ApplicationRecord
     status&.slug == "message_failed"
   end
 
-  def mark_received!
-    assign_status_without_disposition!("message_received")
-    save!
-  end
-
   def mark_sent!(response_payload:)
     assign_status_without_disposition!("message_sent")
     self.payload = response_payload

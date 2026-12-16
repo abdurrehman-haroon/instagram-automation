@@ -55,10 +55,6 @@ class InstagramConversation < ApplicationRecord
     self.class.status_by_slug!("active")
   end
 
-  def closed_status!
-    self.class.status_by_slug!("closed")
-  end
-
   def open_lead
     leads.open.first
   end

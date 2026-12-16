@@ -1,7 +1,0 @@
-<div class="row" style="margin-bottom:1rem;">
-  <div>
-    <h1 style="margin:0;"><%= local_assigns[:title] || "Page" %></h1>
-    <% if local_assigns[:subtitle].present? %><p class="page-subtitle"><%= local_assigns[:subtitle] %></p><% end %>
-  </div>
-  <div><%= local_assigns[:actions] if local_assigns[:actions].present? %></div>
-</div>

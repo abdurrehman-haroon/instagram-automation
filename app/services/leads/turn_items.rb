@@ -41,10 +41,6 @@ module Leads
       existing.any? || pending.any?
     end
 
-    def wanted?
-      existing.any?(&:wants?)
-    end
-
     # What the AI sees about the items, one line each.
     def prompt_lines
       lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, item.variant, item.status) }

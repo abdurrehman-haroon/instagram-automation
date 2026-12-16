@@ -148,6 +148,7 @@ See `README.md` for how each part works now.
 - Removed `jbuilder`, `json-schema`, `byebug`, `solid_queue`, `kamal` and their config.
 - Every DM now goes through `Dms::Sender`, and external logs link only through `loggable`.
 - Conversation dispositions that neither the bot nor an admin can reach were turned off (`Status::CONVERSATION_STATUSES`). `Dms::ProcessAiTurn` is split into `write_reply`, outside the lock, and `save_and_send!`, under it (2026-12-16).
+- Removed four unused methods, the unused UI partials (`_button`, `_modal`, `_page_header`, `_skeleton_lines`) with the modal controller and styles, the empty `status_transitions.changed_by_id` column, and the `capybara` and `selenium-webdriver` gems (2026-12-16).
 
 **Decided:** business details stay in the repo (see `CLAUDE.md`). They are not private.
 
