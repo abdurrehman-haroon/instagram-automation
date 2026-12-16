@@ -100,7 +100,7 @@ module Dms
         ).call
       end
       return Result.new(status: :superseded, last_message_id: batch.last_message_id) if composer_result.nil?
-      fix_language!(composer_result, batch)
+      fix_language!(composer_result, batch, current_state)
       Workflow::FactsCheck.new(facts: composer_result["facts"] || {}, batch: batch, reply_text: composer_result["reply_text"]).call
       # The AI noticed a question for the other page that no topic word caught: send the same fixed reply.
       if composer_result.dig("facts", "other_page") && !to_other_page && other_page.enabled?
@@ -239,9 +239,14 @@ module Dms
 
     # The customer's own words decide the language when they tell. Otherwise the AI's guess stays,
     # except that it sometimes calls Roman Urdu "urdu": urdu means Urdu script, and these words have none.
-    def fix_language!(composer_result, batch)
+    def fix_language!(composer_result, batch, state)
       facts = composer_result["facts"] || {}
       text = batch.messages.filter_map(&:customer_text).join(" ")
+      # A photo or post with no words says nothing about the language, so the chat's language stays.
+      if text.blank? && state["language"].present? && state["language"] != "unknown"
+        facts["language"] = state["language"]
+        return
+      end
       language = Dms::MessageLanguage.guess(text)
       language ||= "roman_urdu" if facts["language"] == "urdu" && text.present?
       facts["language"] = language if language

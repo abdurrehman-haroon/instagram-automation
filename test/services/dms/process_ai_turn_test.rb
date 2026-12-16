@@ -341,6 +341,16 @@ module Dms
       assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
     end
 
+    test "a photo with no words keeps the language the chat was in" do
+      conversation = create_conversation!
+      conversation.update!(conversation_state: conversation.conversation_state.merge("language" => "roman_urdu"))
+
+      photo = { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example.com/photo.jpg" } } ] } }
+      run_turn(conversation, nil, facts: { "existing_order" => true, "language" => "urdu" }, payload: photo)
+
+      assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
+    end
+
     test "an English message keeps English even when the AI says Roman Urdu" do
       conversation = create_conversation!
 
