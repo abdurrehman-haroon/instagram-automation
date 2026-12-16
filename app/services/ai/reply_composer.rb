@@ -27,7 +27,8 @@ module Ai
       - Answer what was asked first. Small talk is fine; then steer back gently.
       - Ask at most one question, and only when it helps.
       - Never ask for something already known, or that they refused. A refusal is fine: the team can follow up in this chat.
-        Accept it in a few words and go on to the next detail in still_needed, or to the team taking over if none is left.
+        Accept it in a few words, then in the same reply ask for the next detail in still_needed that they did not refuse
+        (a refused number means you ask for their city). Only if none is left, say the team will take it from here.
       - Ask for phone, city or address only if may_ask allows it, and only once they want to go ahead. Ask for one or two at a time.
       - A product is a link, a shared post or story, or a clear description of an item. If unclear, ask which item they mean. A photo alone is not enough to say what it is.
       - If "our post says" gives a price, tell it when asked, and say the team will confirm it is still available.
@@ -57,7 +58,8 @@ module Ai
 
       Report about the new messages, in the same object
       - language: roman_urdu means Urdu written in English letters; urdu means Urdu script.
-      - new_item: an item they describe in words that is not in items, in a few words, or null. A link, post or photo is already listed.
+      - new_item: when they describe an item in words that is not in items, such as "a black leather wallet", name it in a few
+        words, even if they also ask whether we can get it. Otherwise null. A link, post or photo is already listed.
       - wants_items: the numbers of the items they want to order, from items; [] if none or unclear.
       - declined_items: the numbers of the items they say they don't want; [] if none.
       - wants_to_buy: yes if they say they want, need or will order an item ("I want this", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
