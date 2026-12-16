@@ -7,7 +7,7 @@ class ApplicationMailer < ActionMailer::Base
   private
 
   def mail_from_address
-    email = ENV.fetch("MAIL_FROM", DEFAULT_FROM_EMAIL).presence || DEFAULT_FROM_EMAIL
+    email = ENV["MAIL_FROM"].presence || DEFAULT_FROM_EMAIL
     name = ENV["MAIL_FROM_NAME"].presence
 
     name ? email_address_with_name(email, name) : email

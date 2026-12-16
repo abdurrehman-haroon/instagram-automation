@@ -1,7 +1,5 @@
 module Config
   class BusinessContentsController < ApplicationController
-    include Config::JsonParsing
-
     before_action :set_account
     before_action :set_business_content
 
@@ -11,10 +9,12 @@ module Config
     def edit
     end
 
+    # The profile, FAQs and policies are edited as JSON text.
     def update
-      profile = parse_json_object!(params[:instagram_account_business_content][:profile_json], field_name: :profile, fallback: @business_content.profile)
-      faq_entries = parse_json_array!(params[:instagram_account_business_content][:faq_entries_json], field_name: :faq_entries, fallback: @business_content.faq_entries)
-      policy_entries = parse_json_array!(params[:instagram_account_business_content][:policy_entries_json], field_name: :policy_entries, fallback: @business_content.policy_entries)
+      form = params[:instagram_account_business_content]
+      profile = parse_json(form[:profile_json], :profile, Hash, @business_content.profile)
+      faq_entries = parse_json(form[:faq_entries_json], :faq_entries, Array, @business_content.faq_entries)
+      policy_entries = parse_json(form[:policy_entries_json], :policy_entries, Array, @business_content.policy_entries)
       return render :edit, status: :unprocessable_entity if @business_content.errors.any?
 
       if @business_content.update(profile: profile, faq_entries: faq_entries, policy_entries: policy_entries)
@@ -39,8 +39,18 @@ module Config
       )
     end
 
-    def json_parse_target
-      @business_content
+    # The parsed value, or the saved one with an error on the form when the text is not valid JSON of that kind.
+    def parse_json(text, field, expected_class, saved_value)
+      return saved_value if text.blank?
+
+      parsed = JSON.parse(text)
+      return parsed if parsed.is_a?(expected_class)
+
+      @business_content.errors.add(field, "must be a JSON #{expected_class == Hash ? "object" : "array"}")
+      saved_value
+    rescue JSON::ParserError => e
+      @business_content.errors.add(field, "contains invalid JSON: #{e.message}")
+      saved_value
     end
   end
 end

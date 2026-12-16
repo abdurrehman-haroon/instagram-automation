@@ -26,15 +26,22 @@ module Leads
     end
 
     def pending
-      @pending ||= begin
-        number = (existing.map(&:number).max || 0)
-        (pending_links + pending_posts).each { |item| item.number = (number += 1) }
+      return @pending if @pending
+
+      last_number = existing.map(&:number).max || 0
+      @pending = pending_links + pending_posts
+      next_number = last_number
+      @pending.each do |item|
+        next_number += 1
+        item.number = next_number
       end
+      @pending
     end
 
     # For an item read from a photo or described in words.
     def spare_number
-      ([ *existing.map(&:number), *pending.map(&:number) ].max || 0) + 1
+      numbers = existing.map(&:number) + pending.map(&:number)
+      (numbers.max || 0) + 1
     end
 
     def any?
@@ -44,14 +51,17 @@ module Leads
     # What the AI sees about the items, one line each.
     def prompt_lines
       lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, item.variant, item.status) }
-      lines += pending.map { |item| line(item.number, item.name || item.url || "our post", money(item.price, item.currency), item.order_type, nil, "new in these messages") }
+      pending.each do |item|
+        label = item.name || item.url || "our post"
+        lines << line(item.number, label, money(item.price, item.currency), item.order_type, nil, "new in these messages")
+      end
       lines << "#{spare_number}. (for an item in a photo or described in these messages, if there is one)"
       lines
     end
 
     def earlier_lines
-      contact.customer_items.where.not(lead_id: lead&.id).or(contact.customer_items.where(lead_id: nil))
-        .newest_first.limit(EARLIER_ITEMS).map do |item|
+      earlier_items = contact.customer_items.where.not(lead_id: lead&.id).or(contact.customer_items.where(lead_id: nil))
+      earlier_items.newest_first.limit(EARLIER_ITEMS).map do |item|
         "- #{item.label}#{" #{item.price_text}" if item.price}: #{item.status}, #{item.created_at.to_date.to_fs(:long)}"
       end
     end
@@ -104,10 +114,12 @@ module Leads
 
     def pending_links
       known = existing.filter_map(&:url)
-      Array(batch.external_product_links).reject { |link| known.include?(link) }.map do |link|
-        price = Array(link_prices).find { |found| found["link"] == link && found["found"] }
-        Pending.new(source: "link", order_type: "custom", url: link, name: price&.dig("name"),
-          price: price&.dig("amount"), currency: price&.dig("currency"), message: message_with { |m| Array(m.payload["external_product_links"]).include?(link) })
+      new_links = Array(batch.external_product_links).reject { |link| known.include?(link) }
+      new_links.map do |link|
+        price = Array(link_prices).find { |found| found["link"] == link && found["found"] } || {}
+        message = message_with { |candidate| Array(candidate.payload["external_product_links"]).include?(link) }
+        Pending.new(source: "link", order_type: "custom", url: link, name: price["name"],
+          price: price["amount"], currency: price["currency"], message: message)
       end
     end
 
@@ -119,8 +131,10 @@ module Leads
         next if media_id.nil? || known.include?(media_id) || SHARED_TYPES.exclude?(shared["content_type"].to_s)
 
         known << media_id
-        Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: shared["title"].presence,
-          message: message_with { |m| Array(m.payload["shared_content"]).any? { |c| c.is_a?(Hash) && c["media_id"] == media_id } })
+        message = message_with do |candidate|
+          Array(candidate.payload["shared_content"]).any? { |content| content.is_a?(Hash) && content["media_id"] == media_id }
+        end
+        Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: shared["title"].presence, message: message)
       end
     end
 
@@ -132,7 +146,7 @@ module Leads
         currency = facts["photo_currency"].presence_in(CustomerItem::CURRENCIES)
         items << Pending.new(number: spare_number, source: "screenshot", order_type: "custom", name: facts["photo_item"],
           price: (facts["photo_price"] if currency), currency: currency, description: facts["image_description"],
-          message: message_with { |m| m.image_urls.any? })
+          message: message_with { |candidate| candidate.image_urls.any? })
       elsif facts["new_item"].present? && pending.empty? && names.exclude?(facts["new_item"].downcase)
         items << Pending.new(number: spare_number, source: "description", order_type: "unknown", name: facts["new_item"], message: batch.latest_message)
       end

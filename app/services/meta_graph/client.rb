@@ -38,14 +38,17 @@ module MetaGraph
         options[:body] = body
       end
 
-      response = self.class.send(method, normalize_path(path), options)
+      path = "/#{path}" unless path.to_s.start_with?("/")
+      response = method == :get ? self.class.get(path, options) : self.class.post(path, options)
       handle_response!(response)
     rescue Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
       # Never reached Meta.
       raise MetaGraph::TransientError, e.message
     rescue HTTParty::Error, Timeout::Error, Errno::ECONNRESET => e
       # A post may have gone through before the connection dropped, and retrying could message the customer twice.
-      raise (method == :get ? MetaGraph::TransientError : MetaGraph::Error), e.message
+      raise MetaGraph::TransientError, e.message if method == :get
+
+      raise MetaGraph::Error, e.message
     end
 
     def handle_response!(response)
@@ -62,10 +65,6 @@ module MetaGraph
       return response.message unless body.is_a?(Hash)
 
       body.dig("error", "message") || body.to_s
-    end
-
-    def normalize_path(path)
-      path.to_s.start_with?("/") ? path : "/#{path}"
     end
   end
 end

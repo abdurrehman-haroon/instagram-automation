@@ -43,10 +43,18 @@ module Workflow
       end
 
       def call
+        messages = Array(inbound_batch.messages)
+        numbers = messages.flat_map { |message| phone_numbers_in(message.customer_text) }.uniq
+
+        # A city counts only in a message that also has a phone number, and is skipped when two cities are named,
+        # because we cannot tell which one is theirs.
+        messages_with_number = messages.select { |message| phone_numbers_in(message.customer_text).any? }
+        cities = messages_with_number.flat_map { |message| known_cities_in(message.customer_text) }.uniq
+
         {
-          "phone_number" => resolved_phone_number,
-          "city_value" => resolved_city_value,
-          "city_with_phone" => city_with_phone
+          # With two numbers we can't tell which one is theirs.
+          "phone_number" => (numbers.first if numbers.one?),
+          "city_value" => (cities.first if cities.one?)
         }
       end
 
@@ -54,57 +62,16 @@ module Workflow
 
       attr_reader :inbound_batch
 
-      def resolved_phone_number
-        return nil if phone_number_ambiguous?
-        return nil unless phone_numbers.size == 1
-
-        phone_numbers.first
-      end
-
-      def phone_number_ambiguous?
-        per_message_phone_numbers.any? { |numbers| numbers.size > 1 } || phone_numbers.size > 1
-      end
-
-      def phone_numbers
-        @phone_numbers ||= per_message_phone_numbers.flatten.uniq
-      end
-
-      def per_message_phone_numbers
-        @per_message_phone_numbers ||= Array(inbound_batch.messages).map do |message|
-          extract_phone_numbers(message.customer_text)
+      def phone_numbers_in(text)
+        numbers = text.to_s.scan(PHONE_REGEX).map do |candidate|
+          digits = candidate.gsub(/\D/, "")
+          if digits.match?(/\A03\d{9}\z/)
+            "+92#{digits[1..]}"
+          elsif digits.match?(/\A923\d{9}\z/)
+            "+#{digits}"
+          end
         end
-      end
-
-      def extract_phone_numbers(text)
-        text.to_s.scan(PHONE_REGEX).filter_map { |candidate| normalize_phone_number(candidate) }.uniq
-      end
-
-      def normalize_phone_number(value)
-        digits = value.to_s.gsub(/\D/, "")
-
-        case digits
-        when /\A03\d{9}\z/
-          "+92#{digits[1..]}"
-        when /\A923\d{9}\z/
-          "+#{digits}"
-        else
-          nil
-        end
-      end
-
-      def resolved_city_value
-        city_with_phone
-      end
-
-      # Skipped when two cities are named, because we cannot tell which one is theirs.
-      def city_with_phone
-        return @city_with_phone if defined?(@city_with_phone)
-
-        cities = Array(inbound_batch.messages)
-          .select { |message| extract_phone_numbers(message.customer_text).any? }
-          .flat_map { |message| known_cities_in(message.customer_text) }
-          .uniq
-        @city_with_phone = cities.size == 1 ? cities.first : nil
+        numbers.compact.uniq
       end
 
       def known_cities_in(text)

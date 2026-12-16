@@ -28,12 +28,10 @@ class InstagramMessage < ApplicationRecord
   before_validation :assign_default_status_and_disposition, on: :create
 
   scope :recent_first, -> { order(Arel.sql("COALESCE(received_at, sent_at, created_at) DESC"), id: :desc) }
-  scope :ordered_chronologically, -> { order(Arel.sql("COALESCE(sent_at, received_at, created_at) ASC"), id: :asc) }
   scope :inbound_scope, -> { where(direction: "inbound") }
   scope :outbound_scope, -> { where(direction: "outbound") }
   scope :customer_scope, -> { where(role: "customer") }
   scope :assistant_scope, -> { where(role: "assistant") }
-  scope :human_scope, -> { where(role: "human") }
   scope :not_failed, -> { where.not(status_id: statuses.where(slug: "message_failed").select(:id)) }
 
   # The kind of message, from Instagram's message object (payload["message"]). Bot replies have none, so they are text.
@@ -113,7 +111,9 @@ class InstagramMessage < ApplicationRecord
 
   def mark_failed!(error:, response_payload: nil)
     self.status = self.class.status_by_slug!("message_failed")
-    self.disposition = failure_disposition_for(error)
+    # The disposition says what kind of failure it was: token, permission, rate limit or network.
+    failure_kind = Messaging::FailureDisposition.slug_for(error_message: error.to_s)
+    self.disposition = status.dispositions.active.find_by(slug: failure_kind) if status.requires_disposition?
     self.payload = response_payload if response_payload
     self.error_message = error.to_s
     save!
@@ -128,30 +128,14 @@ class InstagramMessage < ApplicationRecord
     stage_log("llm", value) if value.present?
   end
 
-  def failure_disposition_for(error)
-    failed_status = status || self.class.status_by_slug!("message_failed")
-    return unless failed_status.requires_disposition?
-
-    failed_status.dispositions.active.find_by(
-      slug: Messaging::FailureDisposition.slug_for(error_message: error.to_s)
-    )
-  end
-
   private
 
   def assign_status_without_disposition!(slug)
     self.status = self.class.status_by_slug!(slug)
-    self.disposition = status.dispositions.active.first if status.requires_disposition?
-    self.disposition = nil unless status.requires_disposition?
+    self.disposition = status.requires_disposition? ? status.dispositions.active.first : nil
   end
 
   def assign_default_status_and_disposition
-    return if status.present?
-
-    default_status = self.class.statuses.find_by(slug: "message_received")
-    return unless default_status
-
-    self.status = default_status
-    self.disposition = default_status.dispositions.active.first if default_status.requires_disposition?
+    assign_status_without_disposition!("message_received") if status.nil?
   end
 end

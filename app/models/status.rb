@@ -9,14 +9,12 @@ class Status < ApplicationRecord
 
   scope :for_model, ->(model_name) { where(statusable_type: model_name.to_s) }
 
-  def self.fetch_for_model!(model_name:, slug:)
-    for_model(model_name).find_by!(slug: slug.to_s)
-  end
-
-  # Each conversation status with its dispositions. The bot sets the ones InstagramConversation::STATUS_BY_STAGE
-  # and the handoff methods name, with the stage or handoff reason as the disposition. An admin can pick any status
-  # on the conversation page, so each one keeps at least one disposition. Dispositions dropped from here are
-  # turned off, and chats that already have one keep it.
+  # Each status per model, with its position and its dispositions as [name, slug]. A status with dispositions
+  # requires one. Dispositions dropped from these lists are turned off, and records that already have one keep it.
+  #
+  # The bot sets the conversation statuses InstagramConversation::STATUS_BY_STAGE and the handoff methods name,
+  # with the stage or handoff reason as the disposition. An admin can pick any status on the conversation page,
+  # so each one keeps at least one disposition.
   CONVERSATION_STATUSES = {
     "active" => [ "Active", 10, [ [ "General", "general" ] ] ],
     "needs_reference" => [ "Needs Reference", 20, [ [ "Needs Product Reference", "needs_product_reference" ] ] ],
@@ -33,125 +31,48 @@ class Status < ApplicationRecord
     "closed" => [ "Closed", 100, [ [ "Resolved", "resolved" ] ] ]
   }.freeze
 
-  def self.ensure_conversation_defaults_for!
-    CONVERSATION_STATUSES.each do |slug, (name, position, dispositions)|
-      status = upsert_status!(model_name: "InstagramConversation", slug: slug, name: name, position: position, requires_disposition: true)
-      rows = dispositions.each_with_index.map { |(disposition_name, disposition_slug), index| [ disposition_name, disposition_slug, (index + 1) * 10 ] }
-      ensure_dispositions!(status, rows)
-      disable_missing_dispositions!(status, rows)
-    end
+  # Why a message or comment reply failed (Messaging::FailureDisposition).
+  FAILURE_DISPOSITIONS = [
+    [ "Permission Error", "permission_error" ], [ "Token Error", "token_error" ], [ "Rate Limit", "rate_limit" ],
+    [ "Network Error", "network_error" ], [ "Unknown Error", "unknown_error" ]
+  ].freeze
 
-    fetch_for_model!(model_name: "InstagramConversation", slug: "active")
+  MESSAGE_STATUSES = {
+    "message_received" => [ "Message Received", 110, [] ],
+    "message_sent" => [ "Message Sent", 120, [] ],
+    "message_failed" => [ "Message Failed", 130, FAILURE_DISPOSITIONS ],
+    "message_draft" => [ "Message Draft", 140, [] ]
+  }.freeze
+
+  COMMENT_STATUSES = {
+    "comment_reply_sent" => [ "Comment Reply Sent", 210, [] ],
+    "comment_reply_failed" => [ "Comment Reply Failed", 220, FAILURE_DISPOSITIONS ],
+    "comment_reply_skipped" => [ "Comment Reply Skipped", 230, [] ]
+  }.freeze
+
+  def self.ensure_conversation_defaults_for!
+    ensure_statuses!("InstagramConversation", CONVERSATION_STATUSES)
   end
 
   def self.ensure_message_defaults_for!
-    received = upsert_status!(
-      model_name: "InstagramMessage",
-      slug: "message_received",
-      name: "Message Received",
-      position: 110,
-      requires_disposition: false
-    )
-    sent = upsert_status!(
-      model_name: "InstagramMessage",
-      slug: "message_sent",
-      name: "Message Sent",
-      position: 120,
-      requires_disposition: false
-    )
-    failed = upsert_status!(
-      model_name: "InstagramMessage",
-      slug: "message_failed",
-      name: "Message Failed",
-      position: 130,
-      requires_disposition: true
-    )
-    draft = upsert_status!(
-      model_name: "InstagramMessage",
-      slug: "message_draft",
-      name: "Message Draft",
-      position: 140,
-      requires_disposition: false
-    )
-
-    failed_rows = [
-      [ "Permission Error", "permission_error", 10 ],
-      [ "Token Error", "token_error", 20 ],
-      [ "Rate Limit", "rate_limit", 30 ],
-      [ "Network Error", "network_error", 40 ],
-      [ "Unknown Error", "unknown_error", 50 ]
-    ]
-    ensure_dispositions!(failed, failed_rows)
-    disable_missing_dispositions!(failed, failed_rows)
-    disable_missing_dispositions!(received, [])
-    disable_missing_dispositions!(sent, [])
-    disable_missing_dispositions!(draft, [])
-
-    received
+    ensure_statuses!("InstagramMessage", MESSAGE_STATUSES)
   end
 
   def self.ensure_comment_reply_defaults_for!
-    sent = upsert_status!(
-      model_name: "InstagramComment",
-      slug: "comment_reply_sent",
-      name: "Comment Reply Sent",
-      position: 210,
-      requires_disposition: false
-    )
-    failed = upsert_status!(
-      model_name: "InstagramComment",
-      slug: "comment_reply_failed",
-      name: "Comment Reply Failed",
-      position: 220,
-      requires_disposition: true
-    )
-    skipped = upsert_status!(
-      model_name: "InstagramComment",
-      slug: "comment_reply_skipped",
-      name: "Comment Reply Skipped",
-      position: 230,
-      requires_disposition: false
-    )
-
-    failed_rows = [
-      [ "Permission Error", "permission_error", 10 ],
-      [ "Token Error", "token_error", 20 ],
-      [ "Rate Limit", "rate_limit", 30 ],
-      [ "Network Error", "network_error", 40 ],
-      [ "Unknown Error", "unknown_error", 50 ]
-    ]
-    ensure_dispositions!(failed, failed_rows)
-    disable_missing_dispositions!(failed, failed_rows)
-    disable_missing_dispositions!(sent, [])
-    disable_missing_dispositions!(skipped, [])
-
-    sent
+    ensure_statuses!("InstagramComment", COMMENT_STATUSES)
   end
 
-  def self.ensure_dispositions!(status, rows)
-    rows.each do |name, slug, position|
-      disposition = Disposition.find_or_initialize_by(status: status, slug: slug)
-      disposition.name = name
-      disposition.position = position
-      disposition.is_active = true
-      disposition.save! if disposition.new_record? || disposition.changed?
+  def self.ensure_statuses!(model_name, statuses)
+    statuses.each do |slug, (name, position, dispositions)|
+      status = find_or_initialize_by(statusable_type: model_name, slug: slug)
+      status.update!(name: name, position: position, requires_disposition: dispositions.any?)
+
+      dispositions.each_with_index do |(disposition_name, disposition_slug), index|
+        disposition = Disposition.find_or_initialize_by(status: status, slug: disposition_slug)
+        disposition.update!(name: disposition_name, position: (index + 1) * 10, is_active: true)
+      end
+      kept_slugs = dispositions.map { |_name, disposition_slug| disposition_slug }
+      Disposition.where(status: status).where.not(slug: kept_slugs).update_all(is_active: false, updated_at: Time.current)
     end
-  end
-
-  def self.disable_missing_dispositions!(status, rows)
-    allowed_slugs = rows.map { |_name, slug, _position| slug }
-    Disposition.where(status: status).where.not(slug: allowed_slugs).update_all(is_active: false, updated_at: Time.current)
-  end
-
-  def self.upsert_status!(model_name:, slug:, name:, position:, requires_disposition:)
-    status = find_or_initialize_by(
-      statusable_type: model_name.to_s,
-      slug: slug
-    )
-    status.name = name
-    status.position = position
-    status.requires_disposition = requires_disposition
-    status.save! if status.new_record? || status.changed?
-    status
   end
 end

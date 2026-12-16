@@ -40,7 +40,10 @@ class LeadsController < ApplicationController
 
   def update
     attrs = lead_params.except(:instagram_conversation_id, :closed)
-    attrs[:closed_at] = closed_param? ? (@lead.closed_at || Time.current) : nil if lead_params.key?(:closed)
+    if lead_params.key?(:closed)
+      closed = ActiveModel::Type::Boolean.new.cast(lead_params[:closed])
+      attrs[:closed_at] = closed ? (@lead.closed_at || Time.current) : nil
+    end
     if @lead.update(attrs)
       redirect_to lead_path(@lead), notice: "Lead saved."
     else
@@ -74,9 +77,5 @@ class LeadsController < ApplicationController
 
   def lead_params
     params.require(:lead).permit(:instagram_conversation_id, :stage, :closed)
-  end
-
-  def closed_param?
-    ActiveModel::Type::Boolean.new.cast(lead_params[:closed])
   end
 end

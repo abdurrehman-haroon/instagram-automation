@@ -25,6 +25,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
 | 9 | [Chat state in typed columns](#9-chat-state-in-typed-columns) | done |
 | 10 | [One way to hand over a request for a person](#10-one-way-to-hand-over-a-request-for-a-person) | done |
+| 11 | [Readability pass](#11-readability-pass) | done |
 
 ---
 
@@ -167,6 +168,14 @@ See `README.md` for how each part works now.
 **Goal:** a customer who asks for a person gets the same handover, whether code or the AI notices it.
 
 **Resolution:** clear phrases ("real person", "kisi bande se baat") are caught without the AI inside the AI turn, so they still work at the AI reply limit. Single words such as "support" no longer pause the bot. The AI's `wants_human` catches other wordings. Both get the same fixed reply in the customer's language (`Dms::PersonRequest`). `Messaging::HumanEscalationDetector` and the separate English-only path in `Dms::ProcessInbound` are gone, and comments use the same phrases. Commit `a371d48`.
+
+### 11. Readability pass
+
+**Status:** done (2026-12-17)
+
+**Goal:** make the whole app follow the readability rules in `docs/code.md`.
+
+**Resolution:** every file under `app/`, plus `script/dm_eval.rb`, was checked against the rules. One-use helpers, `tap`, `send`, splats and dense chains were replaced with plain code. Repeated blocks became one table or method (`Status` seeding, `InstagramConversation#status_and_disposition`). Removed code nothing used: the JSON API error handling in `ApplicationController` and its error classes, `public_route?`, `Config::JsonParsing`, `Batch#assistant_input`, a duplicate city key in `DetailExtractor` and unused scopes. `LinkQualityEvaluator.uk_shop?` replaces a mix of strings and booleans. Behaviour is unchanged. The full suite passes, and the AI gets byte-for-byte the same prompts.
 
 ---
 

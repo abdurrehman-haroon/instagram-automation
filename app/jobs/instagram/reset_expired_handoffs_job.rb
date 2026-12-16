@@ -27,7 +27,9 @@ module Instagram
         next unless did_reset
 
         reset_count += 1
-        answer(unanswered.last) if unanswered.any?
+        # The webhook job of their last message answers everything they sent while paused.
+        last_message = unanswered.last
+        ProcessIncomingMessageJob.perform_later(last_message.incoming_webhook_id) if last_message&.incoming_webhook_id
         Alerts::Team.new.customer_waiting(conversation: conversation) if unanswered.any? || person_needed
       end
 
@@ -39,10 +41,6 @@ module Instagram
     # Avoids a burst of emails about long-forgotten handoffs.
     def recent?(conversation, business_content)
       conversation.handoff_at > (business_content.cool_off_period_hours.hours + 1.day).ago
-    end
-
-    def answer(message)
-      ProcessIncomingMessageJob.perform_later(message.incoming_webhook_id) if message.incoming_webhook_id
     end
   end
 end

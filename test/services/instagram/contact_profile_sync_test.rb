@@ -5,15 +5,13 @@ module Instagram
     test "sync stores returned name in contact and payload" do
       account = connected_account
       contact = InstagramContact.create!(ig_scoped_user_id: "profile-user")
-      fake_factory = Class.new do
-        def self.new(access_token:)
-          raise "wrong token" unless access_token == "account-token"
+      new_client = lambda do |access_token:|
+        raise "wrong token" unless access_token == "account-token"
 
-          FakeClient.new
-        end
+        FakeClient.new
       end
 
-      result = ContactProfileSync.new(account: account, client_factory: fake_factory).call(contact)
+      result = MetaGraph::Client.stub(:new, new_client) { ContactProfileSync.new(account: account).call(contact) }
 
       assert_equal :synced, result
       assert_equal "Profile Name", contact.reload.name
@@ -23,13 +21,8 @@ module Instagram
     test "sync fails softly on graph errors" do
       connected_account
       contact = InstagramContact.create!(ig_scoped_user_id: "profile-user-error")
-      fake_factory = Class.new do
-        def self.new(access_token:)
-          ErrorClient.new
-        end
-      end
 
-      result = ContactProfileSync.new(client_factory: fake_factory).call(contact)
+      result = MetaGraph::Client.stub(:new, ->(**) { ErrorClient.new }) { ContactProfileSync.new.call(contact) }
 
       assert_equal :failed, result
     end

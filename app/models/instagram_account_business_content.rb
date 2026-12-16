@@ -17,19 +17,8 @@ class InstagramAccountBusinessContent < ApplicationRecord
   end
 
   def cool_off_period_hours
-    value = profile["cool_off_period_hours"] || profile[:cool_off_period_hours]
-    parsed = value.to_i
-    parsed.positive? ? parsed : DEFAULT_COOL_OFF_PERIOD_HOURS
-  end
-
-  def summary
-    [
-      "Business name: #{profile['company_name']}",
-      "Tone: #{profile['tone']}",
-      "Description: #{profile['company_description']}",
-      "Allowed claims: #{Array(profile['allowed_claims']).join(', ')}",
-      "Disallowed claims: #{Array(profile['disallowed_claims']).join(', ')}"
-    ].filter_map(&:presence).join("\n")
+    hours = profile["cool_off_period_hours"].to_i
+    hours.positive? ? hours : DEFAULT_COOL_OFF_PERIOD_HOURS
   end
 
   private

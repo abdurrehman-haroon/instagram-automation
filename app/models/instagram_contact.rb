@@ -30,13 +30,11 @@ class InstagramContact < ApplicationRecord
 
     contact = find_or_initialize_by(ig_scoped_user_id: normalized_id)
     created = contact.new_record?
-    contact.tap do |contact|
-      contact.username ||= username.to_s.strip.presence
-      contact.name ||= name.to_s.strip.presence
-      contact.last_seen_at = [ contact.last_seen_at, seen_at, Time.current ].compact.max
-      contact.payload = contact.payload.deep_merge(payload) if payload.present?
-      contact.save!
-    end
+    contact.username ||= username.to_s.strip.presence
+    contact.name ||= name.to_s.strip.presence
+    contact.last_seen_at = [ contact.last_seen_at, seen_at, Time.current ].compact.max
+    contact.payload = contact.payload.deep_merge(payload) if payload.present?
+    contact.save!
 
     UpsertResult.new(contact: contact, created: created, missing_name: contact.name.blank?)
   end

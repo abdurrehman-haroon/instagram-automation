@@ -6,22 +6,14 @@ module ApplicationHelper
   end
 
   def active_nav_class(paths)
-    current = request.path
-    match = Array(paths).any? { |path| current.start_with?(path) }
-    base = "nav-link"
-    match ? "#{base} active" : base
+    current = Array(paths).any? { |path| request.path.start_with?(path) }
+    current ? "nav-link active" : "nav-link"
   end
 
+  BADGE_TONES = %i[success warning danger info muted].freeze
+
   def badge_class(tone = :default)
-    map = {
-      success: "badge success",
-      warning: "badge warning",
-      danger: "badge danger",
-      info: "badge info",
-      muted: "badge muted",
-      default: "badge"
-    }
-    map.fetch(tone, map[:default])
+    BADGE_TONES.include?(tone) ? "badge #{tone}" : "badge"
   end
 
   def public_contact(email)
@@ -36,13 +28,9 @@ module ApplicationHelper
     }.fetch(permission.to_s, "Meta integration")
   end
 
+  # Only the primary button has its own style. The other variants in the views (:secondary, :ghost, :danger)
+  # say what the button is for and look the same.
   def button_class(variant = :default)
-    map = {
-      default: "button",
-      primary: "button primary",
-      subtle: "button",
-      danger: "button"
-    }
-    map.fetch(variant, map[:default])
+    variant == :primary ? "button primary" : "button"
   end
 end

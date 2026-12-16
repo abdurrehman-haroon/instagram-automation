@@ -26,8 +26,11 @@ module Dms
         return
       end
 
-      inbound_message = find_existing_customer_message(message_payload: message_payload) ||
-        recorder.record_inbound!(webhook: incoming_webhook)
+      # Already saved when Meta delivers a message twice, or when this job runs again after a busy turn.
+      if message_payload["mid"].present?
+        inbound_message = InstagramMessage.find_by(platform_message_id: message_payload["mid"], role: :customer)
+      end
+      inbound_message ||= recorder.record_inbound!(webhook: incoming_webhook)
       return unless inbound_message
 
       result = Dms::ProcessAiTurn.new(
@@ -67,7 +70,8 @@ module Dms
     end
 
     def record_echo_and_pause!(incoming_webhook:)
-      if find_existing_outbound_message(message_payload: incoming_webhook.message_payload)
+      message_id = incoming_webhook.message_payload["mid"]
+      if message_id.present? && InstagramMessage.exists?(platform_message_id: message_id)
         Rails.logger.info("process_incoming_message.echo_exists webhook_id=#{incoming_webhook.id} message_id=#{incoming_webhook.platform_event_id}")
         return
       end
@@ -75,20 +79,6 @@ module Dms
       message = recorder.record_echo!(webhook: incoming_webhook)
       message&.instagram_conversation&.activate_handoff!(reason: "human_replied")
       Rails.logger.info("process_incoming_message.echo_recorded conversation_id=#{message&.instagram_conversation_id} message_id=#{message&.id}")
-    end
-
-    def find_existing_customer_message(message_payload:)
-      mid = message_payload["mid"].presence
-      return if mid.blank?
-
-      InstagramMessage.find_by(platform_message_id: mid, role: :customer)
-    end
-
-    def find_existing_outbound_message(message_payload:)
-      mid = message_payload["mid"].presence
-      return if mid.blank?
-
-      InstagramMessage.find_by(platform_message_id: mid)
     end
 
     def record_processing_failure!(inbound_message:, error:)

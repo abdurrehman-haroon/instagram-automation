@@ -20,7 +20,11 @@ module Knowledge
     end
 
     def call
-      [ profile_note, *entry_notes("faq", business_content.faq_entries), *entry_notes("policy", business_content.policy_entries) ].compact
+      notes = []
+      notes << profile_note if profile_note
+      notes += entry_notes("faq", business_content.faq_entries)
+      notes += entry_notes("policy", business_content.policy_entries)
+      notes
     end
 
     private
@@ -43,7 +47,8 @@ module Knowledge
         next if entry["answer"].blank?
 
         keywords = Array(entry["keywords"]).compact_blank.join(", ")
-        content = [ ("Keywords: #{keywords}" if keywords.present?), "Answer: #{entry["answer"]}" ].compact.join("\n")
+        content = "Answer: #{entry["answer"]}"
+        content = "Keywords: #{keywords}\n#{content}" if keywords.present?
         Note.new(source_kind: source_kind, title: entry["title"].presence || source_kind.titleize, content: content)
       end
     end

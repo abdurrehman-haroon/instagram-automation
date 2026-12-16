@@ -11,7 +11,7 @@ module Comments
     # Returns true when the commenter has a DM from us. False means the caller should ask them to DM instead.
     def call(comment:, topic:)
       return true if comment.private_reply_sent_at.present?
-      return false unless enabled?
+      return false unless DmSetting.current.comment_private_replies?
 
       contact = comment.instagram_contact
       conversation = contact&.instagram_conversations&.first
@@ -29,10 +29,6 @@ module Comments
     private
 
     attr_reader :account
-
-    def enabled?
-      DmSetting.current.comment_private_replies?
-    end
 
     def send_and_record!(comment:, contact:, topic:)
       conversation = contact.instagram_conversations.first_or_create!(started_at: Time.current, last_message_at: Time.current)

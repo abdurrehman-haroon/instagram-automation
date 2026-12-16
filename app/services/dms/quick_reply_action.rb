@@ -30,6 +30,8 @@ module Dms
         "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟"
       }
     }.freeze
+    # What each reply asks the customer for, as the AI would report it.
+    ASKED_FOR = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "address" => "address", "product" => "product" }.freeze
 
     # The button tapped in this batch, if the batch is only that tap and the button answers without the AI.
     def self.button_for(batch)
@@ -54,7 +56,7 @@ module Dms
       )
 
       key = button.action == "has_question" ? "question" : next_step(city_given: facts["city"].present?)
-      facts["asked"] = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "address" => "address", "product" => "product" }[key] || "none"
+      facts["asked"] = ASKED_FOR.fetch(key, "none")
 
       {
         "reply_text" => button.reply_text_for(language) || REPLIES.dig(language, key),

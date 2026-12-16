@@ -1,5 +1,8 @@
 module Config
   class DmSettingsController < ApplicationController
+    # Lists are edited one item per line.
+    LIST_FIELDS = %i[ai_models vision_models voice_models assistant_rules other_page_topics].freeze
+
     def edit
       @settings = DmSetting.current
     end
@@ -15,8 +18,6 @@ module Config
 
     private
 
-    LIST_FIELDS = %i[ai_models vision_models voice_models assistant_rules other_page_topics].freeze
-
     def settings_params
       permitted = params.require(:dm_setting).permit(
         :send_replies, :comment_private_replies,
@@ -24,7 +25,6 @@ module Config
         :follow_up_after_product_minutes, :quiet_hours_start, :quiet_hours_end, :time_zone,
         :voice_notes_enabled, :voice_note_max_megabytes, :quick_replies_enabled, :other_page_username, *LIST_FIELDS
       )
-      # Lists are edited one item per line.
       LIST_FIELDS.each do |field|
         permitted[field] = permitted[field].to_s.lines.map(&:strip).compact_blank if permitted.key?(field)
       end

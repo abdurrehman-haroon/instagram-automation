@@ -17,9 +17,8 @@ module Comments
     end
 
     def call
-      text = normalize(comment_text)
+      text = comment_text.strip
       return plan_skip("blank") if text.blank?
-
       return plan_skip("non_question_comment") unless question_like?(text)
 
       {
@@ -33,10 +32,6 @@ module Comments
     private
 
     attr_reader :comment_text
-
-    def normalize(text)
-      text.to_s.strip
-    end
 
     def plan_skip(reason)
       {

@@ -95,21 +95,23 @@ module Ai
 
     def call
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response, result = complete_unless_stopped
+      response, reply = complete_unless_stopped
       return if response.nil?
 
       # Only the vision model has seen the photos, so a text model's guesses about them are dropped.
-      %w[image_description photo_item photo_price photo_currency].each { |fact| result["facts"][fact] = nil } unless @photos_read
-      result["llm_metadata"] = {
+      unless @photos_read
+        %w[image_description photo_item photo_price photo_currency].each { |fact| reply["facts"][fact] = nil }
+      end
+      reply["llm_metadata"] = {
         "provider" => model.provider,
         "model" => model.id,
         "latency_ms" => ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round,
         "prompt_tokens" => response.prompt_tokens,
         "cached_tokens" => response.raw_response.dig("usage", "prompt_tokens_details", "cached_tokens"),
         "completion_tokens" => response.completion_tokens,
-        "facts" => result["facts"]
+        "facts" => reply["facts"]
       }
-      result
+      reply
     rescue StandardError => e
       Rails.logger.error("reply_composer.failed conversation_id=#{conversation.id} error=#{e.class}: #{e.message}")
       raise
@@ -142,9 +144,11 @@ module Ai
     end
 
     def complete
-      return chat_with_vision_model || chat_with_text_model if image_urls.any?
-
-      chat_with_text_model
+      if image_urls.any?
+        chat_with_vision_model || chat_with_text_model
+      else
+        chat_with_text_model
+      end
     end
 
     # Photos need a vision model. If none of them can read the photos, the reply is written from the text alone.
@@ -195,10 +199,12 @@ module Ai
     # The provider's response and the checked reply.
     def chat(model, images:)
       @model = model
-      user_content = images.empty? ? user_prompt : [
-        { type: "text", text: PHOTO_RULES + user_prompt },
-        *images.map { |url| { type: "image_url", image_url: { url: url } } }
-      ]
+      if images.empty?
+        user_content = user_prompt
+      else
+        image_parts = images.map { |url| { type: "image_url", image_url: { url: url } } }
+        user_content = [ { type: "text", text: PHOTO_RULES + user_prompt } ] + image_parts
+      end
 
       response = model.llm.chat(
         messages: [ { role: "system", content: system_prompt }, { role: "user", content: user_content } ],
@@ -214,26 +220,19 @@ module Ai
     end
 
     def system_prompt
-      @system_prompt ||= build_system_prompt
-    end
+      return @system_prompt if @system_prompt
 
-    def user_prompt
-      @user_prompt ||= build_user_prompt
-    end
-
-    def build_system_prompt
       extra_rules = settings.assistant_rules.compact_blank.map { |rule| "- #{rule}" }
       notes = business_context.map { |note| "[#{note.source_kind}] #{note.title}\n#{note.content}" }
 
-      [
-        SYSTEM_PROMPT,
-        ("Extra rules from the business\n#{extra_rules.join("\n")}" if extra_rules.any?),
-        "business_context:\n#{notes.presence&.join("\n\n") || "- none"}"
-      ].compact.join("\n\n")
+      parts = [ SYSTEM_PROMPT ]
+      parts << "Extra rules from the business\n#{extra_rules.join("\n")}" if extra_rules.any?
+      parts << "business_context:\n#{notes.any? ? notes.join("\n\n") : "- none"}"
+      @system_prompt = parts.join("\n\n")
     end
 
-    def build_user_prompt
-      <<~TEXT
+    def user_prompt
+      @user_prompt ||= <<~TEXT
         known:
         customer: #{customer_known}
         refused: #{Array(state["refused"]).join(", ").presence || "nothing"}
@@ -337,7 +336,7 @@ module Ai
       batch.external_product_links.to_a.each do |url|
         # A price in pounds means a UK shop, even on a .com site.
         price = link_prices.find { |item| item["link"] == url }
-        uk = price&.dig("currency") == "GBP" || Workflow::LinkQualityEvaluator.signal_for([ url ]) == true
+        uk = price&.dig("currency") == "GBP" || Workflow::LinkQualityEvaluator.uk_shop?(url)
         lines << "[sent a link from #{uk ? "a UK" : "a non-UK"} website: #{url.truncate(HISTORY_LINE_LENGTH)}]"
       end
       lines << "[our price check for these links is sent before your reply]" if link_prices.any?

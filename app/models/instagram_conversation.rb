@@ -38,7 +38,6 @@ class InstagramConversation < ApplicationRecord
   validates :stage, inclusion: { in: STAGES }
 
   scope :recent_first, -> { order(last_message_at: :desc, updated_at: :desc) }
-  scope :active, -> { joins(:status).where(statuses: { slug: "active" }) }
   scope :with_customer, -> { includes(:instagram_contact, :status, :disposition) }
   scope :handoff_active_scope, -> { where(handoff_active: true) }
   scope :missing_phone, -> { joins(:instagram_contact).where("instagram_contacts.phone_number IS NULL OR instagram_contacts.phone_number = ''") }
@@ -51,10 +50,6 @@ class InstagramConversation < ApplicationRecord
     instagram_contact&.display_name || platform_conversation_id || "Conversation #{id}"
   end
 
-  def active_status!
-    self.class.status_by_slug!("active")
-  end
-
   def open_lead
     leads.open.first
   end
@@ -63,31 +58,19 @@ class InstagramConversation < ApplicationRecord
     open_lead || leads.create!(instagram_contact: instagram_contact)
   end
 
-  def activate_handoff!(reason: nil)
-    attrs = { handoff_active: true }
-    attrs[:handoff_at] = Time.current unless handoff_active? && handoff_at.present?
+def activate_handoff!(reason: nil)
+  attributes = { handoff_active: true }
+  attributes[:handoff_at] = Time.current unless handoff_active? && handoff_at.present?
+  # The disposition says why, when the reason has one of its own.
+  disposition = %w[user_requested_human ready_for_human_followup].include?(reason.to_s) ? reason.to_s : "handoff_active"
+  update!(attributes.merge(status_and_disposition("handoff_active", disposition)))
+end
 
-    handoff_status = self.class.statuses.find_by(slug: "handoff_active")
-    if handoff_status.present?
-      attrs[:status] = handoff_status
-      attrs[:disposition] = handoff_disposition_for(status: handoff_status, reason: reason)
-    elsif (closed = self.class.statuses.find_by(slug: "closed"))
-      attrs[:status] = closed
-      attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
-    end
-    update!(attrs)
-  end
-
-  def resolve_handoff!
-    # The admin has dealt with everything so far, so the bot should not answer it again.
-    attrs = { handoff_active: false, last_ai_processed_message_id: instagram_messages.maximum(:id) }
-    if (closed = self.class.statuses.find_by(slug: "closed"))
-      attrs[:status] = closed
-      attrs[:disposition] = closed.dispositions.active.find_by(slug: "resolved")
-    end
-    update!(attrs)
-  end
-
+def resolve_handoff!
+  # The admin has dealt with everything so far, so the bot should not answer it again.
+  attributes = { handoff_active: false, last_ai_processed_message_id: instagram_messages.maximum(:id) }
+  update!(attributes.merge(status_and_disposition("closed", "resolved")))
+end
   def latest_customer_message
     instagram_messages.customer_scope.inbound_scope.recent_first.first
   end
@@ -106,14 +89,18 @@ class InstagramConversation < ApplicationRecord
     return false if anchor_time.blank?
 
     expires_at = anchor_time + business_content.cool_off_period_hours.hours
-    expires_at.present? && expires_at > Time.current
+    expires_at > Time.current
   end
 
   def clear_handoff_if_expired!(business_content:)
     return false unless handoff_active?
     return false if handoff_cooldown_active?(business_content: business_content)
 
-    unanswered_customer_messages.any? ? resume_unanswered! : reset_handoff_state!
+    if unanswered_customer_messages.any?
+      resume_unanswered!
+    else
+      reset_handoff_state!
+    end
     true
   end
 
@@ -130,12 +117,11 @@ class InstagramConversation < ApplicationRecord
 
   # Ends the pause but keeps what is known about the customer, and leaves their messages for the bot to answer.
   def resume_unanswered!
-    active_status = active_status!
-    update!(
+    attributes = {
       handoff_active: false, handoff_at: nil, last_human_message_at: nil,
-      last_ai_processed_message_id: unanswered_customer_messages.first.id - 1,
-      status: active_status, disposition: active_status.dispositions.active.find_by(slug: "general")
-    )
+      last_ai_processed_message_id: unanswered_customer_messages.first.id - 1
+    }
+    update!(attributes.merge(status_and_disposition("active", "general")))
   end
 
   def awaiting_requested_person?
@@ -151,22 +137,12 @@ class InstagramConversation < ApplicationRecord
       stage: "new_or_unclear", refused: [], ask_counts: {}, last_asked: nil, inappropriate_quiet: false,
       last_ai_processed_message_id: instagram_messages.maximum(:id),
       follow_up_sent_at: nil }
-
-    active_status = self.class.statuses.find_by(slug: "active")
-    if active_status.present?
-      attributes[:status] = active_status
-      attributes[:disposition] = active_status.dispositions.active.find_by(slug: "general")
-    end
-
-    update!(attributes)
+    update!(attributes.merge(status_and_disposition("active", "general")))
   end
 
   def apply_workflow_status!
-    status = self.class.statuses.find_by(slug: STATUS_BY_STAGE.fetch(stage)) || self.class.statuses.find_by(slug: "active")
-    return unless status
-
-    disposition = status.dispositions.active.find_by(slug: stage) || status.dispositions.active.first
-    update!(status: status, disposition: disposition) if status_id != status.id || disposition_id != disposition&.id
+    new_status = status_and_disposition(STATUS_BY_STAGE.fetch(stage), stage)
+    update!(new_status) if status_id != new_status[:status].id || disposition_id != new_status[:disposition]&.id
   end
 
   private
@@ -179,25 +155,13 @@ class InstagramConversation < ApplicationRecord
   end
 
   def assign_default_status_and_disposition
-    return if status.present?
-
-    default_status = self.class.statuses.find_by(slug: "active")
-    return unless default_status
-
-    self.status = default_status
-    self.disposition = default_status.dispositions.active.find_by(slug: "general") if default_status.requires_disposition?
+    assign_attributes(status_and_disposition("active", "general")) if status.nil?
   end
 
-  def handoff_disposition_for(status:, reason:)
-    slug = case reason.to_s
-    when "user_requested_human"
-      "user_requested_human"
-    when "ready_for_human_followup"
-      "ready_for_human_followup"
-    else
-      "handoff_active"
-    end
-
-    status.dispositions.active.find_by(slug: slug) || status.dispositions.active.first
+  # The status, and its disposition of that name (or its first one, if it has none by that name).
+  def status_and_disposition(status_slug, disposition_slug)
+    status = self.class.status_by_slug!(status_slug)
+    disposition = status.dispositions.active.find_by(slug: disposition_slug) || status.dispositions.active.first
+    { status: status, disposition: disposition }
   end
 end

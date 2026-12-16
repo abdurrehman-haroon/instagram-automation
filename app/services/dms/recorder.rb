@@ -21,8 +21,8 @@ module Dms
         timestamp: timestamp
       )
 
-      payload_data = incoming_message_payload(webhook: webhook)
-      return if ignorable_message_event?(webhook: webhook, payload_data: payload_data)
+      stored_payload = incoming_message_payload(webhook: webhook)
+      return if ignorable_message_event?(webhook: webhook, stored_payload: stored_payload)
 
       message = find_or_build_message(platform_message_id: webhook.message_payload["mid"])
       was_new_record = message.new_record?
@@ -35,14 +35,17 @@ module Dms
         platform_message_id: webhook.message_payload["mid"],
         content: webhook.message_payload["text"],
         message_type: InstagramMessage.type_for(webhook.message_payload),
-        status: status_for_slug!("message_received"),
+        status: InstagramMessage.status_by_slug!("message_received"),
         received_at: timestamp,
         sent_at: timestamp,
-        payload: payload_data
+        payload: stored_payload
       )
       message.save!
 
-      update_batch_state!(conversation: conversation, timestamp: timestamp, message: (message if was_new_record))
+      # A new message from the customer means the follow-up for the last one is no longer needed.
+      conversation_changes = { last_message_at: timestamp || Time.current }
+      conversation_changes[:follow_up_sent_at] = nil if was_new_record
+      conversation.update!(conversation_changes)
       contact.update!(last_seen_at: timestamp || Time.current)
       message
     end
@@ -69,7 +72,7 @@ module Dms
         platform_message_id: webhook.message_payload["mid"],
         content: webhook.message_payload["text"],
         message_type: InstagramMessage.type_for(webhook.message_payload),
-        status: status_for_slug!("message_sent"),
+        status: InstagramMessage.status_by_slug!("message_sent"),
         sent_at: sent_at,
         payload: { "message_id" => webhook.message_payload["mid"], "entry" => webhook.entry_payload, "event" => webhook.event, "message" => webhook.message_payload }.compact,
         llm_metadata: { "echo_message" => true }
@@ -86,24 +89,24 @@ module Dms
     attr_reader :account
 
     def upsert_contact!(sender_id:, timestamp:, payload:)
-      result = InstagramContact.upsert_from_instagram_identity!(
+      upsert = InstagramContact.upsert_from_instagram_identity!(
         ig_scoped_user_id: sender_id,
         seen_at: timestamp,
         payload: payload.presence || {}
       )
-      contact = result&.contact
-      Instagram::SyncContactProfileJob.perform_later(contact.id) if contact && result.sync_profile?
+      contact = upsert&.contact
+      Instagram::SyncContactProfileJob.perform_later(contact.id) if contact && upsert.sync_profile?
       contact
     end
 
     def upsert_conversation!(contact:, entry:, payload:, timestamp:)
-      InstagramConversation.find_or_initialize_by(instagram_contact: contact).tap do |conversation|
-        conversation.platform_conversation_id ||= entry&.fetch("id", nil).to_s.presence
-        conversation.started_at ||= timestamp || Time.current
-        conversation.last_message_at = [ conversation.last_message_at, timestamp ].compact.max || Time.current
-        conversation.payload = payload if conversation.payload.blank? || conversation.payload == {}
-        conversation.save!
-      end
+      conversation = InstagramConversation.find_or_initialize_by(instagram_contact: contact)
+      conversation.platform_conversation_id ||= entry&.dig("id").to_s.presence
+      conversation.started_at ||= timestamp || Time.current
+      conversation.last_message_at = [ conversation.last_message_at, timestamp ].compact.max || Time.current
+      conversation.payload = payload if conversation.payload.blank?
+      conversation.save!
+      conversation
     end
 
     def find_or_build_message(platform_message_id:)
@@ -133,23 +136,13 @@ module Dms
       }.compact
     end
 
-    def ignorable_message_event?(webhook:, payload_data:)
+    # Instagram's own templates (such as ad cards) with no text, post or link: nothing to answer.
+    def ignorable_message_event?(webhook:, stored_payload:)
       text_blank = webhook.message_payload["text"].to_s.strip.blank?
-      no_reference_data = Array(payload_data[:shared_content]).blank? && Array(payload_data[:external_product_links]).blank?
+      no_reference_data = Array(stored_payload[:shared_content]).blank? && Array(stored_payload[:external_product_links]).blank?
       attachments = Array(webhook.message_payload["attachments"])
-      template_only = attachments.present? && attachments.all? { |attachment| attachment.dig("type").to_s == "template" }
+      template_only = attachments.present? && attachments.all? { |attachment| attachment["type"].to_s == "template" }
       text_blank && no_reference_data && template_only
-    end
-
-    def update_batch_state!(conversation:, timestamp:, message:)
-      attributes = { last_message_at: timestamp || Time.current }
-      attributes[:follow_up_sent_at] = nil if message
-
-      conversation.update!(attributes)
-    end
-
-    def status_for_slug!(slug)
-      InstagramMessage.status_by_slug!(slug)
     end
   end
 end

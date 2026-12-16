@@ -36,12 +36,18 @@ module Workflow
 
       asked = facts["asked"].to_s
       state["last_asked"] = asked.presence_in(ASKABLE)
-      state["ask_counts"] = state["ask_counts"].merge(asked => state["ask_counts"][asked].to_i + 1) if COUNTED_ASKS.include?(asked)
+      if COUNTED_ASKS.include?(asked)
+        times_asked = state["ask_counts"][asked].to_i + 1
+        state["ask_counts"] = state["ask_counts"].merge(asked => times_asked)
+      end
       state["inappropriate_quiet"] = facts["inappropriate"] == true
       state["language"] = facts["language"].presence || state["language"]
 
-      ready = lead.present? &&
-        (lead.stage == "ready" || lead.stage_for(contact, phone_given: details["phone_number"].present?, settled: StateResolver.settled(state)) == "ready")
+      ready = false
+      if lead
+        stage_now = lead.stage_for(contact, phone_given: details["phone_number"].present?, settled: StateResolver.settled(state))
+        ready = lead.stage == "ready" || stage_now == "ready"
+      end
       state["stage"] = stage_for(state, ready: ready)
       state
     end
@@ -58,7 +64,9 @@ module Workflow
       return "ready_for_human" if ready
       # Turning down one item is not turning down everything: with another item wanted, the sale goes on.
       return "soft_closed" if state["refused"].include?("purchase") && items.none?(&:wants?)
-      return (facts["wants_to_buy"] == "yes" ? "needs_product_reference" : "new_or_unclear") if items.empty?
+      if items.empty?
+        return facts["wants_to_buy"] == "yes" ? "needs_product_reference" : "new_or_unclear"
+      end
       return "needs_buyer_intent" if items.none?(&:wants?)
 
       missing = Lead.missing_details(contact, StateResolver.settled(state)).first

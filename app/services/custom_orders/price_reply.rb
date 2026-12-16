@@ -38,7 +38,7 @@ module CustomOrders
     # The links this reply speaks about: every price read, and unread links from known UK websites.
     # An unread link from any other site is left to the AI, which knows the UK-only rule.
     def self.covered(prices)
-      Array(prices).select { |price| price["found"] || Workflow::LinkQualityEvaluator.signal_for([ price["link"] ]) == true }
+      Array(prices).select { |price| price["found"] || Workflow::LinkQualityEvaluator.uk_shop?(price["link"]) }
     end
 
     def initialize(prices:, language:)
@@ -55,9 +55,17 @@ module CustomOrders
       lines << texts[:intro] if priced.any?
       lines.concat(priced.map { |price| "• #{item_line(price)}" })
       prices.reject { |price| uk_price?(price) }.each do |price|
-        lines << (price["found"] ? format(texts[:not_uk], host: host(price), currency: price["currency"] || "another currency") : format(texts[:unread], host: host(price)))
+        if price["found"]
+          lines << format(texts[:not_uk], host: host(price), currency: price["currency"] || "another currency")
+        else
+          lines << format(texts[:unread], host: host(price))
+        end
       end
-      lines << (estimates? ? texts[:team_confirm] : texts[:team_quote]) if priced.any?
+      if priced.any?
+        # With a rupee estimate the team only confirms it; without one, the team sends the rupee price.
+        estimated = priced.any? { |price| Quote.estimate_pkr(BigDecimal(price["amount"])) }
+        lines << (estimated ? texts[:team_confirm] : texts[:team_quote])
+      end
       lines.join("\n")
     end
 
@@ -72,13 +80,11 @@ module CustomOrders
     def item_line(price)
       amount = BigDecimal(price["amount"])
       vat = (amount * VAT_RATE / (1 + VAT_RATE)).round(2)
-      line = format(texts[:item], name: price["name"] || host(price).presence || "This item", amount: money(amount), net: money(amount - vat), vat: money(vat))
+      name = price["name"] || host(price).presence || "This item"
+      line = format(texts[:item], name: name, amount: money(amount), net: money(amount - vat), vat: money(vat))
       pkr = Quote.estimate_pkr(amount)
-      pkr ? line + format(texts[:estimate], pkr: ActiveSupport::NumberHelper.number_to_delimited(pkr.round)) : line
-    end
-
-    def estimates?
-      prices.any? { |price| uk_price?(price) && Quote.estimate_pkr(BigDecimal(price["amount"])) }
+      line += format(texts[:estimate], pkr: ActiveSupport::NumberHelper.number_to_delimited(pkr.round)) if pkr
+      line
     end
 
     def money(amount)

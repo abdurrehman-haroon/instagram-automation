@@ -16,20 +16,30 @@ Langchain.logger.level = :fatal
 USAGE = []
 module RecordUsage
   def call
-    super.tap { |result| USAGE << result["llm_metadata"] }
+    reply = super
+    USAGE << reply["llm_metadata"] if reply
+    reply
   end
 end
 Ai::ReplyComposer.prepend(RecordUsage)
 
 # A chat's "caption" stands in for the caption Instagram would return for one of our own posts.
 CAPTIONS = {}
-Instagram::OwnPostDetails.prepend(Module.new { def fetch_caption(media_id) = CAPTIONS[media_id] })
+module EvalCaptions
+  def fetch_caption(media_id)
+    CAPTIONS[media_id]
+  end
+end
+Instagram::OwnPostDetails.prepend(EvalCaptions)
 
 # A chat's "pages" stand in for the product pages behind its links; any other link is treated as blocked.
 PAGES = {}
-CustomOrders::LinkPrice.prepend(Module.new do
-  def fetch_page(link) = PAGES.fetch(link) { raise CustomOrders::PageFetcher::Refused, "status 403" }
-end)
+module EvalPages
+  def fetch_page(link)
+    PAGES.fetch(link) { raise CustomOrders::PageFetcher::Refused, "status 403" }
+  end
+end
+CustomOrders::LinkPrice.prepend(EvalPages)
 
 def customer_message(conversation, turn)
   turn = { "text" => turn } if turn.is_a?(String)
@@ -83,7 +93,9 @@ def failures(expect, conversation, replies)
     when "wanted" then conversation.customer_items.where(status: "wants").count
     when "language" then conversation.instagram_contact.reload.language || "unknown"
     # Sent to the other page: the last reply was that page's fixed redirect.
-    when "kind" then conversation.instagram_messages.assistant_scope.order(:id).last&.llm_metadata&.key?("other_page") ? "other_page" : "none"
+    when "kind"
+      last_reply = conversation.instagram_messages.assistant_scope.order(:id).last
+      last_reply && last_reply.llm_metadata.key?("other_page") ? "other_page" : "none"
     when "refused" then conversation.refused.include?(wanted) ? wanted : conversation.refused.join(",")
     when "asks" then last.match?(ASKS.fetch(wanted, /#{wanted}/i)) ? wanted : "not asked"
     when "no_question" then !last.match?(/[?؟]/)

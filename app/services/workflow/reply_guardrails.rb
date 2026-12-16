@@ -71,17 +71,24 @@ module Workflow
     # When the business says its items are authentic, "100% authentic" just loses the "100%".
     def remove_unsafe_claims(text)
       text = text.gsub(GUARANTEED_AUTHENTIC, '\1') if approved_text.match?(/\bauthentic\b/i)
-      used = []
-      sentences(text).filter_map do |sentence|
-        _pattern, replacement = UNSAFE_CLAIMS.find do |pattern, _|
-          sentence.match?(pattern) && !(pattern == PRICE_CLAIM && approved_amount?(sentence[pattern]))
-        end
-        next sentence if replacement.nil?
-        next if used.include?(replacement)
+      kept = []
+      sentences(text).each do |sentence|
+        replacement = nil
+        UNSAFE_CLAIMS.each do |pattern, safe_text|
+          next unless sentence.match?(pattern)
+          next if pattern == PRICE_CLAIM && approved_amount?(sentence[pattern])
 
-        used << replacement
-        replacement
-      end.join(" ")
+          replacement = safe_text
+          break
+        end
+
+        if replacement.nil?
+          kept << sentence
+        elsif kept.exclude?(replacement)
+          kept << replacement
+        end
+      end
+      kept.join(" ")
     end
 
     def sentences(text)

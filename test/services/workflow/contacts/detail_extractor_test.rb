@@ -18,16 +18,15 @@ module Workflow
           "لاہور 03000000000" => "Lahore"
         }.each do |text, city|
           details = extract(text)
-          assert_equal city, details["city_with_phone"], text
           assert_equal city, details["city_value"], text
           assert_equal "+923000000000", details["phone_number"], text
         end
       end
 
       test "does not guess a city" do
-        assert_nil extract("Do you deliver to Lahore?")["city_with_phone"]
-        assert_nil extract("from Lahore to Karachi 03000000000")["city_with_phone"]
-        assert_nil extract("03000000000")["city_with_phone"]
+        assert_nil extract("Do you deliver to Lahore?")["city_value"]
+        assert_nil extract("from Lahore to Karachi 03000000000")["city_value"]
+        assert_nil extract("03000000000")["city_value"]
       end
 
       private

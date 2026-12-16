@@ -10,7 +10,10 @@ module Instagram
     skip_forgery_protection
 
     def verify
-      unless verify_request_valid?
+      expected_token = ENV["META_WEBHOOK_VERIFY_TOKEN"].to_s
+      token = params["hub.verify_token"].to_s
+      token_valid = expected_token.present? && ActiveSupport::SecurityUtils.secure_compare(expected_token, token)
+      unless params["hub.mode"] == "subscribe" && token_valid
         render plain: "Forbidden", status: :forbidden and return
       end
 
@@ -26,7 +29,7 @@ module Instagram
 
       payload = JSON.parse(raw_body)
       Rails.logger.info("instagram_webhook.received object=#{payload['object']} entries=#{Array(payload['entry']).size}")
-      persist_payload_and_enqueue!(payload: payload)
+      Array(payload["entry"]).each { |entry| persist_entry_events!(payload: payload, entry: entry) }
       render plain: "EVENT_RECEIVED"
     rescue JSON::ParserError
       render plain: "Invalid JSON", status: :bad_request
@@ -43,12 +46,6 @@ module Instagram
       body = input.read.to_s
       input.rewind if input.respond_to?(:rewind)
       body.b
-    end
-
-    def persist_payload_and_enqueue!(payload:)
-      Array(payload["entry"]).each do |entry|
-        persist_entry_events!(payload: payload, entry: entry)
-      end
     end
 
     def persist_entry_events!(payload:, entry:)
@@ -210,72 +207,23 @@ module Instagram
         event.dig("message_edit", "mid").presence
     end
 
-    def verify_request_valid?
-      params["hub.mode"] == "subscribe" && secure_compare_verify_token(params["hub.verify_token"])
-    end
-
-    def secure_compare_verify_token(candidate)
-      expected = ENV["META_WEBHOOK_VERIFY_TOKEN"].to_s
-      return false if expected.blank? || candidate.blank?
-      return false unless expected.bytesize == candidate.to_s.bytesize
-
-      ActiveSupport::SecurityUtils.secure_compare(expected, candidate.to_s)
-    end
-
+    # Meta signs the body with the app secret: SHA-256 in X-Hub-Signature-256, and SHA-1 in X-Hub-Signature.
     def valid_signature?(raw_body)
-      signatures = webhook_signatures
-      if signatures.empty?
-        Rails.logger.warn("instagram_webhook.signature_missing_header")
+      signatures = { "sha256" => request.headers["X-Hub-Signature-256"], "sha1" => request.headers["X-Hub-Signature"] }.compact_blank
+      secrets = [ ENV["META_WEBHOOK_APP_SECRET"], ENV["META_APP_SECRET"] ].filter_map { |secret| secret.to_s.strip.presence }.uniq
+      if signatures.empty? || secrets.empty?
+        Rails.logger.warn("instagram_webhook.signature_missing header=#{signatures.any?} secrets=#{secrets.any?}")
         return false
       end
 
-      secrets = webhook_signature_secrets
-      if secrets.empty?
-        Rails.logger.warn("instagram_webhook.signature_missing_app_secrets")
-        return false
+      valid = signatures.any? do |algorithm, signature|
+        secrets.any? do |secret|
+          expected = "#{algorithm}=#{OpenSSL::HMAC.hexdigest(algorithm.upcase, secret.b, raw_body)}"
+          ActiveSupport::SecurityUtils.secure_compare(expected, signature.strip)
+        end
       end
-
-      valid_signature = signatures.find do |signature|
-        secrets.any? { |secret| signature_matches_secret?(signature: signature, secret: secret, raw_body: raw_body) }
-      end
-
-      valid = valid_signature.present?
-      Rails.logger.public_send(
-        valid ? :info : :warn,
-        "instagram_webhook.signature_#{valid ? 'valid' : 'invalid'} " \
-        "algorithm=#{valid_signature&.fetch(:algorithm, 'none') || 'none'} " \
-        "secret_count=#{secrets.size} raw_body_bytes=#{raw_body.bytesize}"
-      )
+      Rails.logger.warn("instagram_webhook.signature_invalid raw_body_bytes=#{raw_body.bytesize}") unless valid
       valid
-    end
-
-    def webhook_signatures
-      [
-        signature_from_header("X-Hub-Signature-256", "sha256", OpenSSL::Digest.new("SHA256")),
-        signature_from_header("X-Hub-Signature", "sha1", OpenSSL::Digest.new("SHA1"))
-      ].compact
-    end
-
-    def signature_from_header(header_name, prefix, digest)
-      value = request.get_header("HTTP_#{header_name.upcase.tr('-', '_')}").to_s.strip
-      return nil if value.blank?
-
-      { value: value, prefix: prefix, digest: digest, algorithm: prefix }
-    end
-
-    def webhook_signature_secrets
-      [
-        ENV["META_WEBHOOK_APP_SECRET"],
-        ENV["META_APP_SECRET"]
-      ].filter_map { |secret| secret.to_s.strip.presence }.uniq
-    end
-
-    def signature_matches_secret?(signature:, secret:, raw_body:)
-      expected = "#{signature.fetch(:prefix)}=" + OpenSSL::HMAC.hexdigest(signature.fetch(:digest), secret.b, raw_body.b)
-      value = signature.fetch(:value)
-      return false unless expected.bytesize == value.bytesize
-
-      ActiveSupport::SecurityUtils.secure_compare(expected, value)
     end
   end
 end

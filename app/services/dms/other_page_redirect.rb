@@ -28,7 +28,9 @@ module Dms
 
     # The same shape the AI returns. language is the AI's guess when it ran, otherwise worked out here.
     def call(language: nil)
-      language = language.presence_in(REPLIES.keys) || guess_language
+      language = language.presence_in(REPLIES.keys)
+      language ||= Dms::MessageLanguage.guess(batch.messages.filter_map(&:customer_text).join(" "))
+      language ||= state["language"].presence_in(REPLIES.keys) || "english"
       {
         "reply_text" => reply_text(language),
         "facts" => Ai::OutputValidator.neutral_facts(language).merge("other_page" => true),
@@ -53,11 +55,6 @@ module Dms
       return if topics.empty?
 
       @topics_pattern ||= /\b(#{topics.map { |topic| Regexp.escape(topic) }.join("|")})s?\b/i
-    end
-
-    def guess_language
-      text = batch.messages.filter_map(&:customer_text).join(" ")
-      Dms::MessageLanguage.guess(text) || state["language"].presence_in(REPLIES.keys) || "english"
     end
   end
 end

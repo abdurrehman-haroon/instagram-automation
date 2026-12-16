@@ -9,29 +9,14 @@ module Dms
 
     test "appends disclaimer to the first AI reply only" do
       conversation = create_conversation!
-      inbound = create_message!(
-        conversation: conversation,
-        direction: "inbound",
-        role: "customer",
-        content: "price?"
-      )
-      turn = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
 
-      first_reply = turn.send(:append_first_ai_message_disclaimer, "Please share the exact item reference.")
-
-      assert_includes first_reply, "Please share the exact item reference."
+      run_turn(conversation, "price?")
+      first_reply = conversation.instagram_messages.where(role: "assistant").last.content
+      assert_includes first_reply, "Sure!"
       assert_includes first_reply, ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER
 
-      create_message!(
-        conversation: conversation,
-        direction: "outbound",
-        role: "assistant",
-        content: first_reply
-      )
-
-      second_reply = turn.send(:append_first_ai_message_disclaimer, "Thanks.")
-
-      assert_equal "Thanks.", second_reply
+      run_turn(conversation, "and delivery?")
+      assert_equal "Sure!", conversation.instagram_messages.where(role: "assistant").last.content
     end
 
     test "saves the phone and city the customer just gave on the contact" do
@@ -573,10 +558,10 @@ module Dms
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
       assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
 
-      reply = ProcessAiTurn.new(inbound_message: inbound, account: connected_account)
-        .send(:append_first_ai_message_disclaimer, "Thanks.")
+      run_turn(conversation, "price please?")
 
-      assert_includes reply, ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER
+      reply = conversation.instagram_messages.where(role: "assistant").order(:id).last
+      assert_includes reply.content, ProcessAiTurn::FIRST_AI_MESSAGE_DISCLAIMER
     end
 
     private

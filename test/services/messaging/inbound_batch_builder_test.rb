@@ -3,7 +3,7 @@ require "test_helper"
 module Messaging
   module Batching
     class InboundBatchBuilderTest < ActiveSupport::TestCase
-      test "assistant input includes shared content asset url" do
+      test "a post shared twice is one item" do
         conversation = create_conversation!
         post_url = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=18100000000000002&signature=abc"
         create_message!(
@@ -21,13 +21,28 @@ module Messaging
             ]
           }
         )
+        create_message!(
+          conversation: conversation,
+          content: nil,
+          payload: {
+            "shared_content" => [
+              {
+                "content_type" => "post",
+                "media_id" => "18100000000000002",
+                "title" => "this is a test post",
+                "asset_url" => post_url,
+                "source_attachment_types" => [ "ig_post" ]
+              }
+            ]
+          }
+        )
 
-        batch = InboundBatchBuilder.new(conversation: conversation, batch_cutoff: Time.current).call
+        batch = InboundBatchBuilder.new(conversation: conversation).call
 
-        assert_includes batch.assistant_input, "Shared content type: post"
-        assert_includes batch.assistant_input, "Shared content title: this is a test post"
-        assert_includes batch.assistant_input, "Shared content media id: 18100000000000002"
-        assert_includes batch.assistant_input, "Shared content asset url: #{post_url}"
+        assert_equal 2, batch.messages.size
+        assert_equal 1, batch.shared_content.size
+        assert_equal "this is a test post", batch.shared_content.first["title"]
+        assert_equal post_url, batch.shared_content.first["asset_url"]
       end
 
       private

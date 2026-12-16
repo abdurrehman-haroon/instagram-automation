@@ -23,7 +23,8 @@ class Lead < ApplicationRecord
   def raise_stage!(new_stage)
     return if STAGES.index(new_stage) <= STAGES.index(stage)
 
-    update!(stage: new_stage, ready_at: (Time.current if new_stage == "ready") || ready_at)
+    self.ready_at = Time.current if new_stage == "ready"
+    update!(stage: new_stage)
   end
 
   def close!
@@ -32,7 +33,8 @@ class Lead < ApplicationRecord
 
   # Details the team still needs. A settled one (refused, or asked twice with no answer) is not chased any more.
   def self.missing_details(contact, settled = [])
-    DETAILS.filter_map { |name, field| name if contact.public_send(field).blank? && settled.exclude?(name) }
+    missing = DETAILS.select { |_name, field| contact[field].blank? }.keys
+    missing - settled
   end
 
   # Ready needs a wanted item and every detail given or settled, so a refusal still reaches the team, who can

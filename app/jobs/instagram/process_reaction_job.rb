@@ -7,7 +7,9 @@ module Instagram
       reaction = IncomingWebhook.find_by(id: incoming_webhook_id)&.event&.dig("reaction")
       return unless reaction.is_a?(Hash) && reaction["mid"].present?
 
-      emoji = reaction["emoji"].presence || reaction["reaction"].presence unless reaction["action"] == "unreact"
+      # Removing a reaction clears it.
+      emoji = nil
+      emoji = reaction["emoji"].presence || reaction["reaction"].presence if reaction["action"] != "unreact"
       InstagramMessage.find_by(platform_message_id: reaction["mid"])&.update!(reaction: emoji)
     end
   end

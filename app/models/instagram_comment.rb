@@ -65,10 +65,12 @@ class InstagramComment < ApplicationRecord
     self.class.assistant_reply_recorded_for?([ platform_comment_id, comment_id ])
   end
 
+  # The payload is kept in the external log, which is saved after a commit: touch makes sure there is one even
+  # when nothing else changed.
   def mark_skipped!(reason:, role: "customer", incoming_webhook: nil)
     self.incoming_webhook = incoming_webhook if incoming_webhook && incoming_webhook_id.blank?
     self.status = self.class.status_by_slug!("comment_reply_skipped") unless status&.slug.to_s == "comment_reply_sent"
-    self.role = role.to_s.presence || "customer"
+    self.role = role
     self.skip_reason = reason
     self.platform_comment_id ||= comment_id
     save! if new_record? || changed?
@@ -175,12 +177,6 @@ class InstagramComment < ApplicationRecord
 
   def assign_default_status_and_role
     self.role ||= "customer"
-    return if status.present?
-
-    default_status = self.class.statuses.find_by(slug: "comment_reply_skipped") || self.class.statuses.order(:position, :id).first
-    return unless default_status
-
-    self.status = default_status
-    self.disposition = default_status.dispositions.active.first if default_status.requires_disposition?
+    self.status ||= self.class.status_by_slug!("comment_reply_skipped")
   end
 end

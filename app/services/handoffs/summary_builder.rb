@@ -81,7 +81,7 @@ module Handoffs
     def conversation_handoff_reason
       return "Customer asked to speak with a human." if reason.to_s == "user_requested_human"
       return "Existing customer asking about their order (where it is, when it arrives, or a payment)." if reason.to_s == Dms::OrderStatusReply::REASON
-      return "Interested buyer with required contact details collected for human follow-up." if ready_for_followup?
+      return "Interested buyer with required contact details collected for human follow-up." if conversation&.stage == "ready_for_human"
 
       "Customer inquiry needs human follow-up."
     end
@@ -114,10 +114,6 @@ module Handoffs
     # Details they declined to give. Without a number the team replies in Instagram DMs.
     def refused_info
       Array(conversation&.refused) & missing_info
-    end
-
-    def ready_for_followup?
-      conversation&.stage == "ready_for_human"
     end
   end
 end

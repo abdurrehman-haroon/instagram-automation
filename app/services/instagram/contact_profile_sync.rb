@@ -2,16 +2,16 @@ module Instagram
   class ContactProfileSync
     PROFILE_FIELDS = "id,name".freeze
 
-    def initialize(account: InstagramAccount.singleton, client_factory: MetaGraph::Client)
+    def initialize(account: InstagramAccount.singleton)
       @account = account
-      @client_factory = client_factory
     end
 
     def call(contact)
       return :skipped unless account&.connected?
       return :skipped if contact.blank? || contact.ig_scoped_user_id.blank?
-      return :skipped if access_token.blank?
+      return :skipped if account.access_token.blank?
 
+      client = MetaGraph::Client.new(access_token: account.access_token)
       profile = client.get("/#{contact.ig_scoped_user_id}", query: { fields: PROFILE_FIELDS })
       profile_data = profile.is_a?(Hash) ? profile : {}
       return :skipped if profile_data.blank?
@@ -27,14 +27,6 @@ module Instagram
 
     private
 
-    attr_reader :account, :client_factory
-
-    def access_token
-      account.access_token
-    end
-
-    def client
-      @client ||= client_factory.new(access_token: access_token)
-    end
+    attr_reader :account
   end
 end

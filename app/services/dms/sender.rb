@@ -11,11 +11,12 @@ module Dms
     def call(reply_text:, metadata: {}, quick_replies: nil, reply_to_platform_message_id: nil, message_type: nil, comment_id: nil)
       raise ArgumentError, "Reply is blank" if reply_text.blank?
 
-      metadata = (metadata || {}).merge("quick_reply_titles" => Array(quick_replies).filter_map { |button| button["title"] || button[:title] })
-      reply = { content: reply_text, reply_to: reply_to_platform_message_id, message_type: message_type, metadata: metadata }
+      button_titles = Array(quick_replies).filter_map { |button| button["title"] || button[:title] }
+      metadata = (metadata || {}).merge("quick_reply_titles" => button_titles)
 
       unless DmSetting.current.send_replies?
-        message = build_message("dryrun-#{SecureRandom.hex(8)}", **reply, metadata: metadata.merge("send_skipped" => true))
+        message = build_message("dryrun-#{SecureRandom.hex(8)}", content: reply_text, reply_to: reply_to_platform_message_id,
+          message_type: message_type, metadata: metadata.merge("send_skipped" => true))
         message.mark_draft!(response_payload: { "message_id" => message.platform_message_id, "quick_replies" => quick_replies }.compact)
         return message
       end
@@ -27,7 +28,8 @@ module Dms
         recipient: recipient,
         message: { text: reply_text, quick_replies: quick_replies.presence }.compact
       })
-      message = build_message(response["message_id"], **reply)
+      message = build_message(response["message_id"], content: reply_text, reply_to: reply_to_platform_message_id,
+        message_type: message_type, metadata: metadata)
       message.mark_sent!(response_payload: response)
       message
     rescue MetaGraph::Error => e
@@ -64,18 +66,18 @@ module Dms
     def build_message(platform_message_id, content:, reply_to:, metadata:, message_type: nil)
       sent_at = Time.current
       conversation.update!(last_message_at: sent_at)
-      conversation.instagram_messages.find_or_initialize_by(platform_message_id: platform_message_id).tap do |message|
-        message.assign_attributes(
-          instagram_contact: conversation.instagram_contact,
-          direction: "outbound",
-          role: "assistant",
-          content: content,
-          in_reply_to_platform_message_id: reply_to,
-          message_type: message_type || "text",
-          sent_at: sent_at,
-          llm_metadata: metadata
-        )
-      end
+      message = conversation.instagram_messages.find_or_initialize_by(platform_message_id: platform_message_id)
+      message.assign_attributes(
+        instagram_contact: conversation.instagram_contact,
+        direction: "outbound",
+        role: "assistant",
+        content: content,
+        in_reply_to_platform_message_id: reply_to,
+        message_type: message_type || "text",
+        sent_at: sent_at,
+        llm_metadata: metadata
+      )
+      message
     end
 
     def recipient_id

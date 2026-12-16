@@ -78,20 +78,31 @@ module Instagram
     # The earliest time outside the quiet hours, in the business's time zone.
     def after_quiet_hours(settings)
       now = Time.current.in_time_zone(settings.time_zone)
-      from, to = settings.quiet_hours_start, settings.quiet_hours_end
-      quiet = from > to ? (now.hour >= from || now.hour < to) : (now.hour >= from && now.hour < to)
+      quiet_from = settings.quiet_hours_start
+      quiet_to = settings.quiet_hours_end
+      if quiet_from > quiet_to
+        # The quiet hours cross midnight, such as 22 to 9.
+        quiet = now.hour >= quiet_from || now.hour < quiet_to
+      else
+        quiet = now.hour >= quiet_from && now.hour < quiet_to
+      end
       return Time.current unless quiet
 
-      morning = now.change(hour: to)
+      morning = now.change(hour: quiet_to)
       morning <= now ? morning + 1.day : morning
     end
 
     def message_for(contact)
-      missing = if contact.phone_number.blank? && contact.city.blank? then "phone_and_city"
-      elsif contact.phone_number.blank? then "phone"
-      elsif contact.city.blank? then "city"
-      elsif contact.address.blank? then "address"
-      else "nothing"
+      missing = if contact.phone_number.blank? && contact.city.blank?
+        "phone_and_city"
+      elsif contact.phone_number.blank?
+        "phone"
+      elsif contact.city.blank?
+        "city"
+      elsif contact.address.blank?
+        "address"
+      else
+        "nothing"
       end
 
       MESSAGES.fetch(contact.language, MESSAGES["english"]).fetch(missing)

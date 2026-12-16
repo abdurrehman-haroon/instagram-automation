@@ -25,7 +25,9 @@ module Instagram
       return if details.none? { |line| line.match?(/\Aprices?/i) }
 
       name = lines.find { |line| !line.match?(DETAIL_LINE) && !line.start_with?("#", "@") }
-      [ name&.truncate(80), *details ].compact.join(" | ").truncate(250)
+      parts = details
+      parts = [ name.truncate(80) ] + details if name
+      parts.join(" | ").truncate(250)
     end
 
     private
@@ -42,6 +44,7 @@ module Instagram
       nil
     end
 
+    # Its own method so tests and the eval chats can give captions without Instagram (test_helper.rb, script/dm_eval.rb).
     def fetch_caption(media_id)
       MetaGraph::Client.new(access_token: account.access_token).get("/#{media_id}", query: { fields: "caption" })["caption"].to_s
     end

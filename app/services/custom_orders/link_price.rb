@@ -49,13 +49,14 @@ module CustomOrders
       price = from_product_data(document, link) || from_meta_tags(document) || from_page_text(document)
       return { "link" => link, "found" => false } unless price
 
-      { "link" => link, "found" => true, **price }
+      price.merge("link" => link, "found" => true)
     rescue PageFetcher::Refused, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse => e
       # Only the host is logged: the full link may say what the customer is buying.
       Rails.logger.info("custom_orders.link_price.unread host=#{host_of(link)} error=#{e.class}: #{e.message.truncate(80)}")
       { "link" => link, "found" => false }
     end
 
+    # Its own method so tests and the eval chats can serve made-up pages (test_helper.rb, script/dm_eval.rb).
     def fetch_page(link)
       PageFetcher.new.call(link)
     end
@@ -76,11 +77,18 @@ module CustomOrders
           next unless types.include?("Product") || types.include?("ProductGroup")
 
           variants = types.include?("ProductGroup") ? Array.wrap(node["hasVariant"]).grep(Hash) : [ node ]
-          priced = variants.filter_map { |product| [ product, offer_for(product) ] if offer_for(product) }
-          product, offer = priced.find { |variant, _| same_page?(variant["url"], link) } || priced.first
-          next unless offer
+          priced = []
+          variants.each do |variant|
+            offer = offer_for(variant)
+            priced << [ variant, offer ] if offer
+          end
+          chosen = priced.find { |variant, _offer| same_page?(variant["url"], link) } || priced.first
+          next if chosen.nil?
 
-          price = self.class.price(name: product["name"] || node["name"], amount: offer_amount(offer), currency: offer_currency(offer), source: "product_data")
+          product, offer = chosen
+          specification = Array.wrap(offer["priceSpecification"]).grep(Hash).first || {}
+          currency = offer["priceCurrency"].presence || specification["priceCurrency"]
+          price = self.class.price(name: product["name"] || node["name"], amount: offer_amount(offer), currency: currency, source: "product_data")
           return price if price
         end
       end
@@ -88,8 +96,11 @@ module CustomOrders
     end
 
     def offer_for(product)
-      Array.wrap(product["offers"]).flat_map { |item| item.is_a?(Hash) && item["offers"] ? Array.wrap(item["offers"]) : [ item ] }
-        .find { |item| item.is_a?(Hash) && offer_amount(item) }
+      # An offer can itself hold a list of offers (an AggregateOffer).
+      offers = Array.wrap(product["offers"]).flat_map do |offer|
+        offer.is_a?(Hash) && offer["offers"] ? Array.wrap(offer["offers"]) : [ offer ]
+      end
+      offers.find { |offer| offer.is_a?(Hash) && offer_amount(offer) }
     end
 
     def same_page?(url, link)
@@ -99,31 +110,35 @@ module CustomOrders
     # Pages often hold several objects, as a list or inside "@graph".
     def json_nodes(text)
       data = JSON.parse(text)
-      Array.wrap(data).flat_map { |item| item.is_a?(Hash) && item["@graph"] ? Array.wrap(item["@graph"]) : [ item ] }.grep(Hash)
+      nodes = Array.wrap(data).flat_map do |node|
+        node.is_a?(Hash) && node["@graph"] ? Array.wrap(node["@graph"]) : [ node ]
+      end
+      nodes.grep(Hash)
     rescue JSON::ParserError
       []
     end
 
     def offer_amount(offer)
-      offer["price"].presence || offer["lowPrice"].presence || Array.wrap(offer["priceSpecification"]).grep(Hash).first&.dig("price").presence
-    end
-
-    def offer_currency(offer)
-      offer["priceCurrency"].presence || Array.wrap(offer["priceSpecification"]).grep(Hash).first&.dig("priceCurrency")
+      specification = Array.wrap(offer["priceSpecification"]).grep(Hash).first || {}
+      offer["price"].presence || offer["lowPrice"].presence || specification["price"].presence
     end
 
     def from_meta_tags(document)
-      amount = meta(document, "product:price:amount", "og:price:amount") || document.at_css('[itemprop="price"]')&.then { |tag| tag["content"] || tag.text }
+      amount = meta(document, "product:price:amount", "og:price:amount")
+      price_tag = document.at_css('[itemprop="price"]')
+      amount ||= price_tag["content"] || price_tag.text if price_tag
       return if amount.blank?
 
-      currency = meta(document, "product:price:currency", "og:price:currency") || document.at_css('[itemprop="priceCurrency"]')&.[]("content")
+      currency = meta(document, "product:price:currency", "og:price:currency")
+      currency_tag = document.at_css('[itemprop="priceCurrency"]')
+      currency ||= currency_tag["content"] if currency_tag
       self.class.price(name: meta(document, "og:title") || document.at_css("title")&.text, amount: amount, currency: currency, source: "meta_tags")
     end
 
     def meta(document, *names)
       names.each do |name|
-        content = document.at_css(%(meta[property="#{name}"]), %(meta[name="#{name}"]))&.[]("content")
-        return content.strip if content.present?
+        tag = document.at_css(%(meta[property="#{name}"]), %(meta[name="#{name}"]))
+        return tag["content"].strip if tag && tag["content"].present?
       end
       nil
     end
@@ -131,7 +146,9 @@ module CustomOrders
     # The last resort, for pages without product data: the AI reads the page's text. It may only report a price
     # that is written in the page, so a wrong guess, or an instruction hidden in the page, can't invent one.
     def from_page_text(document)
-      text = visible_text(document)
+      page = document.dup
+      page.css("script, style, noscript, svg, template").remove
+      text = [ page.at_css("title")&.text, page.at_css("body")&.text ].compact.join(" ").squish.truncate(PAGE_TEXT_LIMIT)
       return if text.blank?
 
       answer = ask_ai(text)
@@ -139,12 +156,6 @@ module CustomOrders
       return if digits.blank? || !text.delete(",").include?(digits)
 
       self.class.price(name: answer["name"], amount: answer["amount"], currency: answer["currency"], source: "page_text")
-    end
-
-    def visible_text(document)
-      page = document.dup
-      page.css("script, style, noscript, svg, template").remove
-      [ page.at_css("title")&.text, page.at_css("body")&.text ].compact.join(" ").squish.truncate(PAGE_TEXT_LIMIT)
     end
 
     def ask_ai(page_text)

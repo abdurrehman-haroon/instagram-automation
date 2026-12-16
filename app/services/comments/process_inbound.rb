@@ -33,11 +33,19 @@ module Comments
     attr_reader :account, :comment, :comment_id, :incoming_webhook, :incoming_webhook_id, :reply
 
     def process_comment!
-      self_authored = self_authored?
-      @reply = find_or_build_comment!(role: "customer")
+      # A comment from our own account: either the bot's reply coming back, or someone on the team.
+      from_id = comment.dig("from", "id").to_s
+      self_authored = from_id.present? && from_id == account.ig_user_id.to_s
+
+      @reply = InstagramComment.find_or_initialize_by(comment_id: comment_id)
+      reply.incoming_webhook ||= incoming_webhook
+      reply.role = "customer" if reply.role.blank?
       reply.apply_webhook_event!(incoming_webhook)
 
-      return link_assistant_echo! if self_authored && reply.role.to_s == "assistant"
+      if self_authored && reply.role == "assistant"
+        reply.update!(incoming_webhook: incoming_webhook) if reply.incoming_webhook_id.blank?
+        return
+      end
       return skip!("self_authored_comment", role: "human") if self_authored
 
       link_comment_contact!
@@ -61,20 +69,8 @@ module Comments
       send_reply!(sent_dm ? SENT_DM_REPLY : plan.fetch("reply_text"))
     end
 
-    def self_authored?
-      from_id = comment.dig("from", "id").to_s
-      from_id.present? && from_id == account.ig_user_id.to_s
-    end
-
-    def find_or_build_comment!(role:)
-      InstagramComment.find_or_initialize_by(comment_id: comment_id).tap do |comment_record|
-        comment_record.incoming_webhook = incoming_webhook if comment_record.incoming_webhook_id.blank?
-        comment_record.role = role.to_s.presence || "customer" if comment_record.role.blank?
-      end
-    end
-
     def link_comment_contact!
-      result = InstagramContact.upsert_from_instagram_identity!(
+      upsert = InstagramContact.upsert_from_instagram_identity!(
         ig_scoped_user_id: reply.commenter_id,
         username: reply.commenter_username,
         seen_at: reply.event_timestamp || incoming_webhook.received_at,
@@ -86,15 +82,11 @@ module Comments
           }.compact
         }
       )
-      contact = result&.contact
+      contact = upsert&.contact
       return unless contact
 
       reply.update!(instagram_contact: contact) if reply.instagram_contact_id != contact.id
-      Instagram::SyncContactProfileJob.perform_later(contact.id) if result.sync_profile?
-    end
-
-    def link_assistant_echo!
-      reply.update!(incoming_webhook: incoming_webhook) if reply.incoming_webhook_id.blank?
+      Instagram::SyncContactProfileJob.perform_later(contact.id) if upsert.sync_profile?
     end
 
     def skip!(reason, role: "customer")

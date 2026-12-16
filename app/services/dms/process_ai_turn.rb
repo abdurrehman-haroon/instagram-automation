@@ -14,7 +14,9 @@ module Dms
     Result = Struct.new(:status, :last_message_id, keyword_init: true)
     # What a turn worked out before taking the lock, for save_and_send! to save and send.
     Draft = Struct.new(:batch, :state, :details, :items, :reply, :approved_text, :prices, :not_a_lead, keyword_init: true) do
-      def facts = reply.fetch("facts")
+      def facts
+        reply.fetch("facts")
+      end
     end
 
     def initialize(inbound_message:, account: InstagramAccount.singleton)
@@ -72,7 +74,17 @@ module Dms
 
       state = conversation.chat_state
       other_page = Dms::OtherPageRedirect.new(batch: batch, state: state)
-      route = reply_route(batch, other_page)
+      # A tapped button, a question for the other page or a request for a person needs no AI, so it is answered
+      # even when the AI reply limit is reached.
+      route = if Dms::QuickReplyAction.button_for(batch)
+        :button
+      elsif other_page.matches?
+        :other_page
+      elsif Dms::PersonRequest.asked?(customer_text(batch))
+        :person
+      else
+        :ai
+      end
       if route == :ai && reply_limit_reached?
         conversation.with_lock do
           mark_processed!(batch)
@@ -95,16 +107,6 @@ module Dms
       raise delivery_error if delivery_error
 
       result
-    end
-
-    # A tapped button, a question for the other page or a request for a person needs no AI, so it is answered
-    # even when the AI reply limit is reached.
-    def reply_route(batch, other_page)
-      return :button if Dms::QuickReplyAction.button_for(batch)
-      return :other_page if other_page.matches?
-      return :person if Dms::PersonRequest.asked?(customer_text(batch))
-
-      :ai
     end
 
     # What a turn has worked out before it takes the lock. Returns nil when a newer message stopped the AI.
@@ -192,7 +194,14 @@ module Dms
         return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
       end
 
-      reply_text = final_reply_text(draft)
+      reply_text = Workflow::ReplyGuardrails.new(reply_text: draft.reply["reply_text"], approved_text: draft.approved_text).call
+      # The prices from their links go first, exactly as the websites show them.
+      price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
+      if price_reply
+        reply_text = [ price_reply, without_price_talk(reply_text) ].compact_blank.join("\n\n")
+      end
+      first_ai_reply = !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
+      reply_text = [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n") if first_ai_reply
       if repeat_of_last_reply?(reply_text)
         Rails.logger.info("process_ai_turn.repeat_not_sent conversation_id=#{conversation.id}")
         mark_processed!(batch)
@@ -218,14 +227,6 @@ module Dms
       Result.new(status: :processed, last_message_id: batch.last_message_id)
     end
 
-    # The checked reply, with the prices from their links first, exactly as the websites show them.
-    def final_reply_text(draft)
-      reply_text = Workflow::ReplyGuardrails.new(reply_text: draft.reply["reply_text"], approved_text: draft.approved_text).call
-      price_reply = CustomOrders::PriceReply.new(prices: draft.prices, language: draft.facts["language"]).call unless draft.not_a_lead
-      reply_text = without_price_talk(reply_text) if price_reply
-      append_first_ai_message_disclaimer([ price_reply, reply_text ].compact_blank.join("\n\n"))
-    end
-
     def business_content
       @business_content ||= account.business_content || InstagramAccountBusinessContent.new(instagram_account: account)
     end
@@ -234,16 +235,6 @@ module Dms
     def repeat_of_last_reply?(reply_text)
       last_reply = conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.recent_first.first
       last_reply.present? && last_reply.content.to_s.squish == reply_text.squish
-    end
-
-    def append_first_ai_message_disclaimer(reply_text)
-      return reply_text unless first_ai_reply?
-
-      [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n")
-    end
-
-    def first_ai_reply?
-      !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
     end
 
     # Only after asking for something, or once a product came up. The job checks again before sending.
@@ -282,12 +273,16 @@ module Dms
     # one of our own posts, and any other currency is not a UK shop.
     def screenshot_prices(facts)
       price = CustomOrders::LinkPrice.price(name: facts["photo_item"], amount: facts["photo_price"], currency: facts["photo_currency"], source: "screenshot")
-      price && price["currency"] == "GBP" ? [ { "link" => nil, "found" => true, **price } ] : []
+      return [] unless price && price["currency"] == "GBP"
+
+      [ price.merge("link" => nil, "found" => true) ]
     end
 
     # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
     def without_price_talk(reply_text)
-      reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }.join(" ")
+      sentences = reply_text.split(/(?<=[.?!؟۔])\s+/)
+      kept = sentences.reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }
+      kept.join(" ")
     end
 
     def customer_text(batch)
@@ -329,16 +324,20 @@ module Dms
     # What the customer has just told us replaces what was saved: they may have moved, or be ordering for someone else.
     def sync_contact_details!(details:, facts:)
       contact = conversation.instagram_contact
-      attrs = {
+      new_values = {
         phone_number: details["phone_number"].presence,
         city: details["city_value"].presence || facts["city"].presence,
         address: facts["address"].presence,
         language: facts["language"].presence_in(InstagramContact::LANGUAGES)
-      }.compact.reject { |field, value| contact.public_send(field) == value }
-      return if attrs.empty?
+      }
+      changes = {}
+      new_values.each do |field, value|
+        changes[field] = value if value && contact[field] != value
+      end
+      return if changes.empty?
 
-      attrs[:details_updated_at] = Time.current if attrs.except(:language).any?
-      contact.update!(attrs)
+      changes[:details_updated_at] = Time.current if changes.except(:language).any?
+      contact.update!(changes)
     end
 
     def route_to_human!(batch:, reason:)
