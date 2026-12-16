@@ -103,6 +103,17 @@ module Dms
       assert_empty conversation.reload.conversation_state["refused"]
     end
 
+    test "a reply the same as the last one is not sent again" do
+      conversation = create_conversation!
+      run_turn(conversation, "hello") # the first reply carries the disclaimer
+      run_turn(conversation, "is it in stock?")
+      result = run_turn(conversation, "is it in stock??")
+
+      assert_equal :suppressed, result.status
+      assert_equal 2, conversation.instagram_messages.outbound_scope.count
+      assert_equal conversation.instagram_messages.inbound_scope.maximum(:id), conversation.reload.last_ai_processed_message_id
+    end
+
     test "stays quiet after a thank you, without calling the AI" do
       conversation = create_conversation!
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "thank you 🙏")

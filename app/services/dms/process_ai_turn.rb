@@ -106,6 +106,11 @@ module Dms
         reply_text = without_price_talk(reply_text) if price_reply
         reply_text = [ price_reply, reply_text ].compact_blank.join("\n\n")
         reply_text = append_first_ai_message_disclaimer(reply_text)
+        if repeat_of_last_reply?(reply_text)
+          Rails.logger.info("process_ai_turn.repeat_not_sent conversation_id=#{conversation.id}")
+          mark_processed!(preflight.batch)
+          next Result.new(status: :suppressed)
+        end
         metadata = (composer_result["llm_metadata"] || {}).merge("conversation_state" => new_state)
         quick_replies = not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: preflight.batch, state: new_state).call
 
@@ -140,6 +145,12 @@ module Dms
 
     def business_content
       @business_content ||= account.business_content || InstagramAccountBusinessContent.new(instagram_account: account)
+    end
+
+    # The customer already has this exact text: sending it again only shows the bot is stuck.
+    def repeat_of_last_reply?(reply_text)
+      last_reply = conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.recent_first.first
+      last_reply.present? && last_reply.content.to_s.squish == reply_text.squish
     end
 
     def append_first_ai_message_disclaimer(reply_text)
