@@ -341,6 +341,13 @@ module Dms
       assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
     end
 
+    test "the price reply replaces the AI's price sentences, but not one that gives the delivery time" do
+      turn = ProcessAiTurn.allocate
+      text = "Team aap ko iski final price bhej degi. Iski price £55 hai aur delivery 2 se 4 weeks. Kya aap order karna chahte hain?"
+
+      assert_equal "Iski price £55 hai aur delivery 2 se 4 weeks. Kya aap order karna chahte hain?", turn.send(:without_price_talk, text)
+    end
+
     test "a photo with no words keeps the language the chat was in" do
       conversation = create_conversation!
       conversation.update!(conversation_state: conversation.conversation_state.merge("language" => "roman_urdu"))

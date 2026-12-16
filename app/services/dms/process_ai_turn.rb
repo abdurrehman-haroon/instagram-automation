@@ -1,6 +1,8 @@
 module Dms
   class ProcessAiTurn
     PRICE_TALK = /\bprices?\b|\bpriced\b|\bcosts?\b|\brupees?\b|£|\bqeemat\b|\bkeemat\b|قیمت/i
+    # A sentence that also says how long delivery takes is kept: that part of the answer is not in the price reply.
+    DELIVERY_TIME = /\b(?:days?|weeks?|din|hafte|hafton)\b|دن|ہفتے/i
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
     # Newer messages restart the turn this many times; then a reply is sent so a fast typer still gets an answer.
@@ -261,7 +263,7 @@ module Dms
 
     # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
     def without_price_talk(reply_text)
-      reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) }.join(" ")
+      reply_text.split(/(?<=[.?!؟۔])\s+/).reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }.join(" ")
     end
 
     # Every item priced so far in this chat, newest last, for the team's summary.
