@@ -147,6 +147,7 @@ See `README.md` for how each part works now.
 - Old chat state fields, `lead_level`, unused methods, unused columns, the old Facebook connection and the payload fallbacks were removed.
 - Removed `jbuilder`, `json-schema`, `byebug`, `solid_queue`, `kamal` and their config.
 - Every DM now goes through `Dms::Sender`, and external logs link only through `loggable`.
+- Conversation dispositions that neither the bot nor an admin can reach were turned off (`Status::CONVERSATION_STATUSES`). `Dms::ProcessAiTurn` is split into `write_reply`, outside the lock, and `save_and_send!`, under it (2026-12-16).
 
 **Decided:** business details stay in the repo (see `CLAUDE.md`). They are not private.
 
