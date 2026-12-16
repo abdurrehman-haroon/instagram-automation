@@ -62,7 +62,8 @@ module Workflow
 
     attr_reader :batch, :current_state, :details, :facts
 
-    # A link or a shared post is certain. The model's description only fills the gap when there is neither.
+    # A link or a shared post is certain, and so is an item read from a screenshot: the newest one becomes the
+    # product. The model's own description only fills the gap when there is none of these.
     def apply_product_reference(state)
       link = batch.external_product_links.to_a.first
       shared = batch.shared_content.to_a.first
@@ -85,7 +86,12 @@ module Workflow
           "title" => shared_title(shared).presence,
           "source_attachment_types" => Array(shared["source_attachment_types"]).map(&:to_s).compact_blank.uniq
         }.compact
-      elsif facts["product_reference"].present? && !%w[external_link instagram_reference].include?(state["product_reference_type"])
+      elsif facts["photo_item"].present?
+        state["product_reference_type"] = "text_reference"
+        state["product_reference_value"] = facts["photo_item"]
+        state["product_reference_metadata"] = { "source" => "screenshot" }
+      elsif facts["product_reference"].present? && !%w[external_link instagram_reference].include?(state["product_reference_type"]) &&
+          state.dig("product_reference_metadata", "source") != "screenshot"
         state["product_reference_type"] = "text_reference"
         state["product_reference_value"] = facts["product_reference"]
       end

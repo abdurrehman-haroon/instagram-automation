@@ -21,6 +21,17 @@ module Ai
       assert_not_includes prompt, "+923000000000\nproduct"
     end
 
+    test "names a priced link, so the model knows which item it is" do
+      create_dm!(@conversation, :customer, "can you order it?")
+      link = "https://www.example.co.uk/scarf"
+      state = InstagramConversation.default_conversation_state.merge(
+        "product_reference_type" => "external_link", "product_reference_value" => link,
+        "custom_order_prices" => [ { "link" => link, "name" => "Silk Scarf", "found" => true, "amount" => "99.00", "currency" => "GBP" } ]
+      )
+
+      assert_includes composer(state: state).send(:user_prompt), "product: Silk Scarf #{link}"
+    end
+
     test "the start of the prompt is the same for every customer, so it can be cached" do
       create_dm!(@conversation, :customer, "hello")
       notes = [ Knowledge::BusinessNotes::Note.new(source_kind: "faq", title: "Charges", content: "Answer: Rs 250") ]

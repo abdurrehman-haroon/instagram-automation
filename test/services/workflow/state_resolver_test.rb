@@ -22,6 +22,15 @@ module Workflow
       assert_equal "needs_customer_details", later["routing_status"]
     end
 
+    test "an item read from a newer screenshot replaces an older link, and stays when later described" do
+      first = resolve(links: [ "https://www.example.co.uk/scarf" ])
+      screenshot = resolve(current: first, facts: { "photo_item" => "Cashmere Lined Leather Gloves", "product_reference" => "gloves" })
+      later = resolve(current: screenshot, facts: { "product_reference" => "that one" })
+
+      assert_equal [ "text_reference", "Cashmere Lined Leather Gloves" ], screenshot.values_at("product_reference_type", "product_reference_value")
+      assert_equal "Cashmere Lined Leather Gloves", later["product_reference_value"]
+    end
+
     test "a described item counts as the product" do
       state = resolve(facts: { "product_reference" => "red leather bag", "wants_to_buy" => "yes" })
 

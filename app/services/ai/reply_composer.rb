@@ -222,7 +222,12 @@ module Ai
       case state["product_reference_type"]
       when "instagram_reference"
         "an Instagram #{state.dig("product_reference_metadata", "content_type") || "post"} of ours"
-      when "external_link", "text_reference"
+      when "external_link"
+        link = state["product_reference_value"].to_s
+        # A link already priced is named, so the model knows which item it is.
+        name = Array(state["custom_order_prices"]).find { |price| price["link"] == link }&.dig("name")
+        [ name, link ].compact.join(" ").truncate(HISTORY_LINE_LENGTH)
+      when "text_reference"
         state["product_reference_value"].to_s.truncate(HISTORY_LINE_LENGTH)
       else
         "unknown"
