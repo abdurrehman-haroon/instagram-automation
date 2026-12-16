@@ -9,8 +9,9 @@ DmSetting.current.update!(
   reply_wait_long_seconds: 8,
   reply_wait_max_seconds: 15,
 
-  ai_models: [ "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b" ],
-  vision_model: "qwen/qwen3.8-27b",
+  # Models are "provider:model". DeepInfra goes first; Groq's free tier is the fallback.
+  ai_models: [ "deepinfra:openai/gpt-oss-120b", "deepinfra:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b" ],
+  vision_models: [ "deepinfra:Qwen/Qwen3-VL-30B-A3B-Instruct", "groq:qwen/qwen3.8-27b" ],
   ai_replies_per_hour: 20,
   max_context_messages: 6,
   assistant_rules: [],
@@ -23,7 +24,7 @@ DmSetting.current.update!(
   time_zone: "Asia/Karachi",
 
   voice_notes_enabled: true,
-  voice_models: [ "whisper-large-v3-turbo", "whisper-large-v3" ],
+  voice_models: [ "deepinfra:Qwen/Qwen3-ASR-1.7B", "deepinfra:openai/whisper-large-v3", "groq:whisper-large-v3-turbo" ],
   voice_note_max_megabytes: 3,
   quick_replies_enabled: true,
 

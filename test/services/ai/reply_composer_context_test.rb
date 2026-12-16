@@ -5,6 +5,10 @@ module Ai
     setup do
       @account = connected_account
       @conversation = create_conversation!
+      DmSetting.current.update!(
+        ai_models: %w[groq:openai/gpt-oss-120b groq:openai/gpt-oss-20b groq:qwen/qwen3.8-27b],
+        vision_models: %w[groq:qwen/qwen3.8-27b]
+      )
     end
 
     test "history shows both sides, but not failed replies or the messages being answered" do
@@ -79,6 +83,41 @@ module Ai
       Sidekiq.redis { |redis| redis.call("DEL", *DmSetting.current.ai_models.map { |model| Ai::ModelLimits::KEY_PREFIX + model }) }
     end
 
+    test "a provider out of credit is skipped for the next one" do
+      DmSetting.current.update!(ai_models: %w[deepinfra:openai/gpt-oss-120b groq:openai/gpt-oss-120b])
+      create_dm!(@conversation, :customer, "hello")
+      no_credit = Faraday::ClientError.new("no balance", { status: 402, body: "You need positive balance" })
+
+      requests, result = compose_all(deepinfra: true) { |request, provider| provider == "deepinfra" ? raise(no_credit) : reply }
+
+      assert_equal [ [ "deepinfra", "openai/gpt-oss-120b" ], [ "groq", "openai/gpt-oss-120b" ] ], requests.map { |request| request.values_at(:provider, :model) }
+      assert_equal "groq", result.dig("llm_metadata", "provider")
+      assert_not ModelLimits.available?("deepinfra:openai/gpt-oss-120b")
+    ensure
+      Sidekiq.redis { |redis| redis.call("DEL", ModelLimits::KEY_PREFIX + "deepinfra:openai/gpt-oss-120b") }
+    end
+
+    test "a reply that skipped the schema is retried on the next model" do
+      DmSetting.current.update!(ai_models: %w[deepinfra:openai/gpt-oss-120b groq:openai/gpt-oss-120b])
+      create_dm!(@conversation, :customer, "where is my order?")
+      no_reply_text = { "choices" => [ { "message" => { "role" => "assistant", "content" => { "language" => "english" }.to_json } } ] }
+
+      requests, result = compose_all(deepinfra: true) { |_request, provider| provider == "deepinfra" ? no_reply_text : reply }
+
+      assert_equal %w[deepinfra groq], requests.pluck(:provider)
+      assert_equal "Hello!", result["reply_text"]
+      assert ModelLimits.available?("deepinfra:openai/gpt-oss-120b"), "one broken reply does not take the model out"
+    end
+
+    test "a request the provider rejects reaches the job" do
+      create_dm!(@conversation, :customer, "hello")
+      too_long = Faraday::UnprocessableEntityError.new("too long", { status: 422, body: "context_length_exceeded" })
+
+      requests = []
+      assert_raises(Faraday::UnprocessableEntityError) { compose_all { |request| requests << request[:model]; raise too_long } }
+      assert_equal %w[openai/gpt-oss-120b], requests
+    end
+
     test "photos are sent to the vision model and described" do
       photo!
       requests, result = compose_all do
@@ -139,13 +178,18 @@ module Ai
       [ requests.first, result ]
     end
 
-    # Stubs the HTTP client below langchainrb, to check what would really be sent to Groq.
-    def compose_all
+    # Stubs the HTTP clients below langchainrb, to check what would really be sent to each provider.
+    def compose_all(deepinfra: false)
       requests = []
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      with_env("GROQ_API_KEY" => "test", "GROQ_MAX_TOKENS" => nil) do
+      with_env("GROQ_API_KEY" => "test", "DEEPINFRA_API_KEY" => (deepinfra ? "test" : nil), "GROQ_MAX_TOKENS" => nil) do
         config = LlmFactory.build
-        config[:llm].client.define_singleton_method(:chat) { |parameters:| requests << parameters.dup; yield(parameters) }
+        (config[:text_models] + config[:vision_models]).uniq(&:provider).each do |model|
+          model.llm.client.define_singleton_method(:chat) do |parameters:|
+            requests << parameters.merge(provider: model.provider)
+            yield(parameters, model.provider)
+          end
+        end
         LlmFactory.stub(:build, config) do
           result = ReplyComposer.new(
             conversation: @conversation, batch: batch, state: InstagramConversation.default_conversation_state,

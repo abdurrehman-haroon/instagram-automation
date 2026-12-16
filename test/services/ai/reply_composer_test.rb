@@ -63,7 +63,8 @@ module Ai
 
     def composer(state: InstagramConversation.default_conversation_state, details: {}, business_context: [])
       batch = Messaging::Batching::InboundBatchBuilder.new(conversation: @conversation).call
-      LlmFactory.stub(:build, { llm: Object.new, provider: "groq", text_models: [ [ "test-model", {} ] ] }) do
+      model = LlmFactory::Model.new(name: "groq:test-model", provider: "groq", id: "test-model", llm: Object.new, chat_options: {})
+      LlmFactory.stub(:build, { text_models: [ model ], vision_models: [] }) do
         ReplyComposer.new(conversation: @conversation, batch: batch, state: state, details: details, business_context: business_context)
       end
     end

@@ -141,9 +141,9 @@ CREATE TABLE public.dm_settings (
     reply_wait_long_seconds integer DEFAULT 8 NOT NULL,
     reply_wait_max_seconds integer DEFAULT 15 NOT NULL,
     ai_replies_per_hour integer DEFAULT 20 NOT NULL,
-    ai_models character varying[] DEFAULT '{openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b}'::character varying[] NOT NULL,
+    ai_models character varying[] DEFAULT '{deepinfra:openai/gpt-oss-120b,deepinfra:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b}'::character varying[] NOT NULL,
     voice_notes_enabled boolean DEFAULT true NOT NULL,
-    voice_models character varying[] DEFAULT '{whisper-large-v3-turbo,whisper-large-v3}'::character varying[] NOT NULL,
+    voice_models character varying[] DEFAULT '{deepinfra:Qwen/Qwen3-ASR-1.7B,deepinfra:openai/whisper-large-v3,groq:whisper-large-v3-turbo}'::character varying[] NOT NULL,
     voice_note_max_megabytes integer DEFAULT 3 NOT NULL,
     quick_replies_enabled boolean DEFAULT true NOT NULL,
     follow_up_enabled boolean DEFAULT true NOT NULL,
@@ -160,7 +160,7 @@ CREATE TABLE public.dm_settings (
     assistant_rules text[] DEFAULT '{}'::text[] NOT NULL,
     other_page_username character varying,
     other_page_topics character varying[] DEFAULT '{furniture,sofa,"bubble sofa","sofa set","dining table","coffee table","side table","console table",trolley,trolly,"serving trolley",bed,wardrobe,cabinet,bookshelf,"home decor",almari,almirah,kursi,kursiyan,mez,dining,"dining set",table,chair,stool,ottoman,mattress,dresser,"shoe rack",drawer}'::character varying[] NOT NULL,
-    vision_model character varying DEFAULT 'qwen/qwen3.8-27b'::character varying NOT NULL,
+    vision_models character varying[] DEFAULT '{deepinfra:Qwen/Qwen3-VL-30B-A3B-Instruct,groq:qwen/qwen3.8-27b}'::character varying[] NOT NULL,
     CONSTRAINT dm_settings_single_row CHECK ((id = 1))
 );
 
@@ -1502,6 +1502,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216110000'),
 ('20261216100000'),
 ('20261216090000'),
 ('20261215090700'),

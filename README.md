@@ -15,11 +15,11 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 2. `Instagram::ProcessIncomingMessageJob` (Sidekiq) calls `Dms::ProcessInbound`, which records the message.
 3. `Dms::ProcessAiTurn` groups messages sent close together and works under a lock on the conversation:
    - Code reads phone numbers, links and tapped buttons itself
-   - `Ai::ReplyComposer` makes one Groq call that understands the messages and words the reply, with all the business content from Knowledge. `Ai::OutputValidator` holds its strict JSON schema
+   - `Ai::ReplyComposer` makes one AI call that understands the messages and words the reply, with all the business content from Knowledge. `Ai::OutputValidator` holds its strict JSON schema
    - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
-Photos go to a separate vision model (`vision_model` in DM settings), which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
+Photos go to a separate vision model (`vision_models` in DM settings), which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
 ### When something fails
 
@@ -47,7 +47,7 @@ Replies can carry Instagram quick-reply buttons, edited on the dashboard's Butto
 
 ### DM settings
 
-Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent, how long to wait for more messages before replying and which AI models to use, in order (the next is used while Groq rate-limits one), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
+Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent, how long to wait for more messages before replying and which AI models to use, in order (the next is used while one is limited, out of credit or down), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
 
 The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 
@@ -57,7 +57,7 @@ When a customer shares one of the business's own posts, `Instagram::OwnPostDetai
 
 ### Voice notes
 
-Voice notes are turned into text with Groq's Whisper before the AI turn (`Ai::VoiceTranscriber`), and the text is saved in `instagram_messages.voice_transcript`. The bot then treats it like a typed message. If a note cannot be heard, or is over the size limit, the bot asks the customer to type it. Turn this off, or change the models and size limit, in `dm_settings`.
+Voice notes are turned into text by a speech model before the AI turn (`Ai::VoiceTranscriber`), and the text is saved in `instagram_messages.voice_transcript`. The bot then treats it like a typed message. If a note cannot be heard, or is over the size limit, the bot asks the customer to type it. Turn this off, or change the models and size limit, in `dm_settings`.
 
 ### Comments
 
@@ -107,7 +107,7 @@ A connection made with the old Facebook Login keeps working until you reconnect.
 Required:
 
 - Meta: `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, and for the sign-in button `META_APP_ID`, `META_LOGIN_CONFIG_ID`, `META_REDIRECT_URI`
-- AI: `GROQ_API_KEY`
+- AI: `DEEPINFRA_API_KEY` and `GROQ_API_KEY`. At least one is needed. Every model in DM settings is written as `provider:model`, such as `deepinfra:openai/gpt-oss-120b`, and a model whose provider has no key is skipped. DeepInfra goes first; Groq's free tier is the fallback.
 - Public pages: `PUBLIC_CONTACT_EMAIL` (contact address on the privacy, terms and data deletion pages)
 - Email: `SMTP_ADDRESS`, `SMTP_DOMAIN`, `SMTP_USERNAME`, `SMTP_PASSWORD`
 - Production: `APP_HOST`, `APP_DOMAIN` (Caddy), `IG_SCHEDULER_DATABASE_PASSWORD`, and `RAILS_MASTER_KEY` or `SECRET_KEY_BASE`

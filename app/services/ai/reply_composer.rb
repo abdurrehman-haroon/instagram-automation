@@ -63,23 +63,20 @@ module Ai
       @details = details
       @business_context = business_context
 
-      provider_config = Ai::LlmFactory.build
-      @llm = provider_config.fetch(:llm)
-      @provider_name = provider_config.fetch(:provider)
-      @vision = provider_config[:vision]
-      @text_models = provider_config.fetch(:text_models)
+      models = Ai::LlmFactory.build
+      @text_models = models.fetch(:text_models)
+      @vision_models = models.fetch(:vision_models)
       @settings = DmSetting.current
     end
 
     def call
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response = complete
-      result = Ai::OutputValidator.call(response.chat_completion)
+      response, result = complete
       # Only the vision model has seen the photos, so a text model's guesses about them are dropped.
       %w[image_description photo_item photo_price photo_currency].each { |fact| result["facts"][fact] = nil } unless @photos_read
       result["llm_metadata"] = {
-        "provider" => provider_name,
-        "model" => model_name,
+        "provider" => model.provider,
+        "model" => model.id,
         "latency_ms" => ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round,
         "prompt_tokens" => response.prompt_tokens,
         "cached_tokens" => response.raw_response.dig("usage", "prompt_tokens_details", "cached_tokens"),
@@ -94,66 +91,75 @@ module Ai
 
     private
 
-    attr_reader :batch, :business_context, :conversation, :details, :link_prices, :llm, :model_name, :post_details, :settings,
-      :provider_name, :state, :text_models, :vision
+    attr_reader :batch, :business_context, :conversation, :details, :link_prices, :model, :post_details, :settings,
+      :state, :text_models, :vision_models
 
-    # Photos need a separate model. If it fails for any reason, answer from the text alone instead.
     def complete
-      if vision && image_urls.any?
-        begin
-          response = chat(model: vision[:model], options: vision[:chat_options], images: image_urls)
-          @photos_read = true
-          return response
-        rescue StandardError => e
-          Rails.logger.warn("reply_composer.vision_failed conversation_id=#{conversation.id} error=#{e.class}: #{e.message}")
-        end
-      end
+      return chat_with_vision_model || chat_with_text_model if image_urls.any?
 
-      chat_with_free_model
+      chat_with_text_model
     end
 
-    # Tries the models in order, skipping any Groq has rate-limited. A rate limit, or a reply that broke the
-    # JSON schema (Groq's json_validate_failed), moves on to the next model; only the last one's error reaches the job.
-    # A broken reply is usually a fluke, so the last model gets one more try.
-    def chat_with_free_model
-      candidates = text_models.select { |model, _| Ai::ModelLimits.available?(model) }
-      # When all are limited, ask the first anyway: Groq's answer says how long to wait.
+    # Photos need a vision model. If none of them can read the photos, the reply is written from the text alone.
+    def chat_with_vision_model
+      vision_models.select { |candidate| Ai::ModelLimits.available?(candidate.name) }.each do |candidate|
+        answer = chat(candidate, images: image_urls)
+        @photos_read = true
+        return answer
+      rescue StandardError => e
+        Ai::ModelLimits.limited!(candidate.name, e) if e.is_a?(Faraday::Error) && Ai::ModelLimits.unavailable?(e)
+        Rails.logger.warn("reply_composer.vision_failed conversation_id=#{conversation.id} model=#{candidate.name} error=#{e.class}: #{e.message}")
+      end
+      nil
+    end
+
+    # Tries the models in order, skipping any that can't be used for now. A model that is limited, out of credit or
+    # down, or a reply that broke the JSON schema, moves on to the next model; only the last one's error reaches the
+    # job. Groq rejects a broken reply itself (json_validate_failed); DeepInfra sometimes returns one, which the
+    # validator catches. A broken reply is usually a fluke, so the last model gets one more try.
+    def chat_with_text_model
+      candidates = text_models.select { |candidate| Ai::ModelLimits.available?(candidate.name) }
+      # When all are limited, ask the first anyway: its answer says how long to wait.
       candidates = text_models.first(1) if candidates.empty?
       retried = false
 
-      candidates.each_with_index do |(model, options), index|
+      candidates.each_with_index do |candidate, index|
         last = index == candidates.size - 1
         begin
-          return chat(model: model, options: options, images: [])
-        rescue Faraday::TooManyRequestsError => e
-          Ai::ModelLimits.limited!(model, e)
-          raise if last
-        rescue Faraday::BadRequestError => e
-          raise unless e.response&.dig(:body).to_s.include?("json_validate_failed")
+          return chat(candidate, images: [])
+        rescue Faraday::BadRequestError, Ai::OutputValidator::InvalidOutputError => e
+          raise unless e.is_a?(Ai::OutputValidator::InvalidOutputError) || e.response&.dig(:body).to_s.include?("json_validate_failed")
 
-          Rails.logger.warn("reply_composer.invalid_json conversation_id=#{conversation.id} model=#{model}")
+          Rails.logger.warn("reply_composer.invalid_json conversation_id=#{conversation.id} model=#{candidate.name}")
           next unless last
           raise if retried
 
           retried = true
           retry
+        rescue Faraday::Error => e
+          raise unless Ai::ModelLimits.unavailable?(e)
+
+          Ai::ModelLimits.limited!(candidate.name, e)
+          raise if last
         end
       end
     end
 
-    def chat(model:, options:, images:)
-      @model_name = model
+    # The provider's response and the checked reply.
+    def chat(model, images:)
+      @model = model
       user_content = images.empty? ? user_prompt : [
         { type: "text", text: PHOTO_RULES + user_prompt },
         *images.map { |url| { type: "image_url", image_url: { url: url } } }
       ]
 
-      llm.chat(
+      response = model.llm.chat(
         messages: [ { role: "system", content: system_prompt }, { role: "user", content: user_content } ],
-        model: model_name,
+        model: model.id,
         response_format: Ai::OutputValidator::RESPONSE_FORMAT,
-        **options
+        **model.chat_options
       )
+      [ response, Ai::OutputValidator.call(response.chat_completion) ]
     end
 
     def image_urls
