@@ -148,20 +148,17 @@ module CustomOrders
     end
 
     def ask_ai(page_text)
-      config = Ai::LlmFactory.build
-      model, options = config[:text_models].find { |name, _| Ai::ModelLimits.available?(name) }
+      model = Ai::LlmFactory.build[:text_models].find { |candidate| Ai::ModelLimits.available?(candidate.name) }
       return if model.nil?
 
-      response = config[:llm].chat(
+      response = model.llm.chat(
         messages: [ { role: "system", content: PAGE_PROMPT }, { role: "user", content: page_text } ],
-        model: model, response_format: PAGE_FORMAT, **options
+        model: model.id, response_format: PAGE_FORMAT, **model.chat_options
       )
       JSON.parse(response.chat_completion)
-    rescue Faraday::TooManyRequestsError => e
-      Ai::ModelLimits.limited!(model, e)
-      nil
     rescue Faraday::Error, JSON::ParserError => e
-      Rails.logger.warn("custom_orders.link_price.ai_failed model=#{model} error=#{e.class}")
+      Ai::ModelLimits.limited!(model.name, e) if e.is_a?(Faraday::Error) && Ai::ModelLimits.unavailable?(e)
+      Rails.logger.warn("custom_orders.link_price.ai_failed model=#{model&.name} error=#{e.class}")
       nil
     end
   end

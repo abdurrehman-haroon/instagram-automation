@@ -106,11 +106,14 @@ module CustomOrders
         sent = args
         Struct.new(:chat_completion).new({ name: "Scarf", amount: "20", currency: "GBP" }.to_json)
       end
-      config = { llm: llm, text_models: [ [ "model-a", {} ], [ "model-b", { max_tokens: 100 } ] ] }
+      models = [ [ "model-a", {} ], [ "model-b", { max_tokens: 100 } ] ].map do |id, options|
+        Ai::LlmFactory::Model.new(name: "groq:#{id}", provider: "groq", id: id, llm: llm, chat_options: options)
+      end
+      config = { text_models: models }
       ask_ai = LinkPrice.instance_method(:ask_ai).super_method
 
       answer = Ai::LlmFactory.stub(:build, config) do
-        Ai::ModelLimits.stub(:available?, ->(model) { model == "model-b" }) { ask_ai.bind_call(LinkPrice.new, "Scarf £20") }
+        Ai::ModelLimits.stub(:available?, ->(model) { model == "groq:model-b" }) { ask_ai.bind_call(LinkPrice.new, "Scarf £20") }
       end
 
       assert_equal({ "name" => "Scarf", "amount" => "20", "currency" => "GBP" }, answer)

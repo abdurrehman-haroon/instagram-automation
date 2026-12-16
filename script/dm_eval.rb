@@ -4,7 +4,7 @@
 #   RAILS_ENV=test INSTAGRAM_SEND_REPLIES=false bin/rails runner script/dm_eval.rb [chat name]
 # Set EVAL_SHOW=1 to print every chat, not just the failing ones.
 #
-# To try one model only, set EVAL_MODEL, such as EVAL_MODEL=openai/gpt-oss-20b.
+# To try one model only, set EVAL_MODEL, such as EVAL_MODEL=groq:openai/gpt-oss-20b.
 # The business content is the real one from db/seeds, so the chats check real answers.
 abort "Run this with RAILS_ENV=test and INSTAGRAM_SEND_REPLIES=false" unless Rails.env.test? && ENV["INSTAGRAM_SEND_REPLIES"] == "false"
 
@@ -92,6 +92,7 @@ chats.each do |chat|
   ActiveRecord::Base.transaction(joinable: false) do
     Status.ensure_conversation_defaults_for!
     Status.ensure_message_defaults_for!
+    # EVAL_MODEL is one "provider:model", such as groq:openai/gpt-oss-20b.
     DmSetting.current.update!(ai_models: [ ENV["EVAL_MODEL"] ]) if ENV["EVAL_MODEL"].present?
     DmSetting.current.update!(other_page_username: "home.example")
     account = InstagramAccount.singleton

@@ -136,8 +136,8 @@ Status: built, not merged.
 
 Status: built, not merged.
 
-- `dm_settings.ai_models` lists the models in order: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`. These are the models on the account that support strict JSON output.
-- When Groq rate-limits a model, for the minute or the day, it is skipped for as long as Groq says (kept in Redis), and the next one answers.
+- `dm_settings.ai_models` lists the models in order, each as `provider:model`: `gpt-oss-120b` and `gpt-oss-20b` on DeepInfra (paid per token), then the same two on Groq's free tier. Both support strict JSON output.
+- When a model is rate-limited, out of credit (401, 402, 403) or down (5xx, timeout), it is skipped for as long as the provider says, or a minute (kept in Redis), and the next one answers.
 - Only when every model is limited does the job wait, or email the team if the wait is over 5 minutes.
 - On the same 30 chats, `gpt-oss-20b` passed 27 and missed two clear buyers, so it is the backup, not the default.
 
@@ -145,7 +145,7 @@ Status: built, not merged.
 
 Status: built, not merged.
 
-- Before the turn, each new voice note is downloaded (Instagram's link expires) and sent to Groq's Whisper: `whisper-large-v3-turbo`, then `whisper-large-v3` while the first is rate-limited. The free tier allows about 2 hours of audio a day.
+- Before the turn, each new voice note is downloaded (Instagram's link expires) and sent to the voice models in order: `Qwen3-ASR-1.7B` and `whisper-large-v3` on DeepInfra, then `whisper-large-v3-turbo` on Groq. On a test voice note Qwen3-ASR heard "Lahore" where Groq's Whisper heard "the heart".
 - The text is saved in `instagram_messages.voice_transcript`, and the outcome under `payload["voice_note"]`: transcribed, failed, too_large or disabled.
 - From then on it counts as what the customer typed: phone and city are read from it, it is shown to the model as "customer (voice note): ...", and it is never treated as a thank-you.
 - If it cannot be heard, the model is told so and asks the customer to type it. Transcription never fails the turn.
@@ -196,10 +196,10 @@ All of these live in the single `dm_settings` row, edited on the DM settings pag
 | `follow_up_after_ask_minutes`, `follow_up_after_product_minutes` | 120, 240 |
 | `quiet_hours_start`, `quiet_hours_end` | 22, 10 |
 | `time_zone` | Asia/Karachi |
-| `ai_models` | gpt-oss-120b, gpt-oss-20b, qwen3.8-27b |
+| `ai_models` | deepinfra: gpt-oss-120b, gpt-oss-20b; groq: gpt-oss-120b, gpt-oss-20b |
 | `voice_notes_enabled` | true |
-| `voice_models` | whisper-large-v3-turbo, whisper-large-v3 |
-| `vision_model` | qwen3.8-27b |
+| `voice_models` | deepinfra: Qwen3-ASR-1.7B, whisper-large-v3; groq: whisper-large-v3-turbo |
+| `vision_models` | deepinfra: Qwen3-VL-30B-A3B-Instruct; groq: qwen3.8-27b |
 | `voice_note_max_megabytes` | 3 |
 | `quick_replies_enabled` | true |
 | `send_replies`, `comment_private_replies` | true, true |

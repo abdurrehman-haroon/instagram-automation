@@ -26,10 +26,8 @@
 
   <%= render "shared/ui/card" do %>
     <h2>AI</h2>
-    <%= render "list", f: f, field: :ai_models, label: "Models, in order", hint: "One per line. The next is used while Groq rate-limits one." %>
-    <%= render "shared/ui/field", label: "Photo model", id: "dm_setting_vision_model", hint: "Looks at customers' photos and screenshots. It must be a Groq model that reads images." do %>
-      <%= f.text_field :vision_model, class: "input" %>
-    <% end %>
+    <%= render "list", f: f, field: :ai_models, label: "Models, in order", hint: "One per line, as provider:model (deepinfra or groq). The next is used while one is limited, out of credit or down." %>
+    <%= render "list", f: f, field: :vision_models, label: "Photo models, in order", hint: "One per line, as provider:model. They look at customers' photos and screenshots, so each must read images." %>
     <%= render "number", f: f, field: :ai_replies_per_hour, label: "AI replies per chat per hour", hint: "After this the chat goes to the team." %>
     <%= render "number", f: f, field: :max_context_messages, label: "Earlier messages the AI sees" %>
     <%= render "list", f: f, field: :assistant_rules, label: "Extra rules for the AI", hint: "One per line, added to every prompt. Keep it short: each line costs tokens on every reply." %>
@@ -50,7 +48,7 @@
   <%= render "shared/ui/card" do %>
     <h2>Voice notes and buttons</h2>
     <p><label class="meta"><%= f.check_box :voice_notes_enabled %> Transcribe voice notes</label></p>
-    <%= render "list", f: f, field: :voice_models, label: "Voice models, in order", hint: "One per line." %>
+    <%= render "list", f: f, field: :voice_models, label: "Voice models, in order", hint: "One per line, as provider:model." %>
     <%= render "number", f: f, field: :voice_note_max_megabytes, label: "Largest voice note (MB)" %>
     <p><label class="meta"><%= f.check_box :quick_replies_enabled %> Show buttons under replies (edit them under Buttons)</label></p>
   <% end %>
