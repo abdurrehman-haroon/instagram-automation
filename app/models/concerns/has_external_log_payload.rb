@@ -1,53 +1,44 @@
+# Keeps a record's raw data (Meta's payloads, what the AI returned) in external_logs, one row per kind.
+# Any model can include this; its table needs no column, because the log points at the record.
+# Data assigned before the record is saved is written once the transaction commits.
 module HasExternalLogPayload
   extend ActiveSupport::Concern
 
   included do
-    belongs_to :external_log, optional: true
-    after_commit :persist_external_log_payload!, on: %i[create update]
+    has_many :external_logs, as: :loggable
+    after_commit :save_staged_logs, on: %i[create update]
   end
 
   def payload
-    return staged_payload if instance_variable_defined?(:@staged_payload)
-
-    external_log&.payload || {}
+    log_data("payload")
   end
 
   def payload=(value)
-    @staged_payload = normalize_external_log_payload(value)
+    stage_log("payload", value)
   end
 
   private
 
-  def persist_external_log_payload!
-    return unless instance_variable_defined?(:@staged_payload)
-    return unless persisted?
+  def log_data(kind)
+    return staged_logs[kind] if staged_logs.key?(kind)
 
-    data = staged_payload
-    remove_instance_variable(:@staged_payload)
-
-    log = external_log || build_external_log_record
-    log.payload = data
-    log.save!
-
-    update_column(:external_log_id, log.id) if external_log_id != log.id
+    external_logs.find { |log| log.kind == kind }&.payload || {}
   end
 
-  def normalize_external_log_payload(value)
-    case value
-    when nil then {}
-    when Hash then value
-    else
-      value.respond_to?(:as_json) ? value.as_json : { "value" => value.to_s }
-    end
+  def stage_log(kind, value)
+    staged_logs[kind] = value.respond_to?(:as_json) ? value.as_json || {} : {}
   end
 
-  def staged_payload
-    @staged_payload || {}
+  def staged_logs
+    @staged_logs ||= {}
   end
 
-  def build_external_log_record
-    ExternalLog.find_or_initialize_by(loggable: self).tap do |log|
-      log.loggable = self
-    end
+  def save_staged_logs
+    return if staged_logs.empty?
+
+    logs = staged_logs
+    @staged_logs = {}
+    logs.each { |kind, data| ExternalLog.find_or_initialize_by(loggable: self, kind: kind).update!(payload: data) }
+    external_logs.reset
   end
 end

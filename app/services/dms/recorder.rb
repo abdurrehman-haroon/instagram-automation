@@ -105,8 +105,8 @@ module Dms
         sent_at: timestamp,
         payload: response_payload
       )
+      message.llm_metadata = llm_metadata
       message.save!
-      message.record_llm_metadata!(llm_metadata)
 
       conversation_attributes = { last_message_at: timestamp }
       conversation_attributes[:last_human_message_at] = timestamp if role.to_s == "human"

@@ -36,15 +36,17 @@ class RefactorHelperMethodsTest < ActiveSupport::TestCase
       payload: { "raw" => true }
     )
 
-    assert webhook.external_log.present?
+    assert_equal [ "payload" ], webhook.external_logs.map(&:kind)
     assert_equal true, webhook.reload.payload.fetch("raw")
   end
 
-  test "message helper records llm metadata in retained metadata table" do
+  test "a message keeps what the AI returned in its own log, next to the payload" do
     message = create_message!
 
-    message.record_llm_metadata!("provider" => "test", "latency_ms" => 12)
+    message.update!(payload: { "message_id" => "mid-1" }, llm_metadata: { "provider" => "test", "latency_ms" => 12 })
 
+    assert_equal %w[llm payload], message.external_logs.map(&:kind).sort
+    assert_equal "mid-1", message.reload.payload.fetch("message_id")
     assert_equal "test", message.reload.llm_metadata.fetch("provider")
     assert_equal 12, message.llm_metadata.fetch("latency_ms")
   end

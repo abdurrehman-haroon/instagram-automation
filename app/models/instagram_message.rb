@@ -5,7 +5,6 @@ class InstagramMessage < ApplicationRecord
   belongs_to :instagram_contact
   belongs_to :instagram_conversation
   belongs_to :incoming_webhook, optional: true
-  has_one :instagram_message_llm_metadata, dependent: :destroy
 
   enum :direction, {
     inbound: "inbound",
@@ -125,16 +124,13 @@ class InstagramMessage < ApplicationRecord
     save!
   end
 
+  # What the AI returned for this reply, and how it was made. Kept in its own log, next to the payload.
   def llm_metadata
-    instagram_message_llm_metadata&.payload || {}
+    log_data("llm")
   end
 
-  def record_llm_metadata!(payload)
-    return if payload.blank?
-
-    record = instagram_message_llm_metadata || build_instagram_message_llm_metadata
-    record.payload = payload
-    record.save!
+  def llm_metadata=(value)
+    stage_log("llm", value) if value.present?
   end
 
   def failure_disposition_for(error)

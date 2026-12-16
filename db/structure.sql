@@ -239,7 +239,8 @@ CREATE TABLE public.external_logs (
     loggable_id bigint NOT NULL,
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    kind character varying DEFAULT 'payload'::character varying NOT NULL
 );
 
 
@@ -277,8 +278,7 @@ CREATE TABLE public.incoming_webhooks (
     message_id character varying,
     received_at timestamp(6) without time zone NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
-    external_log_id bigint
+    updated_at timestamp(6) without time zone NOT NULL
 );
 
 
@@ -383,7 +383,6 @@ CREATE TABLE public.instagram_comments (
     incoming_webhook_id bigint,
     status_id bigint NOT NULL,
     disposition_id bigint,
-    external_log_id bigint,
     reply_text text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
@@ -433,7 +432,6 @@ CREATE TABLE public.instagram_contacts (
     last_seen_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    external_log_id bigint,
     phone_number character varying,
     city character varying,
     address text,
@@ -475,7 +473,6 @@ CREATE TABLE public.instagram_conversations (
     updated_at timestamp(6) without time zone NOT NULL,
     status_id bigint NOT NULL,
     disposition_id bigint,
-    external_log_id bigint,
     handoff_active boolean DEFAULT false NOT NULL,
     handoff_at timestamp(6) without time zone,
     last_human_message_at timestamp(6) without time zone,
@@ -510,38 +507,6 @@ ALTER SEQUENCE public.instagram_conversations_id_seq OWNED BY public.instagram_c
 
 
 --
--- Name: instagram_message_llm_metadata; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.instagram_message_llm_metadata (
-    id bigint NOT NULL,
-    instagram_message_id bigint NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
-    external_log_id bigint
-);
-
-
---
--- Name: instagram_message_llm_metadata_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.instagram_message_llm_metadata_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: instagram_message_llm_metadata_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.instagram_message_llm_metadata_id_seq OWNED BY public.instagram_message_llm_metadata.id;
-
-
---
 -- Name: instagram_messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -560,7 +525,6 @@ CREATE TABLE public.instagram_messages (
     received_at timestamp(6) without time zone,
     status_id bigint NOT NULL,
     disposition_id bigint,
-    external_log_id bigint,
     in_reply_to_platform_message_id character varying,
     error_message text,
     reaction character varying,
@@ -795,13 +759,6 @@ ALTER TABLE ONLY public.instagram_conversations ALTER COLUMN id SET DEFAULT next
 
 
 --
--- Name: instagram_message_llm_metadata id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_message_llm_metadata ALTER COLUMN id SET DEFAULT nextval('public.instagram_message_llm_metadata_id_seq'::regclass);
-
-
---
 -- Name: instagram_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -931,14 +888,6 @@ ALTER TABLE ONLY public.instagram_contacts
 
 ALTER TABLE ONLY public.instagram_conversations
     ADD CONSTRAINT instagram_conversations_pkey PRIMARY KEY (id);
-
-
---
--- Name: instagram_message_llm_metadata instagram_message_llm_metadata_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_message_llm_metadata
-    ADD CONSTRAINT instagram_message_llm_metadata_pkey PRIMARY KEY (id);
 
 
 --
@@ -1101,17 +1050,10 @@ CREATE INDEX index_dm_quick_replies_on_moment_and_position ON public.dm_quick_re
 
 
 --
--- Name: index_external_logs_on_loggable; Type: INDEX; Schema: public; Owner: -
+-- Name: index_external_logs_on_loggable_and_kind; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX index_external_logs_on_loggable ON public.external_logs USING btree (loggable_type, loggable_id);
-
-
---
--- Name: index_incoming_webhooks_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_incoming_webhooks_on_external_log_id ON public.incoming_webhooks USING btree (external_log_id);
+CREATE UNIQUE INDEX index_external_logs_on_loggable_and_kind ON public.external_logs USING btree (loggable_type, loggable_id, kind);
 
 
 --
@@ -1164,13 +1106,6 @@ CREATE INDEX index_instagram_comments_on_disposition_id ON public.instagram_comm
 
 
 --
--- Name: index_instagram_comments_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_comments_on_external_log_id ON public.instagram_comments USING btree (external_log_id);
-
-
---
 -- Name: index_instagram_comments_on_incoming_webhook_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1206,13 +1141,6 @@ CREATE INDEX index_instagram_comments_on_status_id ON public.instagram_comments 
 
 
 --
--- Name: index_instagram_contacts_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_contacts_on_external_log_id ON public.instagram_contacts USING btree (external_log_id);
-
-
---
 -- Name: index_instagram_contacts_on_ig_scoped_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1231,13 +1159,6 @@ CREATE INDEX index_instagram_contacts_on_last_seen_at ON public.instagram_contac
 --
 
 CREATE INDEX index_instagram_conversations_on_disposition_id ON public.instagram_conversations USING btree (disposition_id);
-
-
---
--- Name: index_instagram_conversations_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_conversations_on_external_log_id ON public.instagram_conversations USING btree (external_log_id);
 
 
 --
@@ -1283,20 +1204,6 @@ CREATE INDEX index_instagram_conversations_on_status_id ON public.instagram_conv
 
 
 --
--- Name: index_instagram_message_llm_metadata_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_message_llm_metadata_on_external_log_id ON public.instagram_message_llm_metadata USING btree (external_log_id);
-
-
---
--- Name: index_instagram_message_llm_metadata_on_instagram_message_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX index_instagram_message_llm_metadata_on_instagram_message_id ON public.instagram_message_llm_metadata USING btree (instagram_message_id);
-
-
---
 -- Name: index_instagram_messages_on_conversation_and_sent_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1308,13 +1215,6 @@ CREATE INDEX index_instagram_messages_on_conversation_and_sent_at ON public.inst
 --
 
 CREATE INDEX index_instagram_messages_on_disposition_id ON public.instagram_messages USING btree (disposition_id);
-
-
---
--- Name: index_instagram_messages_on_external_log_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_instagram_messages_on_external_log_id ON public.instagram_messages USING btree (external_log_id);
 
 
 --
@@ -1462,14 +1362,6 @@ ALTER TABLE ONLY public.instagram_comments
 
 
 --
--- Name: instagram_conversations fk_rails_36dc6fe5c1; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_conversations
-    ADD CONSTRAINT fk_rails_36dc6fe5c1 FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
-
-
---
 -- Name: status_transitions fk_rails_37aeb90463; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1491,22 +1383,6 @@ ALTER TABLE ONLY public.status_transitions
 
 ALTER TABLE ONLY public.status_transitions
     ADD CONSTRAINT fk_rails_3a61f99fc4 FOREIGN KEY (from_status_id) REFERENCES public.statuses(id);
-
-
---
--- Name: instagram_message_llm_metadata fk_rails_3ec4adf924; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_message_llm_metadata
-    ADD CONSTRAINT fk_rails_3ec4adf924 FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
-
-
---
--- Name: instagram_message_llm_metadata fk_rails_3fc73a8c61; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_message_llm_metadata
-    ADD CONSTRAINT fk_rails_3fc73a8c61 FOREIGN KEY (instagram_message_id) REFERENCES public.instagram_messages(id);
 
 
 --
@@ -1574,14 +1450,6 @@ ALTER TABLE ONLY public.instagram_conversations
 
 
 --
--- Name: instagram_comments fk_rails_9f531829fc; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_comments
-    ADD CONSTRAINT fk_rails_9f531829fc FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
-
-
---
 -- Name: instagram_messages fk_rails_b3d575b6f1; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1598,27 +1466,11 @@ ALTER TABLE ONLY public.leads
 
 
 --
--- Name: instagram_messages fk_rails_d9cf61b2ef; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_messages
-    ADD CONSTRAINT fk_rails_d9cf61b2ef FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
-
-
---
 -- Name: dispositions fk_rails_dbe0574ab2; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dispositions
     ADD CONSTRAINT fk_rails_dbe0574ab2 FOREIGN KEY (status_id) REFERENCES public.statuses(id);
-
-
---
--- Name: incoming_webhooks fk_rails_df95531668; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.incoming_webhooks
-    ADD CONSTRAINT fk_rails_df95531668 FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
 
 
 --
@@ -1635,14 +1487,6 @@ ALTER TABLE ONLY public.instagram_comments
 
 ALTER TABLE ONLY public.customer_items
     ADD CONSTRAINT fk_rails_e423f08a31 FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
-
-
---
--- Name: instagram_contacts fk_rails_f11c99d48f; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.instagram_contacts
-    ADD CONSTRAINT fk_rails_f11c99d48f FOREIGN KEY (external_log_id) REFERENCES public.external_logs(id);
 
 
 --
@@ -1684,6 +1528,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216170000'),
 ('20261216160000'),
 ('20261216150000'),
 ('20261216140100'),

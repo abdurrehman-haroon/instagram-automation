@@ -12,7 +12,7 @@ class InstagramConversationsController < ApplicationController
 
   def show
     @lead = @instagram_conversation.open_lead || @instagram_conversation.leads.newest_first.first
-    @messages = @instagram_conversation.instagram_messages.includes(:status, :disposition).recent_first.limit(300)
+    @messages = @instagram_conversation.instagram_messages.includes(:status, :disposition, :external_logs).recent_first.limit(300)
     @status_transitions = @instagram_conversation.status_transitions.includes(:from_status, :to_status, :from_disposition, :to_disposition).order(created_at: :desc).limit(100)
     @statuses = InstagramConversation.all_statuses
     @dispositions = InstagramConversation.all_dispositions.where(status_id: @instagram_conversation.status_id)
