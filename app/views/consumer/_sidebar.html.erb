@@ -1,10 +1,10 @@
 <nav class="<%= local_assigns[:mobile] ? "flex gap-1 whitespace-nowrap" : "flex flex-col gap-1 px-3" %>">
-  <%= consumer_nav_link "Home", root_path, exact: true %>
-  <%= consumer_nav_link "Leads", leads_path %>
-  <%= consumer_nav_link "Chats", conversations_path %>
-  <%= consumer_nav_link "Customers", customers_path %>
-  <%= consumer_nav_link "Knowledge", knowledge_path %>
-  <%= consumer_nav_link "Buttons", quick_replies_path %>
+  <%= nav_link "Home", root_path, exact: true %>
+  <%= nav_link "Leads", leads_path %>
+  <%= nav_link "Chats", conversations_path %>
+  <%= nav_link "Customers", customers_path %>
+  <%= nav_link "Knowledge", knowledge_path %>
+  <%= nav_link "Buttons", quick_replies_path %>
   <% if current_user.admin? %>
     <%= link_to "Admin", admin_root_path, class: "#{local_assigns[:mobile] ? "" : "mt-4"} flex items-center rounded-lg px-3 py-2 text-sm text-ink-400 hover:text-white" %>
   <% end %>

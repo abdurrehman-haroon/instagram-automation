@@ -1,4 +1,1 @@
-<div class="card" style="text-align:center;padding:1.5rem;">
-  <h3 style="margin:0 0 .35rem;"><%= local_assigns[:title] || "Nothing here yet" %></h3>
-  <p class="meta" style="margin:0;"><%= local_assigns[:description] || "No records to display." %></p>
-</div>
+<%= render "consumer/ui/empty", title: local_assigns[:title] || "Nothing here yet", description: local_assigns[:description] %>

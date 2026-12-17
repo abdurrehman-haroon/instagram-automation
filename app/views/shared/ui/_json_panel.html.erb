@@ -1,4 +1,4 @@
-<details class="card" data-controller="collapse">
-  <summary><strong><%= local_assigns[:title] || "JSON" %></strong></summary>
+<details class="ui-card mt-6" data-controller="collapse">
+  <summary class="text-sm font-semibold"><%= local_assigns[:title] || "JSON" %></summary>
   <pre class="json"><%= pretty_json(local_assigns[:value]) %></pre>
 </details>

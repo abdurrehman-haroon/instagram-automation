@@ -1,53 +1,76 @@
 <!DOCTYPE html>
-<html>
+<html class="h-full bg-ink-50">
   <head>
-    <title><%= content_for(:title) || "Instagram DM Assistant" %></title>
+    <title><%= [ content_for(:page_title), (admin_page? ? "Admin" : "Faradini") ].compact.join(" · ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body data-controller="theme">
+  <body class="h-full font-sans text-ink-900 antialiased">
     <% if logged_in? %>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="sidebar-head">
-          <div class="brand-mark"><%= admin_page? ? "IG DM Admin" : "Faradini" %></div>
-          <button class="button" type="button" data-theme-target="toggle" data-action="theme#toggle">Dark</button>
-        </div>
-        <%= render sidebar_partial %>
-      </aside>
-      <main class="main">
-        <div class="topbar">
-          <div class="page-heading">
-            <h1><%= content_for?(:page_title) ? yield(:page_title) : "Dashboard" %></h1>
+    <aside class="fixed inset-y-0 left-0 hidden w-60 flex-col bg-ink-900 md:flex">
+      <div class="flex h-16 items-center gap-2.5 px-5">
+        <span class="grid size-8 place-items-center rounded-lg bg-brand-400 text-sm font-semibold text-white">F</span>
+        <span class="font-semibold text-white">Faradini</span>
+        <% if admin_page? %><span class="rounded-md bg-white/10 px-1.5 py-0.5 text-xs font-medium text-ink-200">Admin</span><% end %>
+      </div>
+      <div class="flex-1 overflow-y-auto"><%= render sidebar_partial %></div>
+      <div class="mt-auto border-t border-white/10 p-4">
+        <p class="truncate text-xs text-ink-400"><%= current_user.email %></p>
+        <%= button_to "Log out", logout_path, method: :delete, class: "mt-2 cursor-pointer text-sm font-medium text-ink-200 hover:text-white" %>
+      </div>
+    </aside>
+
+    <header class="sticky top-0 z-10 bg-ink-900 md:hidden">
+      <div class="flex h-14 items-center justify-between px-4">
+        <span class="flex items-center gap-2 font-semibold text-white">
+          <span class="grid size-7 place-items-center rounded-lg bg-brand-400 text-xs">F</span> Faradini
+        </span>
+        <%= button_to "Log out", logout_path, method: :delete, class: "cursor-pointer text-sm text-ink-200" %>
+      </div>
+      <div class="overflow-x-auto px-2 pb-2"><%= render sidebar_partial, mobile: true %></div>
+    </header>
+
+    <main class="md:pl-60">
+      <div class="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8">
+        <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 class="text-2xl font-semibold tracking-tight"><%= yield(:page_title) %></h1>
             <% if content_for?(:page_description) %>
-              <p class="page-subtitle"><%= yield(:page_description) %></p>
+              <p class="mt-1 text-sm text-ink-600"><%= yield(:page_description) %></p>
             <% end %>
           </div>
-          <div class="page-actions">
-            <%= yield(:page_actions) if content_for?(:page_actions) %>
-            <%= button_to "Logout", logout_path, method: :delete, class: "button" %>
-          </div>
+          <% if content_for?(:page_actions) %>
+            <div class="flex flex-wrap items-center gap-2"><%= yield(:page_actions) %></div>
+          <% end %>
         </div>
 
         <% if (warning = current_account.connection_warning) %>
-          <div class="flash alert">
+          <div class="ui-flash ui-flash-warning">
             <%= warning %>
-            <% if current_user.admin? %><%= link_to "Reconnect Instagram", admin_instagram_settings_path %><% else %>Ask your admin to reconnect it.<% end %>
+            <% if current_user.admin? %><%= link_to "Reconnect Instagram", admin_instagram_settings_path, class: "font-medium underline" %><% else %>Ask your admin to reconnect it.<% end %>
           </div>
         <% end %>
+
         <%= render "shared/flash" %>
-        <%= yield %>
-      </main>
-      <%= render sidebar_partial, mobile: true %>
-    </div>
-    <% else %>
-      <div style="max-width:<%= controller_name == "legal" ? "880px" : "420px" %>;margin:48px auto;padding:0 16px;">
-        <%= render "shared/flash" %>
+
         <%= yield %>
       </div>
+    </main>
+    <% else %>
+      <main class="flex min-h-full flex-col items-center px-4 py-12">
+        <div class="mb-8 flex items-center gap-2.5">
+          <span class="grid size-9 place-items-center rounded-lg bg-brand-400 font-semibold text-white">F</span>
+          <span class="text-lg font-semibold">Faradini</span>
+        </div>
+        <div class="w-full <%= controller_name == "legal" ? "max-w-3xl" : "max-w-sm" %>">
+          <% if content_for?(:page_title) %><h1 class="mb-6 text-2xl font-semibold tracking-tight"><%= yield(:page_title) %></h1><% end %>
+          <%= render "shared/flash" %>
+          <%= yield %>
+        </div>
+      </main>
     <% end %>
   </body>
 </html>

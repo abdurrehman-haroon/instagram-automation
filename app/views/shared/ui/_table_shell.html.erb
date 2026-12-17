@@ -1,9 +1,8 @@
-<div class="card table-wrap responsive-table">
+<div class="ui-card ui-card-stack overflow-x-auto p-0">
   <% if local_assigns[:title].present? || local_assigns[:description].present? || local_assigns[:action].present? %>
-    <%= render "shared/ui/section_header",
-      title: local_assigns[:title].presence || "Table",
-      description: local_assigns[:description],
-      action: local_assigns[:action] %>
+    <div class="px-5 pt-4">
+      <%= render "shared/ui/section_header", title: local_assigns[:title].presence || "Table", description: local_assigns[:description], action: local_assigns[:action] %>
+    </div>
   <% end %>
   <%= yield %>
 </div>

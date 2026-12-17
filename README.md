@@ -100,7 +100,7 @@ Logins are `users`, with one of two roles:
 
 There is one business for now, so one owner login. The first visit creates the first admin (`/setup/new`, once). Admins add the business login on `/admin/users`. Team alert emails link to the business's chat page.
 
-Admin pages are under `Admin::` (`app/controllers/admin/`). The business pages are under `Consumer::` (`app/controllers/consumer/`) at the top level of the URL. The business pages have their own layout, a dark sidebar styled with Tailwind; Puma rebuilds the Tailwind file while developing. Their Buttons page reuses the admin controller with its own views.
+Admin pages are under `Admin::` (`app/controllers/admin/`). The business pages are under `Consumer::` (`app/controllers/consumer/`) at the top level of the URL. Both sides share one layout, a dark sidebar styled with Tailwind; Puma rebuilds the Tailwind file while developing. Their Buttons page reuses the admin controller with its own views.
 
 ## Security and privacy
 

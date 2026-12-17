@@ -1,6 +1,6 @@
 module Consumer
   # One FAQ or policy. Entries are stored as a list on the business content, so an entry's id is its place in it.
-  class KnowledgeEntriesController < BaseController
+  class KnowledgeEntriesController < ApplicationController
     FIELDS = { "faqs" => :faq_entries, "policies" => :policy_entries }.freeze
 
     before_action :set_entries

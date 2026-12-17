@@ -1,5 +1,5 @@
-<div class="card metric-card">
-  <div class="meta"><%= local_assigns[:label] || "Metric" %></div>
-  <strong><%= local_assigns.key?(:value) ? local_assigns[:value] : "-" %></strong>
-  <% if local_assigns[:hint].present? %><div class="meta" style="margin-top:.2rem;"><%= local_assigns[:hint] %></div><% end %>
+<div class="ui-card">
+  <p class="text-sm text-ink-600"><%= local_assigns[:label] || "Metric" %></p>
+  <p class="mt-1 text-3xl font-semibold tracking-tight"><%= local_assigns.key?(:value) ? local_assigns[:value] : "–" %></p>
+  <% if local_assigns[:hint].present? %><p class="mt-1 text-xs text-ink-600"><%= local_assigns[:hint] %></p><% end %>
 </div>

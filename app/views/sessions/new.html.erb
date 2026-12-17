@@ -1,7 +1,7 @@
 <% content_for :title, "Login" %>
 
 <%= render "shared/ui/card" do %>
-  <h2>Admin Login</h2>
+  <h2 class="mb-5 text-xl font-semibold">Sign in</h2>
   <%= form_with url: login_path, method: :post, local: true do %>
     <%= render "shared/ui/field", label: "Email" do %>
       <%= email_field_tag :email, params[:email], class: "input", required: true, autofocus: true %>
@@ -11,6 +11,6 @@
       <%= password_field_tag :password, nil, class: "input", required: true %>
     <% end %>
 
-    <%= submit_tag "Sign in", class: button_class(:primary) %>
+    <%= submit_tag "Sign in", class: "#{button_class(:primary)} w-full" %>
   <% end %>
 <% end %>

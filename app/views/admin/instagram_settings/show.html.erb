@@ -28,8 +28,8 @@
   <p class="meta">In the Meta dashboard, open Instagram &gt; API setup with Unified login, generate a token for your account and paste it here. It replaces the current connection.</p>
 
   <%= form_with url: admin_instagram_settings_path, method: :patch do |form| %>
-    <%= form.label :access_token, "Access token" %>
-    <%= form.password_field :access_token, required: true, autocomplete: "off" %>
+    <%= form.label :access_token, "Access token", class: "ui-label" %>
+    <%= form.password_field :access_token, required: true, autocomplete: "off", class: "ui-input mb-4" %>
     <div class="actions-row"><%= form.submit "Connect", class: button_class(:primary) %></div>
   <% end %>
 <% end %>

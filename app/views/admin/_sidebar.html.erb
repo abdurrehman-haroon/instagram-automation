@@ -1,21 +1,19 @@
-<nav class="<%= local_assigns[:mobile] ? "mobile-bottom-nav" : "sidebar-nav" %>">
-  <%= link_to "Dashboard", admin_root_path, class: (request.path == admin_root_path ? "nav-link active" : "nav-link") %>
-  <%= link_to "Leads", admin_leads_path, class: active_nav_class(["/admin/leads"]) %>
-  <%= link_to "Customers", admin_customers_path, class: active_nav_class(["/admin/customers"]) %>
-  <%= link_to "Conversations", admin_instagram_conversations_path, class: active_nav_class(["/admin/instagram_conversations"]) %>
-  <%= link_to "Comments", admin_instagram_comments_path, class: active_nav_class(["/admin/instagram_comments"]) %>
-  <%= link_to "Handoffs", admin_handoffs_path, class: active_nav_class(["/admin/handoffs"]) %>
-  <%= link_to "Knowledge", admin_config_business_content_path, class: active_nav_class(["/admin/config/business_content"]) %>
-  <%= link_to "DM settings", edit_admin_config_dm_settings_path, class: active_nav_class(["/admin/config/dm_settings"]) %>
-  <%= link_to "Buttons", admin_config_quick_replies_path, class: active_nav_class(["/admin/config/quick_replies"]) %>
-  <%= link_to "Logins", admin_users_path, class: active_nav_class(["/admin/users"]) %>
-  <%= link_to "Settings", admin_instagram_settings_path, class: active_nav_class(["/admin/instagram_settings"]) %>
-
-  <div class="divider"></div>
-  <%= link_to "Business view", root_path, class: "nav-link" %>
-  <div class="sidebar-nav-group">
-    <p class="meta nav-section-title">Debug</p>
-    <%= link_to "Webhooks", admin_incoming_webhooks_path, class: active_nav_class(["/admin/incoming_webhooks"]) %>
-    <%= link_to "Sidekiq", "/sidekiq", class: active_nav_class(["/sidekiq"]) %>
-  </div>
+<% mobile = local_assigns[:mobile] %>
+<nav class="<%= mobile ? "flex gap-1 whitespace-nowrap" : "flex flex-col gap-1 px-3 pb-4" %>">
+  <%= nav_link "Dashboard", admin_root_path, exact: true %>
+  <%= nav_link "Leads", admin_leads_path %>
+  <%= nav_link "Customers", admin_customers_path %>
+  <%= nav_link "Conversations", admin_instagram_conversations_path %>
+  <%= nav_link "Comments", admin_instagram_comments_path %>
+  <%= nav_link "Handoffs", admin_handoffs_path %>
+  <p class="<%= mobile ? "hidden" : "mt-4 px-3 pb-1 text-xs font-medium text-ink-400" %>">Setup</p>
+  <%= nav_link "Knowledge", admin_config_business_content_path %>
+  <%= nav_link "DM settings", edit_admin_config_dm_settings_path %>
+  <%= nav_link "Buttons", admin_config_quick_replies_path %>
+  <%= nav_link "Logins", admin_users_path %>
+  <%= nav_link "Instagram", admin_instagram_settings_path %>
+  <p class="<%= mobile ? "hidden" : "mt-4 px-3 pb-1 text-xs font-medium text-ink-400" %>">Debug</p>
+  <%= nav_link "Webhooks", admin_incoming_webhooks_path %>
+  <%= link_to "Sidekiq ↗", "/sidekiq", class: "flex items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-200 hover:bg-white/5 hover:text-white" %>
+  <%= link_to "Business view", root_path, class: "#{mobile ? "" : "mt-4"} flex items-center rounded-lg px-3 py-2 text-sm text-ink-400 hover:text-white" %>
 </nav>

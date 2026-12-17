@@ -1,6 +1,6 @@
 module Consumer
   # Read a chat, take it over from the bot and hand it back, and correct what the AI remembers.
-  class ConversationsController < BaseController
+  class ConversationsController < ApplicationController
     before_action :set_conversation, only: %i[show take_over hand_back end_visit update_summary]
 
     def index

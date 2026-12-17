@@ -6,7 +6,7 @@
     <div class="filter-grid">
       <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, address", class: "input" %>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 

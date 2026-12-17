@@ -3,5 +3,5 @@
     <h3><%= local_assigns[:title] || "Section" %></h3>
     <% if local_assigns[:description].present? %><p class="meta"><%= local_assigns[:description] %></p><% end %>
   </div>
-  <div><%= local_assigns[:action] if local_assigns[:action].present? %></div>
+  <% if local_assigns[:action].present? %><div><%= local_assigns[:action] %></div><% end %>
 </div>

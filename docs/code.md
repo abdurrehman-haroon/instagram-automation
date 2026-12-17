@@ -9,7 +9,7 @@ How this repo is built and how we write code in it. Read this before writing or 
 | Language and framework | Ruby 3.3.4, Rails 8.1 |
 | Database | PostgreSQL 15, schema in `db/structure.sql` (not `schema.rb`) |
 | Jobs | Sidekiq on Redis. Scheduled jobs use sidekiq-cron (`config/schedule.yml`) |
-| Front end | Server-rendered ERB, Turbo, Stimulus, importmap and Tailwind. No Node build. The business pages use Tailwind only (`layouts/consumer`, `ui-*` classes); the admin pages still use `stylesheets/application.css` until they move over |
+| Front end | Server-rendered ERB, Turbo, Stimulus, importmap and Tailwind. No Node build. Styles are Tailwind only: `app/assets/tailwind/application.css` holds the `ui-*` classes, and Puma rebuilds it while developing. Use `button_class`, `badge_class` and the `consumer/ui` and `shared/ui` partials rather than one-off styles |
 | HTTP | Faraday and HTTParty. Meta calls go through `MetaGraph::Client` |
 | AI | OpenAI-compatible APIs (DeepInfra first, Groq as the fallback) through `ruby-openai` and `langchainrb`. Models are listed in DM settings as `provider:model` |
 | Auth | `users` with `bcrypt` and a role: `admin` or the business's `owner` login. Meta tokens are encrypted in the database |

@@ -9,7 +9,7 @@
       <%= select_tag :role, options_for_select([["All roles", ""]] + @roles.map { |r| [r.titleize, r] }, params[:role]), class: "select" %>
       <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
@@ -41,7 +41,7 @@
             <td data-label="Role"><span class="<%= badge_class(comment.role == "assistant" ? :info : (comment.role == "human" ? :warning : :muted)) %>"><%= comment.role %></span></td>
             <td data-label="Disposition" class="mobile-low"><%= comment.disposition&.name || "-" %></td>
             <td data-label="Created"><%= comment.created_at.to_fs(:long) %></td>
-            <td data-label="Action"><%= link_to "View", admin_instagram_comment_path(comment), class: "button" %></td>
+            <td data-label="Action"><%= link_to "View", admin_instagram_comment_path(comment), class: button_class(:secondary) %></td>
           </tr>
         <% end %>
       </tbody>

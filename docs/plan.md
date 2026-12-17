@@ -21,8 +21,8 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
-| 14 | [New look for the pages](#14-new-look-for-the-pages) | in progress |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
+| 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -34,15 +34,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 ## In progress
 
-### 14. New look for the pages
-
-**Status:** in progress. The business pages are done; the admin pages wait for the owner to check them.
-
-**Goal:** a modern look, picked from three mockups: design C, a dark sidebar with one pink accent.
-
-**Done so far (2026-12-17):** the business pages (`Consumer::`) use their own layout, `layouts/consumer`, styled only with Tailwind. Shared pieces are the `ui-*` classes in `app/assets/tailwind/application.css` and the partials in `app/views/consumer/ui/`. `button_class` and `badge_class` return `ui-*` classes on these pages. The Buttons page has its own views.
-
-**Next:** move the admin pages to the same look, then delete `app/assets/stylesheets/application.css` and the `shared/ui` partials.
+Nothing right now.
 
 ---
 
@@ -214,6 +206,14 @@ See `README.md` for how each part works now.
 **Goal:** a full dashboard for the people running the app, and a stripped-down one for the business, each with its own login.
 
 **Resolution:** everything that was on the dashboard moved under `Admin::` at `/admin`. Logins moved off `instagram_accounts` into `users` with an `admin` or `owner` role; the old login became the first admin. The business's `owner` login lands on `/` (`Consumer::`): Home, Leads with items (mark ordered, edit), Chats (take over, hand back, end visit, edit the summary), Customers, Knowledge as plain FAQ and policy forms, and Buttons. Admins add the business login on `/admin/users`. One business for now; multi-tenant is item 5. `instagram_accounts.password_digest` is no longer read and can be dropped with the owner's OK.
+
+### 14. New look for the pages
+
+**Status:** done (2026-12-17)
+
+**Goal:** a modern look, picked from three mockups: design C, a dark sidebar with one pink accent.
+
+**Resolution:** every page uses one layout, `layouts/application`, styled only with Tailwind. The old `stylesheets/application.css` and the dark-mode toggle are gone. Shared pieces are the `ui-*` classes in `app/assets/tailwind/application.css`, the `consumer/ui` and `shared/ui` partials, and `button_class` and `badge_class`. The same file styles the older class names the admin views still use (`card`, `table`, `meta` and so on). The business pages came first (2c6df1f); the admin, login and legal pages followed.
 
 ---
 

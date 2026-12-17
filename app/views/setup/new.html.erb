@@ -1,8 +1,8 @@
 <% content_for :title, "Initial Setup" %>
 
 <%= render "shared/ui/card" do %>
-  <h2>Set Up Admin Account</h2>
-  <p class="meta">Create the single admin login for this app.</p>
+  <h2 class="mb-1 text-xl font-semibold">Create the first admin</h2>
+  <p class="meta mb-5">You can add the business login after this.</p>
 
   <%= form_with model: @user, url: setup_path, method: :post, local: true do |f| %>
     <%= render "shared/ui/field", label: "Email" do %>
@@ -17,6 +17,6 @@
       <%= f.password_field :password_confirmation, class: "input", required: true %>
     <% end %>
 
-    <%= f.submit "Create admin account", class: button_class(:primary) %>
+    <%= f.submit "Create admin account", class: "#{button_class(:primary)} w-full" %>
   <% end %>
 <% end %>

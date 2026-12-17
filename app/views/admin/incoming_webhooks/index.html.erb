@@ -10,7 +10,7 @@
       <%= date_field_tag :from, params[:from], class: "input" %>
       <%= date_field_tag :to, params[:to], class: "input" %>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
@@ -19,7 +19,7 @@
   <% if @incoming_webhooks.any? %>
     <table class="table"><thead><tr><th>Event</th><th>Source</th><th>Sender</th><th>Recipient</th><th>Received</th><th></th></tr></thead><tbody>
     <% @incoming_webhooks.each do |webhook| %>
-      <tr><td data-label="Event"><%= webhook.event_type %></td><td data-label="Source"><%= webhook.source %></td><td data-label="Sender"><%= webhook.sender_id %></td><td data-label="Recipient" class="mobile-low"><%= webhook.recipient_id %></td><td data-label="Received"><%= webhook.received_at&.to_fs(:long) %></td><td data-label="Action"><%= link_to "View", admin_incoming_webhook_path(webhook), class: "button" %></td></tr>
+      <tr><td data-label="Event"><%= webhook.event_type %></td><td data-label="Source"><%= webhook.source %></td><td data-label="Sender"><%= webhook.sender_id %></td><td data-label="Recipient" class="mobile-low"><%= webhook.recipient_id %></td><td data-label="Received"><%= webhook.received_at&.to_fs(:long) %></td><td data-label="Action"><%= link_to "View", admin_incoming_webhook_path(webhook), class: button_class(:secondary) %></td></tr>
     <% end %>
     </tbody></table>
   <% else %>

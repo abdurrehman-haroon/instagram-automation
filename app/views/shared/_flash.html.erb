@@ -1,7 +1,5 @@
-<div class="flash-wrap" data-controller="flash">
+<div data-controller="flash">
   <% flash.each do |type, message| %>
-    <div class="flash <%= type %>" data-flash-target="item">
-      <%= message %>
-    </div>
+    <div data-flash-target="item" class="ui-flash <%= type.to_s == "alert" ? "ui-flash-alert" : "ui-flash-notice" %>"><%= message %></div>
   <% end %>
 </div>

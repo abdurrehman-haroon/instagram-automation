@@ -11,7 +11,7 @@
       <%= select_tag :stage, options_for_select(Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, params[:stage]), include_blank: "All stages", class: "select" %>
       <%= select_tag :state, options_for_select([ [ "Open and closed", "" ], [ "Open", "open" ], [ "Closed", "closed" ] ], params[:state]), class: "select" %>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
