@@ -129,7 +129,7 @@ Nothing right now.
 
 **Goal:** the admin dashboard and the business Home show what needs a person and whether the bot is working, without old columns.
 
-**Resolution (2026-12-17):** the admin dashboard has a health row (replies sent or drafts, Instagram connection, last webhook, failed replies in 24 hours), today's counts, ready leads, chats the team has, open leads by stage and the latest chats with their last message. The Disposition column and the unused "needs attention" query are gone. The business Home shows the same lists, counts chats waiting on a reply and warns when replies are drafts. Shared pieces: `shared/_ready_leads`, `shared/_team_chats`, `shared/_lead_funnel`, and `InstagramMessage.latest_by_conversation`. Item 4's funnel with tokens is still open.
+**Resolution (2026-12-17):** the admin dashboard has a health row (replies sent or drafts, Instagram connection, last webhook, failed replies in 24 hours), today's counts, ready leads, chats the team has, open leads by stage and the latest chats with their last message. The Disposition column and the unused "needs attention" query are gone. The business Home shows the same lists, counts chats waiting on a reply and warns when replies are drafts. Shared pieces: `shared/_ready_leads`, `shared/_team_chats`, `shared/_lead_funnel`, and `InstagramMessage.latest_by_conversation`. Item 4's funnel with tokens is still open. Commit `1b59260`.
 
 ### 17. Made-up answers from the live DM test
 
