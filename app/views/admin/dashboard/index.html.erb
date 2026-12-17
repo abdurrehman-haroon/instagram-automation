@@ -1,33 +1,75 @@
 <% content_for :page_title, "Dashboard" %>
-<% content_for :page_description, "Operator overview for conversations, handoffs, policy state, and webhook health." %>
+<% content_for :page_description, "Whether the bot is working, what happened today, and what needs a person." %>
 
-<div class="mb-6 grid grid-cols-2 gap-4 *:mb-0 lg:grid-cols-4">
-  <%= render "shared/ui/metric_card", label: "Total Conversations", value: @metrics[:total_conversations] %>
-  <%= render "shared/ui/metric_card", label: "Active Handoffs", value: @metrics[:active_handoffs] %>
-  <%= render "shared/ui/metric_card", label: "Total Comments", value: @metrics[:total_comments] %>
-  <%= render "shared/ui/metric_card", label: "Inbound Today", value: @metrics[:inbound_customer_today] %>
-  <%= render "shared/ui/metric_card", label: "Assistant Replies Today", value: @metrics[:assistant_replies_today] %>
-  <%= render "shared/ui/metric_card", label: "Human Replies Today", value: @metrics[:human_replies_today] %>
-  <%= render "shared/ui/metric_card", label: "Missing Phone", value: @metrics[:missing_phone] %>
-  <%= render "shared/ui/metric_card", label: "Missing City", value: @metrics[:missing_city] %>
-  <%= render "shared/ui/metric_card", label: "Latest Webhook", value: (@metrics[:latest_webhook_at] ? "#{time_ago_in_words(@metrics[:latest_webhook_at])} ago" : "None") %>
+<%
+  connection =
+    if !@account.connected? then [ :danger, "Not connected" ]
+    elsif @account.connection_error.present? then [ :danger, "Connection problem" ]
+    elsif @account.token_expiring_soon? then [ :warning, "Expires #{@account.token_expires_at.to_fs(:short)}" ]
+    else [ :success, "Connected" ]
+    end
+  webhook_tone = @latest_webhook_at.nil? || @latest_webhook_at < 1.day.ago ? :warning : :success
+  health = [
+    { label: "Replies", tone: @sending ? :success : :warning, value: @sending ? "Sending" : "Drafts only", path: edit_admin_config_dm_settings_path },
+    { label: "Instagram", tone: connection[0], value: connection[1], path: admin_instagram_settings_path },
+    { label: "Last webhook", tone: webhook_tone, value: @latest_webhook_at ? time_ago(@latest_webhook_at) : "None yet", path: admin_incoming_webhooks_path },
+    { label: "Failed replies, 24 h", tone: @failed_replies.positive? ? :danger : :success, value: @failed_replies }
+  ]
+  dot = { success: "bg-[#1d9e75]", warning: "bg-[#efa027]", danger: "bg-[#e24b4a]" }
+%>
+
+<div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <% health.each do |item| %>
+    <%= content_tag(item[:path] ? :a : :div, href: item[:path], class: "ui-card flex items-start gap-3 !p-4 #{"transition hover:bg-brand-50/40" if item[:path]}") do %>
+      <span class="mt-1.5 size-2.5 shrink-0 rounded-full <%= dot[item[:tone]] %>"></span>
+      <span class="min-w-0">
+        <span class="block text-xs text-ink-600"><%= item[:label] %></span>
+        <span class="block truncate font-medium"><%= item[:value] %></span>
+      </span>
+    <% end %>
+  <% end %>
 </div>
 
-<div class="my-5 border-t border-ink-100"></div>
-<%= render "shared/ui/card" do %>
-  <%= render "shared/ui/section_header", title: "Active Runtime Config" %>
-  <p>Replies: <%= @metrics[:sending] ? "sent to Instagram" : "saved as drafts, not sent" %></p>
-<% end %>
+<h2 class="text-sm font-medium text-ink-600">Today</h2>
+<div class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+  <%= render "shared/ui/metric_card", label: "New chats", value: @today[:new_chats], path: admin_instagram_conversations_path(recent: 1) %>
+  <%= render "shared/ui/metric_card", label: "Customer messages", value: @today[:customer_messages] %>
+  <%= render "shared/ui/metric_card", label: "Bot replies", value: @today[:bot_replies] %>
+  <%= render "shared/ui/metric_card", label: "Team replies", value: @today[:team_replies] %>
+  <%= render "shared/ui/metric_card", label: "Comments", value: @today[:comments], path: admin_instagram_comments_path %>
+</div>
 
-<div class="my-5 border-t border-ink-100"></div>
-<%= render "shared/ui/table_shell", title: "Recent Conversations" do %>
+<div class="mb-6 grid gap-6 lg:grid-cols-3">
+  <%= render "shared/ready_leads", leads: @ready_leads, path_for: ->(lead) { admin_lead_path(lead) }, all_path: admin_leads_path(stage: "ready", state: "open") %>
+  <%= render "shared/team_chats", conversations: @handoffs, latest_messages: @latest_messages,
+    path_for: ->(conversation) { admin_instagram_conversation_path(conversation) }, all_path: admin_instagram_conversations_path(handoff_active: "true") %>
+  <%= render "shared/lead_funnel", counts: @stage_counts, path_for: ->(stage) { admin_leads_path(stage: stage, state: "open") } %>
+</div>
+
+<%= render "shared/ui/table_shell", title: "Latest chats", action: link_to("All chats", admin_instagram_conversations_path, class: "text-sm font-medium text-brand-600 hover:underline") do %>
   <% if @recent_conversations.any? %>
-    <table class="ui-table"><thead><tr><th>Customer</th><th>Username</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message At</th><th></th></tr></thead><tbody>
-    <% @recent_conversations.each do |conversation| %>
-      <tr><td><%= conversation.instagram_contact&.name.presence || conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td><td class="max-sm:hidden"><%= conversation.disposition&.name || "-" %></td><td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= link_to "View", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td></tr>
-    <% end %>
-    </tbody></table>
+    <table class="ui-table">
+      <thead><tr><th>Customer</th><th>Last message</th><th class="max-sm:hidden">Chat stage</th><th class="max-sm:hidden">Lead</th><th>When</th></tr></thead>
+      <tbody>
+        <% @recent_conversations.each do |conversation| %>
+          <% contact = conversation.instagram_contact %>
+          <% latest = @latest_messages[conversation.id] %>
+          <% lead = conversation.leads.find(&:open?) %>
+          <tr>
+            <td>
+              <%= link_to contact.display_name, admin_instagram_conversation_path(conversation), class: "font-medium hover:text-brand-600" %>
+              <% if conversation.handoff_active? %><span class="<%= badge_class(:warning) %> ml-1">Team has it</span><% end %>
+              <% if contact.name.present? && contact.username.present? %><p class="text-xs text-ink-400"><%= contact.name %></p><% end %>
+            </td>
+            <td class="max-w-xs"><p class="truncate text-ink-600"><%= latest ? message_preview(latest) : "–" %></p></td>
+            <td class="max-sm:hidden"><%= conversation.stage.humanize %></td>
+            <td class="max-sm:hidden"><%= lead ? lead_stage_badge(lead.stage) : tag.span("None", class: "text-ink-400") %></td>
+            <td class="whitespace-nowrap text-ink-600"><%= time_ago(conversation.last_message_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
   <% else %>
-    <%= render "shared/ui/empty_state", title: "No conversations yet", description: "New conversations will appear here." %>
+    <%= render "shared/ui/empty_state", title: "No chats yet", description: "New chats will appear here." %>
   <% end %>
 <% end %>

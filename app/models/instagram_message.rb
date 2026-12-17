@@ -33,6 +33,16 @@ class InstagramMessage < ApplicationRecord
   scope :customer_scope, -> { where(role: "customer") }
   scope :assistant_scope, -> { where(role: "assistant") }
   scope :not_failed, -> { where.not(status_id: statuses.where(slug: "message_failed").select(:id)) }
+  scope :failed, -> { where(status_id: statuses.where(slug: "message_failed").select(:id)) }
+  scope :since, ->(time) { where("COALESCE(received_at, sent_at, created_at) >= ?", time) }
+
+  # The newest message of each of these chats, by chat id. One query, for lists of chats.
+  def self.latest_by_conversation(conversation_ids)
+    select("DISTINCT ON (instagram_conversation_id) instagram_messages.*")
+      .where(instagram_conversation_id: conversation_ids)
+      .order(:instagram_conversation_id, Arel.sql("COALESCE(received_at, sent_at, created_at) DESC"), id: :desc)
+      .index_by(&:instagram_conversation_id)
+  end
 
   # The kind of message, from Instagram's message object (payload["message"]). Bot replies have none, so they are text.
   def self.type_for(message)

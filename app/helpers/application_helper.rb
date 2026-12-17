@@ -28,6 +28,17 @@ module ApplicationHelper
     "ui-badge ui-badge-#{BADGE_TONES.include?(tone) ? tone : :default}"
   end
 
+  # "5 minutes ago", or a dash when there is no time.
+  def time_ago(time)
+    time ? "#{time_ago_in_words(time)} ago" : "–"
+  end
+
+  # One line of a message for lists, saying who sent it when it wasn't the customer.
+  def message_preview(message)
+    sender = { "assistant" => "Bot: ", "human" => "Team: " }[message.role]
+    "#{sender}#{message.summary}"
+  end
+
   def public_contact(email)
     email ? mail_to(email) : "the business through Instagram DM"
   end

@@ -25,6 +25,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
 | 15 | [Button fixes from the live DM test](#15-button-fixes-from-the-live-dm-test) | done |
 | 16 | [Confirm saved details, and button follow-ups](#16-confirm-saved-details-and-button-follow-ups) | done |
+| 18 | [Cleaner dashboards](#18-cleaner-dashboards) | done |
 | 17 | [Made-up answers from the live DM test](#17-made-up-answers-from-the-live-dm-test) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
@@ -121,6 +122,14 @@ Nothing right now.
 ---
 
 ## Done
+
+### 18. Cleaner dashboards
+
+**Status:** done
+
+**Goal:** the admin dashboard and the business Home show what needs a person and whether the bot is working, without old columns.
+
+**Resolution (2026-12-17):** the admin dashboard has a health row (replies sent or drafts, Instagram connection, last webhook, failed replies in 24 hours), today's counts, ready leads, chats the team has, open leads by stage and the latest chats with their last message. The Disposition column and the unused "needs attention" query are gone. The business Home shows the same lists, counts chats waiting on a reply and warns when replies are drafts. Shared pieces: `shared/_ready_leads`, `shared/_team_chats`, `shared/_lead_funnel`, and `InstagramMessage.latest_by_conversation`. Item 4's funnel with tokens is still open.
 
 ### 17. Made-up answers from the live DM test
 

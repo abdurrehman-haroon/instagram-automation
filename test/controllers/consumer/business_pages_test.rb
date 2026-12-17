@@ -24,6 +24,18 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "home counts the chats waiting on the team and warns when replies are drafts" do
+    create_dm!(@conversation, "customer", "Can someone call me?")
+    @conversation.activate_handoff!
+    DmSetting.current.update!(send_replies: false)
+
+    get root_path
+    assert_response :success
+    assert_includes response.body, "Needs a reply"
+    assert_includes response.body, "Can someone call me?"
+    assert_includes response.body, "saving its replies as drafts"
+  end
+
   test "an item can be marked ordered and corrected" do
     patch mark_ordered_lead_item_path(@lead, @item)
     assert_equal "ordered", @item.reload.status

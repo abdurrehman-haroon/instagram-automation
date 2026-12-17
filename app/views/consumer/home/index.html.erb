@@ -1,58 +1,22 @@
 <% content_for :page_title, "Home" %>
-<% content_for :page_description, "Leads ready for the team, and chats waiting on you." %>
+<% content_for :page_description, "Leads ready for the team, chats waiting on you, and how today is going." %>
+
+<% unless @sending %>
+  <div class="ui-flash ui-flash-warning">The bot is saving its replies as drafts, so customers aren't getting them. Ask your admin to turn sending on.</div>
+<% end %>
 
 <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-  <% Lead::STAGES.each do |stage| %>
-    <%= link_to leads_path(stage: stage), class: "ui-card block transition hover:ring-brand-400/50 #{"ring-2 !ring-brand-400" if stage == "ready" && @stage_counts["ready"].to_i.positive?}" do %>
-      <p class="text-sm text-ink-600"><%= stage.humanize %></p>
-      <p class="mt-1 text-3xl font-semibold tracking-tight"><%= @stage_counts.fetch(stage, 0) %></p>
-    <% end %>
-  <% end %>
+  <%= render "shared/ui/metric_card", label: "Ready for the team", value: @stage_counts.fetch("ready", 0), path: leads_path(stage: "ready"),
+    tone: (:brand if @stage_counts["ready"].to_i.positive?), hint: "Item and details given" %>
+  <%= render "shared/ui/metric_card", label: "Chats waiting on you", value: @waiting, path: conversations_path(handoff: 1),
+    tone: (:warning if @waiting.positive?), hint: (@handoff_count.zero? ? "The bot has every chat" : "Of #{@handoff_count} #{"chat".pluralize(@handoff_count)} the team has") %>
+  <%= render "shared/ui/metric_card", label: "New chats today", value: @today[:new_chats], path: conversations_path %>
+  <%= render "shared/ui/metric_card", label: "Customer messages today", value: @today[:customer_messages] %>
 </div>
 
-<div class="grid gap-6 lg:grid-cols-2">
-  <section class="ui-card">
-    <div class="mb-4 flex items-center justify-between">
-      <h2 class="text-base font-semibold">Ready for the team</h2>
-      <%= link_to "All leads", leads_path, class: "text-sm font-medium text-brand-600 hover:underline" %>
-    </div>
-    <% if @ready_leads.any? %>
-      <ul class="-mx-5 divide-y divide-ink-100">
-        <% @ready_leads.each do |lead| %>
-          <li>
-            <%= link_to lead_path(lead), class: "flex items-center justify-between gap-4 px-5 py-3 hover:bg-brand-50/50" do %>
-              <div class="min-w-0">
-                <p class="truncate font-medium"><%= lead.instagram_contact.display_name %></p>
-                <p class="truncate text-sm text-ink-600"><%= lead.customer_items.select(&:wants?).map(&:label).to_sentence.presence || "No item picked" %></p>
-              </div>
-              <span class="shrink-0 text-xs text-ink-400"><%= time_ago_in_words(lead.ready_at || lead.updated_at) %> ago</span>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <p class="text-sm text-ink-600">No lead is waiting.</p>
-    <% end %>
-  </section>
-
-  <section class="ui-card">
-    <div class="mb-4 flex items-center justify-between">
-      <h2 class="text-base font-semibold">Chats you have</h2>
-      <%= link_to "All chats", conversations_path(handoff: 1), class: "text-sm font-medium text-brand-600 hover:underline" %>
-    </div>
-    <% if @handoffs.any? %>
-      <ul class="-mx-5 divide-y divide-ink-100">
-        <% @handoffs.each do |conversation| %>
-          <li>
-            <%= link_to conversation_path(conversation), class: "flex items-center justify-between gap-4 px-5 py-3 hover:bg-brand-50/50" do %>
-              <p class="truncate font-medium"><%= conversation.instagram_contact.display_name %></p>
-              <span class="shrink-0 text-xs text-ink-400"><%= conversation.last_message_at ? "#{time_ago_in_words(conversation.last_message_at)} ago" : "–" %></span>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <p class="text-sm text-ink-600">The bot is handling every chat.</p>
-    <% end %>
-  </section>
+<div class="grid gap-6 lg:grid-cols-3">
+  <%= render "shared/ready_leads", leads: @ready_leads, path_for: ->(lead) { lead_path(lead) }, all_path: leads_path(stage: "ready") %>
+  <%= render "shared/team_chats", conversations: @handoffs, latest_messages: @latest_messages,
+    path_for: ->(conversation) { conversation_path(conversation) }, all_path: conversations_path(handoff: 1) %>
+  <%= render "shared/lead_funnel", counts: @stage_counts, path_for: ->(stage) { leads_path(stage: stage) } %>
 </div>

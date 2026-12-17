@@ -1,34 +1,28 @@
 module Admin
+  # The admin start page: is the bot working, what happened today, and what needs a person.
   class DashboardController < BaseController
     def index
-      @instagram_account = InstagramAccount.singleton
+      @account = InstagramAccount.singleton
+      @sending = DmSetting.current.send_replies?
+      @latest_webhook_at = IncomingWebhook.maximum(:received_at)
+      @failed_replies = InstagramMessage.outbound_scope.failed.since(24.hours.ago).count
 
-      conversations = InstagramConversation.with_customer
-      today = Time.zone.today
-
-      @metrics = {
-        total_conversations: conversations.count,
-        active_handoffs: conversations.where(handoff_active: true).count,
-        total_comments: InstagramComment.count,
-        inbound_customer_today: InstagramMessage.where(direction: "inbound", role: "customer").where("DATE(COALESCE(received_at, created_at)) = ?", today).count,
-        assistant_replies_today: InstagramMessage.not_failed.where(direction: "outbound", role: "assistant").where("DATE(COALESCE(sent_at, created_at)) = ?", today).count,
-        human_replies_today: InstagramMessage.where(direction: "outbound", role: "human").where("DATE(COALESCE(sent_at, created_at)) = ?", today).count,
-        missing_phone: conversations.missing_phone.count,
-        missing_city: conversations.missing_city.count,
-        latest_webhook_at: IncomingWebhook.maximum(:received_at),
-        sending: DmSetting.current.send_replies?
+      today = Time.zone.now.beginning_of_day
+      messages = InstagramMessage.since(today)
+      @today = {
+        new_chats: InstagramConversation.where(created_at: today..).count,
+        customer_messages: messages.inbound_scope.customer_scope.count,
+        bot_replies: messages.outbound_scope.assistant_scope.not_failed.count,
+        team_replies: messages.outbound_scope.where(role: "human").count,
+        comments: InstagramComment.by_role("customer").where(created_at: today..).count
       }
 
-      @recent_conversations = conversations.recent_first.limit(10)
+      @stage_counts = Lead.open.group(:stage).count
+      @ready_leads = Lead.open.where(stage: "ready").includes(:instagram_contact, :customer_items).order(ready_at: :desc).limit(8)
+      @handoffs = InstagramConversation.with_customer.handoff_active_scope.recent_first.limit(8)
 
-      @needs_attention = conversations
-        .left_joins(:instagram_contact)
-        .where(
-          "instagram_conversations.handoff_active = :handoff OR instagram_contacts.phone_number IS NULL OR instagram_contacts.phone_number = '' OR instagram_contacts.city IS NULL OR instagram_contacts.city = ''",
-          handoff: true
-        )
-        .recent_first
-        .limit(15)
+      @recent_conversations = InstagramConversation.with_customer.includes(:leads).recent_first.limit(10)
+      @latest_messages = InstagramMessage.latest_by_conversation((@handoffs + @recent_conversations).map(&:id))
     end
   end
 end

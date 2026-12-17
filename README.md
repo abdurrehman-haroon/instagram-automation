@@ -119,6 +119,11 @@ Logins are `users`, with one of two roles:
 | `admin` | `/admin` | Everything: the business pages, plus DM settings, comments, webhooks, Sidekiq, connecting Instagram and Logins |
 | `owner` | `/` | The business pages only: Home, Leads (mark items ordered), Chats (take over, hand back, end visit, edit the summary), Customers, Knowledge and Buttons |
 
+The two start pages:
+
+- **Admin dashboard** (`/admin`): whether replies are sent or saved as drafts, the Instagram connection, the last webhook and failed replies in the last 24 hours; today's new chats, customer messages, bot and team replies and comments; leads ready for the team, chats the team has, open leads by stage, and the latest chats.
+- **Business Home** (`/`): leads ready for the team, chats the team has (marked "Needs a reply" when the customer spoke last), today's new chats and messages, and open leads by stage. It warns when replies are saved as drafts.
+
 There is one business for now, so one owner login. The first visit creates the first admin (`/setup/new`, once). Admins add the business login on `/admin/users`. Team alert emails link to the business's chat page.
 
 Admin pages are under `Admin::` (`app/controllers/admin/`). The business pages are under `Consumer::` (`app/controllers/consumer/`) at the top level of the URL. Both sides share one layout, a dark sidebar styled with Tailwind; Puma rebuilds the Tailwind file while developing. Their Buttons page reuses the admin controller with its own views.

@@ -1,0 +1,26 @@
+<%# Leads with an item and the customer's details, newest first. Locals: leads, path_for (lead => link), all_path. %>
+<section class="ui-card">
+  <div class="mb-4 flex items-center justify-between gap-3">
+    <h2 class="mb-0 text-base font-semibold">Ready for the team</h2>
+    <%= link_to "All leads", all_path, class: "shrink-0 text-sm font-medium text-brand-600 hover:underline" %>
+  </div>
+  <% if leads.any? %>
+    <ul class="-mx-5 divide-y divide-ink-100">
+      <% leads.each do |lead| %>
+        <% contact = lead.instagram_contact %>
+        <li>
+          <%= link_to path_for.call(lead), class: "flex items-start justify-between gap-4 px-5 py-3 hover:bg-brand-50/50" do %>
+            <div class="min-w-0">
+              <p class="truncate font-medium"><%= contact.display_name %></p>
+              <p class="truncate text-sm text-ink-600"><%= lead.customer_items.select(&:wants?).map(&:label).to_sentence.presence || "No item picked" %></p>
+              <p class="truncate text-xs text-ink-400"><%= [ contact.phone_number, contact.city ].compact_blank.join(" · ").presence || "No details saved" %></p>
+            </div>
+            <span class="shrink-0 text-xs text-ink-400"><%= time_ago_in_words(lead.ready_at || lead.updated_at) %> ago</span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-sm text-ink-600">No lead is waiting.</p>
+  <% end %>
+</section>

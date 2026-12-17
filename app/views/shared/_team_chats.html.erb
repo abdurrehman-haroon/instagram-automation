@@ -1,0 +1,28 @@
+<%# Chats the team has taken from the bot. Locals: conversations, latest_messages (chat id => message), path_for, all_path. %>
+<section class="ui-card">
+  <div class="mb-4 flex items-center justify-between gap-3">
+    <h2 class="mb-0 text-base font-semibold">Chats the team has</h2>
+    <%= link_to "All chats", all_path, class: "shrink-0 text-sm font-medium text-brand-600 hover:underline" %>
+  </div>
+  <% if conversations.any? %>
+    <ul class="-mx-5 divide-y divide-ink-100">
+      <% conversations.each do |conversation| %>
+        <% latest = latest_messages[conversation.id] %>
+        <li>
+          <%= link_to path_for.call(conversation), class: "flex items-start justify-between gap-4 px-5 py-3 hover:bg-brand-50/50" do %>
+            <div class="min-w-0">
+              <p class="truncate font-medium"><%= conversation.instagram_contact.display_name %></p>
+              <% if latest %><p class="truncate text-sm text-ink-600"><%= message_preview(latest) %></p><% end %>
+            </div>
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              <span class="text-xs text-ink-400"><%= time_ago(conversation.last_message_at) %></span>
+              <% if latest&.inbound? %><span class="<%= badge_class(:warning) %>">Needs a reply</span><% end %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-sm text-ink-600">The bot is handling every chat.</p>
+  <% end %>
+</section>

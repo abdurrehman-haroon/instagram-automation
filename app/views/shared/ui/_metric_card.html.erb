@@ -1,5 +1,9 @@
-<div class="ui-card">
-  <p class="text-sm text-ink-600"><%= local_assigns[:label] || "Metric" %></p>
-  <p class="mt-1 text-3xl font-semibold tracking-tight"><%= local_assigns.key?(:value) ? local_assigns[:value] : "–" %></p>
-  <% if local_assigns[:hint].present? %><p class="mt-1 text-xs text-ink-600"><%= local_assigns[:hint] %></p><% end %>
-</div>
+<%# One number with a label. Locals: label, value, and optionally hint, path, tone (:brand or :warning to draw the eye). %>
+<% tone_classes = { brand: "ring-2 !ring-brand-400", warning: "ring-2 !ring-[#efa027]" } %>
+<% classes = "ui-card block #{tone_classes[local_assigns[:tone]]} #{"transition hover:bg-brand-50/40" if local_assigns[:path]}" %>
+<% body = capture do %>
+  <p class="text-sm text-ink-600"><%= label %></p>
+  <p class="mt-1 text-3xl font-semibold tracking-tight tabular-nums"><%= value %></p>
+  <% if local_assigns[:hint].present? %><p class="mt-1 text-xs text-ink-400"><%= hint %></p><% end %>
+<% end %>
+<%= local_assigns[:path] ? link_to(body, path, class: classes) : tag.div(body, class: classes) %>
