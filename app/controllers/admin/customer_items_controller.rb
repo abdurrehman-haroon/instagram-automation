@@ -1,7 +1,7 @@
 module Admin
   class CustomerItemsController < BaseController
     before_action :set_lead
-    before_action :set_item, only: %i[edit update destroy]
+    before_action :set_item, only: %i[edit update destroy mark_ordered]
 
     def new
       @item = @lead.customer_items.new(number: @lead.next_item_number, source: "description", order_type: "unknown", status: "asked")
@@ -28,6 +28,11 @@ module Admin
     rescue ActiveRecord::RecordNotUnique
       @item.errors.add(:base, "Another item in this lead already has that number, link or post.")
       render :edit, status: :unprocessable_entity
+    end
+
+    def mark_ordered
+      @item.update!(status: "ordered")
+      redirect_back_or_to admin_lead_path(@lead), notice: "Item ##{@item.number} marked ordered."
     end
 
     def destroy

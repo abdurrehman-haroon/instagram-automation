@@ -15,8 +15,7 @@
 </div>
 
 <div class="grid gap-6 lg:grid-cols-3">
-  <%= render "shared/ready_leads", leads: @ready_leads, path_for: ->(lead) { lead_path(lead) }, all_path: leads_path(stage: "ready") %>
-  <%= render "shared/team_chats", conversations: @handoffs, latest_messages: @latest_messages,
-    path_for: ->(conversation) { conversation_path(conversation) }, all_path: conversations_path(handoff: 1) %>
-  <%= render "shared/lead_funnel", counts: @stage_counts, path_for: ->(stage) { leads_path(stage: stage) } %>
+  <%= render "shared/ready_leads", leads: @ready_leads %>
+  <%= render "shared/team_chats", conversations: @handoffs, latest_messages: @latest_messages %>
+  <%= render "shared/lead_funnel", counts: @stage_counts %>
 </div>

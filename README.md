@@ -5,7 +5,7 @@ Rails 8.1 app that runs the DMs and comments of one Instagram Professional accou
 - Answers DMs, collecting a product reference, phone number and city
 - Hands the conversation to the team by email when the customer is ready or asks for a person
 - Replies to comment questions with a "please DM us" message
-- Gives the business its own pages for leads, chats, customers, knowledge and buttons, and admins a full dashboard under `/admin`
+- Gives the business its own pages for leads, chats, knowledge and buttons, and admins a full dashboard under `/admin`
 
 It is in development and not released yet.
 
@@ -119,11 +119,13 @@ Logins are `users`, with one of two roles:
 | Role | Lands on | Can open |
 |---|---|---|
 | `admin` | `/admin` | Everything: the business pages, plus DM settings, comments, webhooks, Sidekiq, connecting Instagram and Logins |
-| `owner` | `/` | The business pages only: Home, Leads (mark items ordered), Chats (take over, hand back, end visit, edit the summary), Customers, Knowledge and Buttons |
+| `owner` | `/` | The business pages only: Home, Leads (mark items ordered), Chats (take over, hand back, end visit, edit the summary and the customer's details), Knowledge and Buttons |
 
 The two start pages:
 
 - **Admin dashboard** (`/admin`): whether replies are sent or saved as drafts, the Instagram connection, the last webhook and failed replies in the last 24 hours; today's new chats, customer messages, bot and team replies and comments; leads ready for the team, chats the team has, open leads by stage, and the latest chats.
+- **Leads** (both sides): an order list. Open leads come first, ready ones at the top, each with the customer's phone and city and the items they want, which can be marked ordered there. Closed leads are under Past.
+- **Chats** (both sides): one per customer, so there is no separate Customers page. A chat shows the customer's details (editable), this visit's items and their past visits; the admin chat also shows their comments and can delete the customer. Old `/customers` links go to the chat.
 - **Business Home** (`/`): leads ready for the team, chats the team has (marked "Needs a reply" when the customer spoke last), today's new chats and messages, and open leads by stage. It warns when replies are saved as drafts.
 
 There is one business for now, so one owner login. The first visit creates the first admin (`/setup/new`, once). Admins add the business login on `/admin/users`. Team alert emails link to the business's chat page.

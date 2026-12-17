@@ -17,7 +17,7 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Wool Scarf"
 
-    [ leads_path, lead_path(@lead), edit_lead_item_path(@lead, @item), customers_path, customer_path(@contact), edit_customer_path(@contact),
+    [ leads_path, lead_path(@lead), edit_lead_item_path(@lead, @item), edit_customer_path(@contact),
       conversations_path, conversation_path(@conversation), knowledge_path, new_knowledge_entry_path(kind: "faqs"), quick_replies_path ].each do |path|
       get path
       assert_response :success, path
@@ -81,8 +81,38 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     assert DmQuickReply.exists?(position: 9)
   end
 
-  test "customer details can be edited" do
+  test "customer details live on the chat, and the old customer pages send people there" do
+    get customers_path
+    assert_redirected_to conversations_path
+    get customer_path(@contact)
+    assert_redirected_to conversation_path(@conversation)
+
     patch customer_path(@contact), params: { instagram_contact: { phone_number: "03000000000", address: "House 1, Street 2" } }
+    assert_redirected_to conversation_path(@conversation)
     assert_equal [ "03000000000", "House 1, Street 2" ], @contact.reload.values_at(:phone_number, :address)
+
+    get conversation_path(@conversation)
+    assert_includes response.body, "03000000000"
+    assert_includes response.body, "Wool Scarf"
+  end
+
+  test "leads list what to order, ready first, and items are marked ordered from it" do
+    other = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "browsing-user", username: "just_looking"))
+    other.open_lead!
+
+    get leads_path
+    assert_response :success
+    assert_operator response.body.index("Wool Scarf"), :<, response.body.index("just_looking")
+    assert_select "form[action=?]", mark_ordered_lead_item_path(@lead, @item)
+
+    patch mark_ordered_lead_item_path(@lead, @item), headers: { "HTTP_REFERER" => leads_url }
+    assert_redirected_to leads_url
+    assert_equal "ordered", @item.reload.status
+
+    @lead.close!
+    get leads_path(state: "closed")
+    assert_includes response.body, "Wool Scarf"
+    get leads_path
+    assert_not_includes response.body, "Wool Scarf"
   end
 end

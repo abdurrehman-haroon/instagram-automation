@@ -16,7 +16,7 @@ module Consumer
 
     def mark_ordered
       @item.update!(status: "ordered")
-      redirect_to lead_path(@lead), notice: "Item ##{@item.number} marked ordered."
+      redirect_back_or_to lead_path(@lead), notice: "Item ##{@item.number} marked ordered."
     end
 
     private

@@ -1,5 +1,5 @@
-<% content_for :page_title, "Conversation ##{@instagram_conversation.id}" %>
-<% content_for :page_description, "Customer thread, AI state, and handoff controls." %>
+<% content_for :page_title, @instagram_conversation.instagram_contact.display_name %>
+<% content_for :page_description, "Chat ##{@instagram_conversation.id}: the customer, their visits, the AI's state and the messages." %>
 
 <div class="ui-card mb-6">
   <div class="flex flex-wrap items-center justify-between gap-3 items-start gap-4">
@@ -82,7 +82,6 @@
       <% else %>
         <%= link_to "New lead", new_admin_lead_path(instagram_conversation_id: @instagram_conversation.id), class: button_class(:primary) %>
       <% end %>
-      <%= link_to "Customer page", admin_customer_path(@instagram_conversation.instagram_contact), class: button_class(:ghost) %>
     </div>
   </div>
   <% if @lead %>
@@ -114,6 +113,22 @@
     <p><strong>Refused:</strong> <%= @instagram_conversation.refused.join(", ").presence || "-" %></p>
     <p><strong>Times asked:</strong> <%= @instagram_conversation.ask_counts.map { |detail, count| "#{detail.humanize.downcase} #{count}" }.join(", ").presence || "-" %></p>
     <p><strong>Quiet after an abusive message:</strong> <%= @instagram_conversation.inappropriate_quiet? ? "Yes" : "No" %></p>
+  <% end %>
+</div>
+
+<div class="mb-6 grid gap-6 *:mb-0 lg:grid-cols-2">
+  <%= render "shared/past_visits", leads: @past_leads %>
+
+  <%= render "shared/ui/card" do %>
+    <h3>Recent comments</h3>
+    <% if @comments.any? %>
+      <% @comments.each do |comment| %>
+        <p><%= link_to comment.comment_text.to_s.truncate(120).presence || "(no text)", admin_instagram_comment_path(comment) %>
+          <span class="text-sm text-ink-600"><%= comment.created_at.to_fs(:short) %></span></p>
+      <% end %>
+    <% else %>
+      <p class="text-sm text-ink-600">No comments from this customer.</p>
+    <% end %>
   <% end %>
 </div>
 
@@ -161,3 +176,10 @@
     </article>
   <% end %>
 </div>
+
+<%= render "shared/ui/card" do %>
+  <h3>Delete customer</h3>
+  <p class="text-sm text-ink-600">Deletes the customer with their whole chat, messages, leads and items. This cannot be undone.</p>
+  <%= button_to "Delete customer", admin_customer_path(@instagram_conversation.instagram_contact), method: :delete, class: button_class(:danger),
+    form: { data: { turbo_confirm: "Delete #{@instagram_conversation.instagram_contact.display_name} with their chat, messages, leads and items? This cannot be undone." } } %>
+<% end %>

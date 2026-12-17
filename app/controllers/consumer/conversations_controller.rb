@@ -9,14 +9,15 @@ module Consumer
       if params[:q].present?
         query = "%#{params[:q].strip}%"
         @conversations = @conversations.joins(:instagram_contact)
-          .where("instagram_contacts.name ILIKE :q OR instagram_contacts.username ILIKE :q OR instagram_contacts.phone_number ILIKE :q", q: query)
+          .where("instagram_contacts.name ILIKE :q OR instagram_contacts.username ILIKE :q OR instagram_contacts.phone_number ILIKE :q OR instagram_contacts.city ILIKE :q", q: query)
       end
       @conversations = @conversations.limit(200)
     end
 
     def show
       @messages = @conversation.instagram_messages.recent_first.limit(200).reverse
-      @lead = @conversation.open_lead || @conversation.leads.newest_first.first
+      @lead = @conversation.open_lead
+      @past_leads = @conversation.leads.closed.includes(:customer_items).order(created_at: :desc).limit(10)
     end
 
     def take_over

@@ -1,0 +1,52 @@
+<%# One lead on the leads page: who, how to reach them, and what to order. Local: lead. %>
+<% contact = lead.instagram_contact %>
+<% to_order = lead.customer_items.select { |item| item.status.in?(%w[wants ordered]) } %>
+<% asked = lead.customer_items.select { |item| item.status == "asked" } %>
+<article class="ui-card <%= "ring-2 !ring-brand-400" if lead.open? && lead.stage == "ready" %>">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <%= link_to contact.display_name, chat_page_path(lead.instagram_conversation), class: "font-semibold hover:text-brand-600" %>
+        <%= lead_stage_badge(lead.stage) %>
+        <% unless lead.open? %><%= lead_state_badge(lead) %><% end %>
+      </div>
+      <p class="mt-1 text-sm text-ink-600">
+        <%= [ contact.phone_number, contact.city, ("address given" if contact.address.present?) ].compact_blank.join(" · ").presence || "No details yet" %>
+      </p>
+    </div>
+    <div class="flex shrink-0 items-center gap-3">
+      <span class="text-xs text-ink-400">
+        <% if !lead.open? %>Closed <%= time_ago(lead.closed_at) %><% elsif lead.ready_at %>Ready <%= time_ago(lead.ready_at) %><% else %>Opened <%= time_ago(lead.created_at) %><% end %>
+      </span>
+      <%= link_to "Open lead", lead_page_path(lead), class: button_class(:secondary) %>
+    </div>
+  </div>
+
+  <% if to_order.any? %>
+    <ul class="-mx-5 mt-4 divide-y divide-ink-100 border-t border-ink-100">
+      <% to_order.each do |item| %>
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">
+              <span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(80) %>
+              <% if item.url.present? %><%= link_to "↗", item.url, target: "_blank", rel: "noopener", class: "text-brand-600", title: "Open link" %><% end %>
+            </p>
+            <p class="text-xs text-ink-600"><%= [ item.variant, order_type_label(item.order_type) ].compact_blank.join(" · ") %></p>
+          </div>
+          <span class="whitespace-nowrap text-sm font-medium tabular-nums"><%= item.price_text || "No price" %></span>
+          <% if item.wants? && lead.open? %>
+            <%= button_to "Mark ordered", mark_item_ordered_path(lead, item), method: :patch, class: button_class(:primary) %>
+          <% else %>
+            <%= item_status_badge(item.status) %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="mt-3 text-sm text-ink-600">No item picked yet.</p>
+  <% end %>
+
+  <% if asked.any? %>
+    <p class="mt-3 text-xs text-ink-400">Also asked about: <%= asked.map { |item| item.label.truncate(40) }.to_sentence %></p>
+  <% end %>
+</article>

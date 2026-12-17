@@ -22,6 +22,18 @@ class LeadsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Leather Tote"
   end
 
+  test "an item can be marked ordered from the leads list" do
+    lead = @conversation.open_lead!
+    item = add_item(lead, name: "Leather Tote", status: "wants")
+
+    get admin_leads_path
+    assert_select "form[action=?]", mark_ordered_admin_lead_customer_item_path(lead, item)
+
+    patch mark_ordered_admin_lead_customer_item_path(lead, item), headers: { "HTTP_REFERER" => admin_leads_url }
+    assert_redirected_to admin_leads_url
+    assert_equal "ordered", item.reload.status
+  end
+
   test "a lead can be created, shown, edited, closed, reopened and deleted" do
     post admin_leads_path, params: { lead: { instagram_conversation_id: @conversation.id, stage: "browsing" } }
     lead = Lead.last

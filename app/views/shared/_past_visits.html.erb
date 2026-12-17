@@ -1,0 +1,23 @@
+<%# A customer's earlier visits, newest first. Local: leads (closed leads with their items). %>
+<section class="ui-card">
+  <h2 class="mb-3 text-base font-semibold">Past visits</h2>
+  <% if leads.any? %>
+    <ul class="-mx-5 divide-y divide-ink-100">
+      <% leads.each do |lead| %>
+        <li>
+          <%= link_to lead_page_path(lead), class: "block px-5 py-2.5 hover:bg-brand-50/50" do %>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-sm font-medium"><%= lead.created_at.to_fs(:short) %></span>
+              <%= lead_stage_badge(lead.stage) %>
+            </div>
+            <p class="truncate text-xs text-ink-600">
+              <%= lead.customer_items.select { |item| item.status.in?(%w[wants ordered]) }.map(&:label).to_sentence.presence || "No item picked" %>
+            </p>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-sm text-ink-600">This is their first visit.</p>
+  <% end %>
+</section>

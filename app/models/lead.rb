@@ -15,6 +15,20 @@ class Lead < ApplicationRecord
   scope :open, -> { where(closed_at: nil) }
   scope :closed, -> { where.not(closed_at: nil) }
   scope :newest_first, -> { order(updated_at: :desc, id: :desc) }
+  scope :ready_first, -> { order(Arel.sql("CASE leads.stage WHEN 'ready' THEN 0 WHEN 'contactable' THEN 1 WHEN 'interested' THEN 2 ELSE 3 END"), updated_at: :desc, id: :desc) }
+
+  # The leads page: open leads with ready ones first, or closed ones newest first, by stage and a search on the customer.
+  def self.for_list(state: nil, stage: nil, query: nil)
+    leads = state == "closed" ? closed.order(closed_at: :desc, id: :desc) : open.ready_first
+    leads = leads.where(stage: stage) if stage.presence_in(STAGES)
+    if query.present?
+      leads = leads.joins(:instagram_contact).where(
+        "instagram_contacts.name ILIKE :q OR instagram_contacts.username ILIKE :q OR instagram_contacts.phone_number ILIKE :q OR instagram_contacts.city ILIKE :q",
+        q: "%#{sanitize_sql_like(query.strip)}%"
+      )
+    end
+    leads.includes(:instagram_contact, :instagram_conversation, :customer_items).limit(200)
+  end
 
   def open?
     closed_at.nil?

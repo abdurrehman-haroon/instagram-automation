@@ -1,4 +1,4 @@
-<%# Open leads by stage, as bars. Locals: counts (stage => count), path_for (stage => link). %>
+<%# Open leads by stage, as bars. Local: counts (stage => count). %>
 <% descriptions = { "browsing" => "Asking, no item picked yet", "interested" => "Wants an item", "contactable" => "Gave a phone number", "ready" => "Item and details given" } %>
 <% largest = [ counts.values.max.to_i, 1 ].max %>
 <section class="ui-card">
@@ -10,7 +10,7 @@
     <% Lead::STAGES.each do |stage| %>
       <% count = counts.fetch(stage, 0) %>
       <li>
-        <%= link_to path_for.call(stage), class: "group block" do %>
+        <%= link_to leads_list_path(stage: stage), class: "group block" do %>
           <div class="mb-1 flex items-baseline justify-between gap-3 text-sm">
             <span class="min-w-0"><span class="block font-medium group-hover:text-brand-600"><%= stage.humanize %></span><span class="block text-xs text-ink-400"><%= descriptions[stage] %></span></span>
             <span class="font-semibold tabular-nums"><%= count %></span>

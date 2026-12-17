@@ -25,6 +25,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
 | 15 | [Button fixes from the live DM test](#15-button-fixes-from-the-live-dm-test) | done |
 | 16 | [Confirm saved details, and button follow-ups](#16-confirm-saved-details-and-button-follow-ups) | done |
+| 19 | [Customers merged into Chats, Leads as an order list](#19-customers-merged-into-chats-leads-as-an-order-list) | done |
 | 18 | [Cleaner dashboards](#18-cleaner-dashboards) | done |
 | 17 | [Made-up answers from the live DM test](#17-made-up-answers-from-the-live-dm-test) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
@@ -122,6 +123,14 @@ Nothing right now.
 ---
 
 ## Done
+
+### 19. Customers merged into Chats, Leads as an order list
+
+**Status:** done
+
+**Goal:** Customers, Chats and Leads showed the same people. Each customer has exactly one chat, and a lead is one visit.
+
+**Resolution (2026-12-17):** Customers is gone from both menus. A chat now shows the customer's details, this visit's items and past visits (`shared/_past_visits`); the admin chat also has their comments and the delete button. `/customers` and `/admin/customers` redirect to the chat; only the edit form is left. Leads on both sides is an order list (`Lead.for_list`, `shared/_lead_list`, `shared/_lead_card`): open leads ready first with Past for closed ones, a stage filter, a search, and Mark ordered on each wanted item (admin gained `mark_ordered`). `LeadsHelper` picks admin or business links for the shared partials.
 
 ### 18. Cleaner dashboards
 

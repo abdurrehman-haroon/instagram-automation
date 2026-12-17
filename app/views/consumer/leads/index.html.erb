@@ -1,31 +1,4 @@
 <% content_for :page_title, "Leads" %>
-<% content_for :page_description, "One lead per customer visit, with every item they asked about. Ready leads are emailed to you." %>
+<% content_for :page_description, "What customers want to order, ready ones first. Ready leads are emailed to you." %>
 
-<%= form_with url: leads_path, method: :get, local: true, class: "mb-4 flex flex-wrap items-center gap-2" do %>
-  <%= select_tag :stage, options_for_select(Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, params[:stage]), include_blank: "All stages", class: "ui-input w-auto", onchange: "this.form.requestSubmit()" %>
-  <%= select_tag :state, options_for_select([ [ "Open", "" ], [ "Closed", "closed" ] ], params[:state]), class: "ui-input w-auto", onchange: "this.form.requestSubmit()" %>
-  <noscript><%= submit_tag "Apply", class: button_class(:secondary) %></noscript>
-<% end %>
-
-<% if @leads.any? %>
-  <div class="ui-card overflow-x-auto p-0">
-    <table class="ui-table">
-      <thead><tr><th>Customer</th><th>Stage</th><th>Wanted</th><th>Phone</th><th>City</th><th>Opened</th></tr></thead>
-      <tbody>
-        <% @leads.each do |lead| %>
-          <% contact = lead.instagram_contact %>
-          <tr>
-            <td class="font-medium"><%= link_to contact.display_name, lead_path(lead), class: "hover:text-brand-600" %></td>
-            <td><%= lead_stage_badge(lead.stage) %></td>
-            <td class="max-w-64 truncate text-ink-600"><%= lead.customer_items.select(&:wants?).map(&:label).to_sentence.presence || "–" %></td>
-            <td class="whitespace-nowrap"><%= contact.phone_number.presence || "–" %></td>
-            <td><%= contact.city.presence || "–" %></td>
-            <td class="whitespace-nowrap text-ink-600"><%= time_ago_in_words(lead.created_at) %> ago</td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  </div>
-<% else %>
-  <%= render "shared/ui/empty_state", title: "No leads here", description: "A lead opens when a customer asks about an item or sends their number." %>
-<% end %>
+<%= render "shared/lead_list", leads: @leads, open_count: @open_count, closed_count: @closed_count, stage_counts: @stage_counts %>

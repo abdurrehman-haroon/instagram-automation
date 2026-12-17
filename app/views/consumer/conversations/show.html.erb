@@ -41,20 +41,31 @@
 
   <div class="space-y-6">
     <section class="ui-card">
-      <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-base font-semibold">Lead</h2>
-        <%= link_to "Customer details", customer_path(contact), class: "text-sm font-medium text-brand-600 hover:underline" %>
+      <div class="mb-2 flex items-center justify-between">
+        <h2 class="mb-0 text-base font-semibold">Customer</h2>
+        <%= link_to "Edit", edit_customer_path(contact), class: "text-sm font-medium text-brand-600 hover:underline" %>
+      </div>
+      <dl class="divide-y divide-ink-100">
+        <%= render "shared/ui/detail", label: "Name", value: contact.name %>
+        <%= render "shared/ui/detail", label: "Phone", value: contact.phone_number %>
+        <%= render "shared/ui/detail", label: "City", value: contact.city %>
+        <%= render "shared/ui/detail", label: "Address", value: contact.address %>
+        <%= render "shared/ui/detail", label: "Language", value: contact.language&.humanize %>
+      </dl>
+    </section>
+
+    <section class="ui-card">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="mb-0 text-base font-semibold">This visit</h2>
+        <% if @lead %><%= lead_stage_badge(@lead.stage) %><% end %>
       </div>
       <% if @lead %>
-        <div class="mb-3 flex flex-wrap items-center gap-2">
-          <%= link_to @lead.title, lead_path(@lead), class: "font-medium hover:text-brand-600" %>
-          <%= lead_stage_badge(@lead.stage) %>
-        </div>
         <% if @lead.customer_items.any? %>
           <ul class="space-y-2">
             <% @lead.customer_items.each do |item| %>
               <li class="flex items-start justify-between gap-3 text-sm">
-                <span class="min-w-0"><span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(60) %></span>
+                <span class="min-w-0"><span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(60) %>
+                  <% if item.price_text %><span class="text-ink-400">· <%= item.price_text %></span><% end %></span>
                 <%= item_status_badge(item.status) %>
               </li>
             <% end %>
@@ -62,10 +73,13 @@
         <% else %>
           <p class="text-sm text-ink-600">No items yet.</p>
         <% end %>
+        <%= link_to "Open lead", lead_path(@lead), class: "#{button_class(:secondary)} mt-4 w-full" %>
       <% else %>
-        <p class="text-sm text-ink-600">No lead yet.</p>
+        <p class="text-sm text-ink-600">No open lead. One opens when the customer asks about an item or sends their number.</p>
       <% end %>
     </section>
+
+    <%= render "shared/past_visits", leads: @past_leads %>
 
     <section class="ui-card">
       <h2 class="mb-1 text-base font-semibold">Chat summary</h2>

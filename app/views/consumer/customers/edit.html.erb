@@ -20,6 +20,6 @@
     <%= render "shared/ui/field", label: "Language", id: "instagram_contact_language" do %>
       <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "ui-input" %>
     <% end %>
-    <div class="flex gap-2 pt-2"><%= f.submit "Save customer", class: button_class(:primary) %> <%= link_to "Cancel", customer_path(@customer), class: button_class(:ghost) %></div>
+    <div class="flex gap-2 pt-2"><%= f.submit "Save customer", class: button_class(:primary) %> <%= link_to "Cancel", back_path, class: button_class(:ghost) %></div>
   <% end %>
 </div>

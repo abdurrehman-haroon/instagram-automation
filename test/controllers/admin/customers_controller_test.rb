@@ -7,30 +7,34 @@ class CustomersControllerTest < ActionDispatch::IntegrationTest
     @conversation = InstagramConversation.create!(instagram_contact: @contact, last_message_at: Time.current, summary: "Wanted a grey beanie.")
   end
 
-  test "index searches customers and shows their counts" do
-    lead = @conversation.open_lead!
-    lead.customer_items.create!(instagram_contact: @contact, instagram_conversation: @conversation, number: 1, source: "description", name: "Beanie")
-    InstagramContact.create!(ig_scoped_user_id: "customer-2", username: "someone_else")
-
+  test "the old customer pages send people to the chat" do
     get admin_customers_path(q: "Karachi")
-
-    assert_response :success
-    assert_includes response.body, "buyer_user"
-    assert_not_includes response.body, "someone_else"
-  end
-
-  test "show lists leads, items, the summary and recent comments" do
-    lead = @conversation.open_lead!
-    lead.customer_items.create!(instagram_contact: @contact, instagram_conversation: @conversation, number: 1, source: "description", name: "Beanie")
-    InstagramComment.create!(comment_id: "comment-1", role: "customer", instagram_contact: @contact, comment_text: "price please",
-      status: InstagramComment.status_by_slug!("comment_reply_skipped"))
+    assert_redirected_to admin_instagram_conversations_path(q: "Karachi")
 
     get admin_customer_path(@contact)
+    assert_redirected_to admin_instagram_conversation_path(@conversation)
+
+    commenter = InstagramContact.create!(ig_scoped_user_id: "commenter-1")
+    get admin_customer_path(commenter)
+    assert_redirected_to admin_instagram_comments_path(sender_id: "commenter-1")
+  end
+
+  test "the chat shows past visits, items, the summary and recent comments" do
+    past = @conversation.open_lead!
+    past.customer_items.create!(instagram_contact: @contact, instagram_conversation: @conversation, number: 1, source: "description", name: "Beanie", status: "wants")
+    past.close!
+    InstagramComment.create!(comment_id: "comment-1", role: "customer", instagram_contact: @contact, comment_text: "price please",
+      status: InstagramComment.status_by_slug!("comment_reply_skipped"))
+    @conversation.open_lead!
+
+    get admin_instagram_conversation_path(@conversation)
 
     assert_response :success
+    assert_includes response.body, "Past visits"
     assert_includes response.body, "Beanie"
     assert_includes response.body, "Wanted a grey beanie."
     assert_includes response.body, "price please"
+    assert_select "form[action=?]", admin_customer_path(@contact)
   end
 
   test "details can be edited, and the customer deleted with their chat" do
@@ -38,6 +42,7 @@ class CustomersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     patch admin_customer_path(@contact), params: { instagram_contact: { phone_number: "03000000000", address: "House 1, Street 2", language: "roman_urdu" } }
+    assert_redirected_to admin_instagram_conversation_path(@conversation)
     @contact.reload
     assert_equal [ "03000000000", "House 1, Street 2", "roman_urdu" ], [ @contact.phone_number, @contact.address, @contact.language ]
     assert @contact.details_updated_at
@@ -46,7 +51,7 @@ class CustomersControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
 
     delete admin_customer_path(@contact)
-    assert_redirected_to admin_customers_path
+    assert_redirected_to admin_instagram_conversations_path
     assert_not InstagramConversation.exists?(@conversation.id)
   end
 end

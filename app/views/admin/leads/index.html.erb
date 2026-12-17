@@ -1,55 +1,7 @@
 <% content_for :page_title, "Leads" %>
-<% content_for :page_description, "One lead per customer visit, with every item they asked about. The team is emailed once a lead is ready." %>
+<% content_for :page_description, "What customers want to order, ready ones first. The team is emailed once a lead is ready." %>
 <% content_for :page_actions do %>
   <%= link_to "New lead", new_admin_lead_path, class: button_class(:primary) %>
 <% end %>
 
-<%= render "shared/ui/card" do %>
-  <%= form_with url: admin_leads_path, method: :get, local: true do %>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city", class: "ui-input" %>
-      <%= select_tag :stage, options_for_select(Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, params[:stage]), include_blank: "All stages", class: "ui-input" %>
-      <%= select_tag :state, options_for_select([ [ "Open and closed", "" ], [ "Open", "open" ], [ "Closed", "closed" ] ], params[:state]), class: "ui-input" %>
-    </div>
-    <div class="mt-3 flex flex-wrap gap-2"><%= submit_tag "Apply", class: button_class(:primary) %></div>
-  <% end %>
-<% end %>
-
-<div class="my-5 border-t border-ink-100"></div>
-<% if @leads.any? %>
-  <%= render "shared/ui/table_shell", title: "Leads" do %>
-    <table class="ui-table">
-      <thead>
-        <tr><th>Customer</th><th>Stage</th><th>Items</th><th>Phone</th><th>City</th><th>Address</th><th>Opened</th><th>Emailed</th><th>State</th><th></th></tr>
-      </thead>
-      <tbody>
-        <% @leads.each do |lead| %>
-          <% contact = lead.instagram_contact %>
-          <% wanted = lead.customer_items.select(&:wants?) %>
-          <tr>
-            <td><%= link_to contact.display_name, admin_customer_path(contact) %></td>
-            <td><%= lead_stage_badge(lead.stage) %></td>
-            <td>
-              <%= lead.customer_items.size %> (<%= wanted.size %> wanted)
-              <% if wanted.any? %><div class="text-sm text-ink-600"><%= wanted.map(&:label).to_sentence.truncate(80) %></div><% end %>
-            </td>
-            <td class="max-sm:hidden"><%= contact.phone_number.presence || "-" %></td>
-            <td class="max-sm:hidden"><%= contact.city.presence || "-" %></td>
-            <td class="max-sm:hidden"><%= contact.address.present? ? "Given" : "-" %></td>
-            <td><%= lead.created_at.to_fs(:long) %></td>
-            <td class="max-sm:hidden"><%= lead.emailed_at&.to_fs(:long) || "-" %></td>
-            <td><%= lead_state_badge(lead) %></td>
-            <td>
-              <div class="flex flex-wrap items-center gap-2">
-                <%= link_to "View", admin_lead_path(lead), class: button_class(:primary) %>
-                <%= link_to "Edit", edit_admin_lead_path(lead), class: button_class(:ghost) %>
-              </div>
-            </td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  <% end %>
-<% else %>
-  <%= render "shared/ui/empty_state", title: "No leads yet", description: "A lead opens when a customer asks about an item or sends their number." %>
-<% end %>
+<%= render "shared/lead_list", leads: @leads, open_count: @open_count, closed_count: @closed_count, stage_counts: @stage_counts %>

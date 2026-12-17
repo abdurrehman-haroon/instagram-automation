@@ -22,7 +22,7 @@
 
   <%= render "shared/ui/card" do %>
     <h3>Customer</h3>
-    <p><strong>Name:</strong> <%= link_to @contact.display_name, admin_customer_path(@contact) %></p>
+    <p><strong>Name:</strong> <%= link_to @contact.display_name, admin_instagram_conversation_path(@conversation) %></p>
     <p><strong>Phone:</strong> <%= @contact.phone_number.presence || "-" %></p>
     <p><strong>City:</strong> <%= @contact.city.presence || "-" %></p>
     <p><strong>Address:</strong> <%= @contact.address.presence || "-" %></p>

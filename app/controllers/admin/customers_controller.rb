@@ -1,28 +1,15 @@
 module Admin
   # Customers are Instagram contacts: they are created when they first message or comment, never by hand.
+  # Each has one chat, which shows their details, so the old customer pages send people there.
   class CustomersController < BaseController
     before_action :set_customer, only: %i[show edit update destroy]
 
     def index
-      @customers = InstagramContact.left_joins(:leads, :customer_items)
-        .select("instagram_contacts.*, COUNT(DISTINCT leads.id) AS leads_count, COUNT(DISTINCT customer_items.id) AS items_count")
-        .group("instagram_contacts.id")
-        .recent_first
-      if params[:q].present?
-        query = "%#{params[:q].strip}%"
-        @customers = @customers.where(
-          "instagram_contacts.name ILIKE :q OR instagram_contacts.username ILIKE :q OR instagram_contacts.phone_number ILIKE :q OR instagram_contacts.city ILIKE :q OR instagram_contacts.address ILIKE :q",
-          q: query
-        )
-      end
-      @customers = @customers.limit(200)
+      redirect_to admin_instagram_conversations_path(q: params[:q].presence)
     end
 
     def show
-      @conversation = @customer.instagram_conversations.first
-      @leads = @customer.leads.includes(:customer_items).newest_first
-      @loose_items = @customer.customer_items.where(lead_id: nil).newest_first
-      @comments = InstagramComment.where(instagram_contact: @customer).recent_first.limit(10)
+      redirect_to back_path
     end
 
     def edit
@@ -30,7 +17,7 @@ module Admin
 
     def update
       if @customer.update(customer_params.merge(details_updated_at: Time.current))
-        redirect_to admin_customer_path(@customer), notice: "Customer saved."
+        redirect_to back_path, notice: "Customer saved."
       else
         render :edit, status: :unprocessable_entity
       end
@@ -38,7 +25,7 @@ module Admin
 
     def destroy
       @customer.destroy!
-      redirect_to admin_customers_path, notice: "Customer deleted, with their chat, leads and items."
+      redirect_to admin_instagram_conversations_path, notice: "Customer deleted, with their chat, leads and items."
     end
 
     private
@@ -46,6 +33,13 @@ module Admin
     def set_customer
       @customer = InstagramContact.find(params[:id])
     end
+
+    # The customer's chat, or their comments when they have only commented.
+    def back_path
+      conversation = @customer.instagram_conversations.first
+      conversation ? admin_instagram_conversation_path(conversation) : admin_instagram_comments_path(sender_id: @customer.ig_scoped_user_id)
+    end
+    helper_method :back_path
 
     def customer_params
       permitted = params.require(:instagram_contact).permit(:name, :phone_number, :city, :address, :language)

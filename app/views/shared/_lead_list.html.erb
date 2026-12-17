@@ -1,0 +1,38 @@
+<%# The leads page for both sides: Open or Past, a stage filter, a search and one card per lead.
+    Locals: leads, open_count, closed_count, stage_counts (open leads by stage). %>
+<% closed = params[:state] == "closed" %>
+<% keep = { q: params[:q].presence } %>
+<% tab = ->(active) { "rounded-md px-3 py-1.5 text-sm font-medium #{active ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" } %>
+
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <div class="inline-flex rounded-lg bg-white p-1 ring-1 ring-ink-200">
+    <%= link_to "Open #{open_count}", leads_list_path(**keep), class: tab.call(!closed) %>
+    <%= link_to "Past #{closed_count}", leads_list_path(**keep, state: "closed"), class: tab.call(closed) %>
+  </div>
+  <%= form_with url: leads_list_path, method: :get, local: true, class: "flex min-w-64 flex-1 gap-2 sm:max-w-sm" do %>
+    <%= hidden_field_tag :state, "closed" if closed %>
+    <%= hidden_field_tag :stage, params[:stage] if params[:stage].present? %>
+    <%= search_field_tag :q, params[:q], placeholder: "Search name, username, phone or city", class: "ui-input" %>
+  <% end %>
+</div>
+
+<div class="mb-5 flex flex-wrap gap-2">
+  <% ([ nil ] + Lead::STAGES.reverse).each do |stage| %>
+    <% active = params[:stage].to_s == stage.to_s %>
+    <%= link_to leads_list_path(**keep, state: (closed ? "closed" : nil), stage: stage),
+      class: "rounded-full px-3 py-1 text-sm ring-1 #{active ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-ink-800 ring-ink-200 hover:bg-ink-50"}" do %>
+      <%= stage ? stage.humanize : "All stages" %><% if stage && !closed %> <span class="<%= active ? "text-white/80" : "text-ink-400" %>"><%= stage_counts.fetch(stage, 0) %></span><% end %>
+    <% end %>
+  <% end %>
+</div>
+
+<% if leads.any? %>
+  <div class="space-y-4">
+    <% leads.each do |lead| %>
+      <%= render "shared/lead_card", lead: lead %>
+    <% end %>
+  </div>
+<% else %>
+  <%= render "shared/ui/empty_state", title: (closed ? "No past leads here" : "No open leads here"),
+    description: "A lead opens when a customer asks about an item or sends their number." %>
+<% end %>

@@ -58,7 +58,9 @@ Rails.application.routes.draw do
     resources :leads do
       post :close, on: :member
       post :reopen, on: :member
-      resources :customer_items, path: "items", except: %i[index show]
+      resources :customer_items, path: "items", except: %i[index show] do
+        patch :mark_ordered, on: :member
+      end
     end
     resources :customers, only: %i[index show edit update destroy]
     resource :instagram_settings, only: %i[show update destroy]

@@ -3,10 +3,10 @@ module Consumer
     before_action :set_lead, only: %i[show close reopen]
 
     def index
-      @leads = Lead.includes(:instagram_contact, :customer_items).newest_first
-      @leads = params[:state] == "closed" ? @leads.closed : @leads.open
-      @leads = @leads.where(stage: params[:stage]) if params[:stage].presence_in(Lead::STAGES)
-      @leads = @leads.limit(200)
+      @leads = Lead.for_list(state: params[:state], stage: params[:stage], query: params[:q])
+      @open_count = Lead.open.count
+      @closed_count = Lead.closed.count
+      @stage_counts = Lead.open.group(:stage).count
     end
 
     def show

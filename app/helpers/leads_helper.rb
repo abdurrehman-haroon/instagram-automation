@@ -3,6 +3,27 @@ module LeadsHelper
   ITEM_STATUS_TONES = { "asked" => :muted, "wants" => :success, "declined" => :danger, "ordered" => :info }.freeze
   ORDER_TYPE_LABELS = { "custom" => "Custom order", "in_stock" => "In stock", "unknown" => "Unknown" }.freeze
 
+  # Shared lists link to the admin pages or the business pages, whichever the viewer is on.
+  def leads_list_path(**params)
+    admin_page? ? admin_leads_path(**params) : leads_path(**params)
+  end
+
+  def lead_page_path(lead)
+    admin_page? ? admin_lead_path(lead) : lead_path(lead)
+  end
+
+  def chat_page_path(conversation)
+    admin_page? ? admin_instagram_conversation_path(conversation) : conversation_path(conversation)
+  end
+
+  def team_chats_path
+    admin_page? ? admin_instagram_conversations_path(handoff_active: "true") : conversations_path(handoff: 1)
+  end
+
+  def mark_item_ordered_path(lead, item)
+    admin_page? ? mark_ordered_admin_lead_customer_item_path(lead, item) : mark_ordered_lead_item_path(lead, item)
+  end
+
   def lead_stage_badge(stage)
     tag.span(stage.to_s.humanize, class: badge_class(STAGE_TONES.fetch(stage.to_s, :default)))
   end
