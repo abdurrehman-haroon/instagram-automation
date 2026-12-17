@@ -38,6 +38,10 @@ module Workflow
         facts["wants_items"] = []
       end
       facts["city"] = nil if facts["city"].present? && city_only_in_delivery_question?
+      # Only what these messages say: a city or address from the history or summary may be out of date, and the
+      # bot asks "same as last time?" for saved ones instead.
+      facts["city"] = nil if facts["city"].present? && !in_text?(facts["city"])
+      facts["address"] = nil if facts["address"].present? && !address_in_text?(facts["address"])
       facts
     end
 
@@ -65,6 +69,20 @@ module Workflow
 
     def only_asks?
       (text.match?(PRICE_QUESTION) || text.match?(AVAILABILITY_QUESTION)) && !text.match?(WANTS)
+    end
+
+    # Urdu script is reported in English, so only Latin-letter messages can be compared. "pindi" names Rawalpindi.
+    def in_text?(value)
+      value = value.downcase
+      text.match?(/\p{Arabic}/) || text.downcase.include?(value) || text.downcase.scan(/[[:alpha:]]{4,}/).any? { |word| value.include?(word) }
+    end
+
+    # Most of the address's words are in the messages: the model may tidy it, but not invent it.
+    def address_in_text?(address)
+      return true if text.match?(/\p{Arabic}/)
+
+      words = address.downcase.scan(/[[:alnum:]]{3,}/).uniq
+      words.empty? || words.count { |word| text.downcase.include?(word) } * 2 >= words.size
     end
 
     def city_only_in_delivery_question?

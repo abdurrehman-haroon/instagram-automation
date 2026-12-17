@@ -123,7 +123,9 @@ chats.each do |chat|
     account.business_content&.destroy
     account.reload
     load Rails.root.join("db/seeds/instagram_account_business_content.rb")
-    conversation = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "eval-customer"), started_at: 1.hour.ago)
+    # saved: details from a past visit, for a returning customer.
+    contact = InstagramContact.create!(ig_scoped_user_id: "eval-customer", **chat.fetch("saved", {}).symbolize_keys)
+    conversation = InstagramConversation.create!(instagram_contact: contact, started_at: 1.hour.ago)
 
     replies = []
     chat["messages"].each do |turn|

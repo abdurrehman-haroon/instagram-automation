@@ -603,7 +603,8 @@ module Dms
       lead = conversation.open_lead!
       lead.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: 1,
         source: "link", order_type: "custom", url: "https://www.example.co.uk/item", status: "wants")
-      lead.update!(stage: "contactable")
+      # Given in this visit, so nothing needs confirming.
+      lead.update!(stage: "contactable", confirmed_details: Lead::DETAILS.keys - [ missing.to_s ])
     end
 
     def create_conversation!

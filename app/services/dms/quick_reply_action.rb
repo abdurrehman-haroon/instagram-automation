@@ -9,7 +9,10 @@ module Dms
         "product" => "Great! Which item would you like? Please share the post or link.",
         "address" => "Great! Please send your full delivery address.",
         "done" => "Thank you! Our team will contact you shortly to confirm everything.",
-        "question" => "Sure, what would you like to know?"
+        "question" => "Sure, what would you like to know?",
+        "confirm" => "Great! Should we use your details from last time?",
+        "type_city" => "Sure, please type your city.",
+        "new_details" => "No problem! Please send the details that changed."
       },
       "roman_urdu" => {
         "phone_and_city" => "Zabardast! Apna WhatsApp number aur shehar bhej dein, hamari team price aur delivery confirm kar degi.",
@@ -18,7 +21,10 @@ module Dms
         "product" => "Zabardast! Aap ko kaun sa item chahiye? Post ya link share kar dein.",
         "address" => "Zabardast! Apna poora delivery address bhej dein.",
         "done" => "Shukriya! Hamari team jald aap se raabta kar ke sab confirm kar degi.",
-        "question" => "Zaroor, aap kya poochna chahte hain?"
+        "question" => "Zaroor, aap kya poochna chahte hain?",
+        "confirm" => "Zabardast! Kya pichli dafa wali details use karein?",
+        "type_city" => "Zaroor, apna shehar likh dein.",
+        "new_details" => "Koi baat nahi! Jo details badli hain woh bhej dein."
       },
       "urdu" => {
         "phone_and_city" => "بہت خوب! اپنا واٹس ایپ نمبر اور شہر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
@@ -27,11 +33,23 @@ module Dms
         "product" => "بہت خوب! آپ کو کون سا آئٹم چاہیے؟ پوسٹ یا لنک شیئر کر دیں۔",
         "address" => "بہت خوب! اپنا پورا ڈیلیوری ایڈریس بھیج دیں۔",
         "done" => "شکریہ! ہماری ٹیم جلد آپ سے رابطہ کر کے سب کنفرم کر دے گی۔",
-        "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟"
+        "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟",
+        "confirm" => "بہت خوب! کیا پچھلی بار والی تفصیلات استعمال کریں؟",
+        "type_city" => "ضرور، اپنا شہر لکھ دیں۔",
+        "new_details" => "کوئی بات نہیں! جو تفصیلات بدلی ہیں وہ بھیج دیں۔"
       }
     }.freeze
     # What each reply asks the customer for, as the AI would report it.
-    ASKED_FOR = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "address" => "address", "product" => "product" }.freeze
+    ASKED_FOR = { "phone_and_city" => "phone", "phone" => "phone", "city" => "city", "address" => "address", "product" => "product",
+      "confirm" => "confirm", "type_city" => "city" }.freeze
+    # How the saved details are listed under "same as last time?".
+    DETAIL_LABELS = {
+      "english" => { "phone" => "Number", "city" => "City", "address" => "Address" },
+      "roman_urdu" => { "phone" => "Number", "city" => "Shehar", "address" => "Address" },
+      "urdu" => { "phone" => "نمبر", "city" => "شہر", "address" => "پتہ" }
+    }.freeze
+    # Buttons answered with a fixed reply of their own, whatever is still missing.
+    FIXED_KEYS = { "has_question" => "question", "type_city" => "type_city", "change_details" => "new_details" }.freeze
 
     # The button tapped in this batch, if the batch is only that tap and the button answers without the AI.
     def self.button_for(batch)
@@ -41,25 +59,29 @@ module Dms
       button unless button.nil? || button.action == "ask_ai"
     end
 
-    def initialize(button:, state:, contact:, has_items:)
+    def initialize(button:, state:, contact:, has_items:, lead: nil)
       @button = button
       @state = state
       @contact = contact
       @has_items = has_items
+      @lead = lead
     end
 
     def call
       # The same facts the AI would report, filled in from the button.
       facts = Ai::OutputValidator.neutral_facts(language).merge(
         "wants_to_buy" => button.action == "wants_item" ? "yes" : "unclear",
-        "city" => (button.value if button.action == "set_city")
+        "city" => (button.value if button.action == "set_city"),
+        "use_saved_details" => button.action == "use_saved"
       )
 
-      key = button.action == "has_question" ? "question" : next_step(city_given: facts["city"].present?)
+      key = FIXED_KEYS[button.action] || next_step(city_given: facts["city"].present?)
       facts["asked"] = ASKED_FOR.fetch(key, "none")
+      text = button.reply_text_for(language) || REPLIES.dig(language, key)
+      text = [ text, saved_lines ].join("\n") if key == "confirm"
 
       {
-        "reply_text" => button.reply_text_for(language) || REPLIES.dig(language, key),
+        "reply_text" => text,
         "facts" => facts,
         "llm_metadata" => { "quick_reply_id" => button.id, "quick_reply_action" => button.action }
       }
@@ -67,7 +89,7 @@ module Dms
 
     private
 
-    attr_reader :button, :contact, :has_items, :state
+    attr_reader :button, :contact, :has_items, :lead, :state
 
     def language
       state["language"].presence_in(DmQuickReply::LANGUAGES) || "english"
@@ -76,6 +98,7 @@ module Dms
     # What to ask for next, never something refused or asked twice already.
     def next_step(city_given:)
       return "product" unless has_items
+      return "confirm" if unconfirmed.any? && may_ask?("confirm")
 
       phone = contact.phone_number.blank? && may_ask?("phone")
       city = !city_given && contact.city.blank? && may_ask?("city")
@@ -85,6 +108,18 @@ module Dms
       return "address" if contact.address.blank? && may_ask?("address")
 
       "done"
+    end
+
+    # Saved from an earlier visit and not confirmed in this one. "Yes, same" confirms them all.
+    def unconfirmed
+      return [] if button.action == "use_saved"
+
+      lead ? lead.unconfirmed_details(contact) : Lead::DETAILS.select { |_name, field| contact[field].present? }.keys
+    end
+
+    def saved_lines
+      labels = DETAIL_LABELS.fetch(language)
+      unconfirmed.map { |name| "#{labels.fetch(name)}: #{contact[Lead::DETAILS.fetch(name)]}" }.join("\n")
     end
 
     def may_ask?(detail)

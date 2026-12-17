@@ -40,7 +40,25 @@ class LeadTest < ActiveSupport::TestCase
     contact.city = "Karachi"
     assert_equal "contactable", lead.stage_for(contact)
     contact.address = "House 1, Street 2"
+    assert_equal "contactable", lead.stage_for(contact), "saved, but not confirmed in this visit"
+    lead.confirm_details!(%w[phone city address])
     assert_equal "ready", lead.stage_for(contact)
+  end
+
+  test "details saved from an earlier visit need confirming, unless asking was settled" do
+    conversation = create_conversation!
+    contact = conversation.instagram_contact
+    contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
+    lead = conversation.open_lead!
+    lead.customer_items.create!(instagram_contact: contact, instagram_conversation: conversation, number: 1, source: "description", name: "Bag", status: "wants")
+
+    assert_equal %w[phone city address], lead.unconfirmed_details(contact)
+    assert_equal "contactable", lead.stage_for(contact)
+    assert_equal "ready", lead.stage_for(contact, settled: %w[confirm])
+
+    lead.confirm_details!(%w[city nonsense])
+    assert_equal %w[city], lead.reload.confirmed_details
+    assert_equal %w[phone address], lead.unconfirmed_details(contact)
   end
 
   test "a refused or twice-asked detail counts as settled, so the lead can still be ready" do
@@ -51,6 +69,7 @@ class LeadTest < ActiveSupport::TestCase
     contact.update!(city: "Karachi")
 
     assert_equal %w[phone address], Lead.missing_details(contact)
+    lead.confirm_details!(%w[city])
     assert_equal "interested", lead.stage_for(contact, settled: %w[phone])
     assert_equal "ready", lead.stage_for(contact, settled: %w[phone address])
   end

@@ -37,9 +37,19 @@ module Workflow
     end
 
     test "a city they say is theirs stays" do
-      [ "I live in Lahore, do you deliver?", "main Lahore se hoon", "Karachi" ].each do |text|
-        assert_equal "Lahore", check(text, { "city" => "Lahore" })["city"], text
+      [ "I live in Lahore, do you deliver?", "main Lahore se hoon", "Lahore", "pindi", "لاہور" ].each do |text|
+        city = text == "pindi" ? "Rawalpindi" : "Lahore"
+        assert_equal city, check(text, { "city" => city })["city"], text
       end
+    end
+
+    test "a city or address that these messages don't give is dropped: it came from the history" do
+      facts = check("yes I want it", { "city" => "Lahore", "address" => "House 1, Street 2, Model Town" })
+
+      assert_nil facts["city"]
+      assert_nil facts["address"]
+      assert_equal "House 1 street 2 Model Town",
+        check("deliver to house 1 street 2 model town", { "address" => "House 1 street 2 Model Town" })["address"]
     end
 
     test "the word null is no value" do

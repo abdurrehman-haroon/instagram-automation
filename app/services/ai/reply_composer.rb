@@ -29,6 +29,9 @@ module Ai
       - Never ask for something already known, or that they refused. A refusal is fine: the team can follow up in this chat.
         Accept it in a few words, then in the same reply ask for the next detail in still_needed that they did not refuse
         (a refused number means you ask for their city). Only if none is left, say the team will take it from here.
+      - customer may list details saved from a past visit. They may have changed, so they are not known yet. When still_needed
+        starts with confirm, ask in one message whether to use them, showing each saved value exactly as given, or send new
+        ones, and set asked to confirm. Never use a saved detail before they confirm it.
       - Ask for phone, city or address only if may_ask allows it, and only once they want an item: wanted is not none, or
         these messages say they want one. A link, post or price question alone is not wanting it: answer, then ask if they
         would like to order it. Ask for one or two details at a time.
@@ -69,7 +72,8 @@ module Ai
       - wants_to_buy: yes if they say they want, need or will order an item, or ask us to order it ("I want this", "can you order this for me?", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
       - refused: one word, phone, city, address or purchase, when these messages decline to give or do it, even if you asked
         something else, else none. purchase means they want nothing at all; turning down one item is declined_items.
-      - asked: what your reply asks the customer for, else none.
+      - asked: what your reply asks the customer for, else none. confirm when it asks whether to use their saved details.
+      - use_saved_details: true only if they agree to use their saved details ("yes", "same", "theek hai") after you asked.
       - wants_human: true only if they ask for a person.
       - inappropriate: true if the new messages are abusive or sexual.
       - existing_order: true if they ask about an order they already placed or paid for: where it is, when it arrives, their balance, or whether a payment arrived.
@@ -254,7 +258,7 @@ module Ai
         earlier items:
         #{items.earlier_lines.join("\n").presence || "- none"}
 
-        summary of older messages:
+        summary of older messages (may include past visits; details in it are not confirmed):
         #{conversation.summary.presence || "- none"}
 
         history:
@@ -277,14 +281,32 @@ module Ai
     def customer_known
       phone = details["phone_number"].presence || contact.phone_number.presence
       city = details["city_value"].presence || contact.city.presence
-      "number #{phone ? "given" : "missing"}, city #{city || "missing"}, address #{contact.address.present? ? "given" : "missing"}"
+      known = "number #{phone ? "given" : "missing"}, city #{city || "missing"}, address #{contact.address.present? ? "given" : "missing"}"
+      return known if saved_unconfirmed.empty?
+
+      saved = saved_unconfirmed.map { |name| "#{name} #{contact[Lead::DETAILS.fetch(name)]}" }.join("; ")
+      "#{known}. Saved from a past visit, not confirmed: #{saved}"
     end
 
-    # The details to collect next, in order. Refused ones and ones asked twice are left to the team.
+    # Details saved from a past visit that this visit hasn't confirmed, and these messages don't give again.
+    def saved_unconfirmed
+      @saved_unconfirmed ||= begin
+        lead = conversation.open_lead
+        names = lead ? lead.unconfirmed_details(contact) : Lead::DETAILS.select { |_name, field| contact[field].present? }.keys
+        names -= [ "phone" ] if details["phone_number"].present?
+        names -= [ "city" ] if details["city_value"].present?
+        names
+      end
+    end
+
+    # The details to collect next, in order: confirming saved ones first. Refused ones and ones asked twice are
+    # left to the team.
     def still_needed
-      missing = Lead.missing_details(contact, Workflow::StateResolver.settled(state))
+      settled = Workflow::StateResolver.settled(state)
+      missing = Lead.missing_details(contact, settled)
       missing -= [ "phone" ] if details["phone_number"].present?
       missing -= [ "city" ] if details["city_value"].present?
+      missing.unshift("confirm") if saved_unconfirmed.any? && settled.exclude?("confirm")
       missing.join(", ").presence || "none"
     end
 
@@ -304,7 +326,7 @@ module Ai
     # Code decides when to stop asking: twice is enough, and a refusal ends it. "Anything else?" is asked once,
     # when they first want an item and before their details.
     def may_ask
-      details = %w[phone city address].map do |detail|
+      details = %w[phone city address confirm].map do |detail|
         allowed = Array(state["refused"]).exclude?(detail) && state.dig("ask_counts", detail).to_i < MAX_ASKS
         "#{detail} #{allowed ? "yes" : "no"}"
       end

@@ -54,10 +54,17 @@ Each message has a `message_type`: `text`, `button_tap`, `voice_note`, `image`, 
 Replies can carry Instagram quick-reply buttons, edited on the dashboard's Buttons page (`dm_quick_replies`). `Dms::QuickReplyPicker` chooses them:
 
 - After one of our posts, a story, an ad or a product link, until the customer says they want an item: "I want this" and "I have a question". These come first, even when the reply also asks for a detail.
-- When the reply asks for the city: the common cities and "Other city".
-- Nothing else: no buttons after a reply to a message, a contact card (Instagram turns a typed phone number into one) or a handoff.
+- When the reply asks whether to use the details saved from a past visit: "Yes, same" and "Change them".
+- When the reply asks for the city, alone or with the number: the common cities and "Other city".
+- Nothing else: no buttons after "Other city" (they type it), a reply to a message, a contact card (Instagram turns a typed phone number into one) or a handoff.
 
-A tap is answered with a fixed reply and no AI call (`Dms::QuickReplyAction`), except buttons whose action is `ask_ai`, such as "Other city", which reach the AI as typed text. `Workflow::FactsCheck` counts a city, number or address as asked only if the reply mentions it, so a reply like "would you like to order it?" never gets the city buttons. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.
+A tap is answered with a fixed reply and no AI call (`Dms::QuickReplyAction`), except buttons whose action is `ask_ai`, which reach the AI as typed text. "Other city" asks them to type it, "Yes, same" confirms the saved details and "Change them" asks for the new ones. `Workflow::FactsCheck` counts a city, number or address as asked only if the reply mentions it, so a reply like "would you like to order it?" never gets the city buttons. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.
+
+### Returning customers
+
+A customer's number, city and address are kept between visits, but they may have changed. Each lead keeps the details confirmed in its own visit (`leads.confirmed_details`): any detail the customer gives counts. A saved one counts only once they say it is still right: the bot asks "Should we use your details from last time?", lists them, and shows "Yes, same" and "Change them". The lead is ready only when every detail is given, confirmed or settled. If they ignore the question twice, the team checks the saved details.
+
+The AI sees saved details as unconfirmed, and its summary may hold past visits, so `Workflow::FactsCheck` drops a city or address the new messages don't contain.
 
 ### DM settings
 

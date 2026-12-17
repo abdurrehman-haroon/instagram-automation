@@ -3,10 +3,10 @@
   <%= form_with model: @quick_reply, url: (@quick_reply.persisted? ? quick_reply_path(@quick_reply) : quick_replies_path), local: true do |f| %>
     <div class="grid gap-x-4 sm:grid-cols-2">
       <%= render "shared/ui/field", label: "When it shows", id: "dm_quick_reply_moment" do %>
-        <%= f.select :moment, [ [ "After a product is shared", "product_shared" ], [ "When the bot asks for the city", "ask_city" ] ], {}, class: "ui-input" %>
+        <%= f.select :moment, DmQuickReply::MOMENT_LABELS.invert, {}, class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "What a tap does", id: "dm_quick_reply_action" do %>
-        <%= f.select :action, [ [ "Wants the item", "wants_item" ], [ "Has a question", "has_question" ], [ "Sets the city", "set_city" ], [ "Asks the AI", "ask_ai" ] ], {}, class: "ui-input" %>
+        <%= f.select :action, DmQuickReply::ACTION_LABELS.invert, {}, class: "ui-input" %>
       <% end %>
     </div>
     <%= render "shared/ui/field", label: "City", id: "dm_quick_reply_value", hint: "Only for \"Sets the city\"." do %>

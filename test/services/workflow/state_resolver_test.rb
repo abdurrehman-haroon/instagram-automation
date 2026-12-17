@@ -43,6 +43,7 @@ module Workflow
       assert_equal "needs_city", no_phone["stage"]
 
       lead.instagram_contact.update!(city: "Lahore")
+      lead.confirm_details!(%w[city])
       asked_twice = resolve(lead: lead, current: no_phone.merge("ask_counts" => { "address" => 2 }))
       assert_equal "ready_for_human", asked_twice["stage"]
       assert_equal %w[phone address], StateResolver.settled(asked_twice)

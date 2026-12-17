@@ -7,7 +7,8 @@
 <%= render "shared/ui/card" do %>
   <p class="text-sm text-ink-600">
     Buttons appear under a bot reply. <strong>product_shared</strong>: a post or link arrived and the customer hasn't said they want it.
-    <strong>ask_city</strong>: the reply asks for the city. A tap is answered without the AI, except for <strong>ask_ai</strong>.
+    <strong>ask_city</strong>: the reply asks for the city. <strong>confirm_details</strong>: the reply asks whether to use the details saved from a past visit.
+    A tap is answered without the AI, except for <strong>ask_ai</strong>.
     Labels can be <%= DmQuickReply::TITLE_LIMIT %> characters, and Instagram shows at most <%= DmQuickReply::MAX_SHOWN %>.
   </p>
   <% unless @enabled %><p><span class="<%= badge_class(:muted) %>">All buttons are off</span></p><% end %>

@@ -37,12 +37,25 @@ class Lead < ApplicationRecord
     missing - settled
   end
 
-  # Ready needs a wanted item and every detail given or settled, so a refusal still reaches the team, who can
-  # reply in Instagram DMs. A number counts on its own when the customer gave it in this visit.
+  # Details saved from an earlier visit that the customer hasn't confirmed in this one. The bot asks
+  # "same as last time?" before the team relies on them.
+  def unconfirmed_details(contact)
+    DETAILS.select { |name, field| contact[field].present? && confirmed_details.exclude?(name) }.keys
+  end
+
+  def confirm_details!(names)
+    added = names.to_a & DETAILS.keys
+    update!(confirmed_details: confirmed_details | added) if (added - confirmed_details).any?
+  end
+
+  # Ready needs a wanted item and every detail given, confirmed or settled, so a refusal still reaches the team,
+  # who can reply in Instagram DMs. "confirm" is settled when they ignored "same as last time?" twice: the team
+  # checks the saved details then. A number counts on its own when the customer gave it in this visit.
   def stage_for(contact, phone_given: false, settled: [])
     wanted = customer_items.any?(&:wants?)
     phone = contact.phone_number.present?
-    return "ready" if wanted && Lead.missing_details(contact, settled).empty?
+    unconfirmed = settled.include?("confirm") ? [] : unconfirmed_details(contact)
+    return "ready" if wanted && Lead.missing_details(contact, settled).empty? && unconfirmed.empty?
     return "contactable" if phone && (wanted || phone_given)
     return "interested" if wanted
 

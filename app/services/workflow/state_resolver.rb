@@ -3,15 +3,15 @@ module Workflow
   # the stage. Items live on the lead (Leads::TurnItems) and the customer's details on their contact.
   # The model never decides that something is a lead: Lead#stage_for does.
   class StateResolver
-    ASKABLE = %w[product more_items phone city address].freeze
-    COUNTED_ASKS = %w[more_items phone city address].freeze
+    ASKABLE = %w[product more_items phone city address confirm].freeze
+    COUNTED_ASKS = %w[more_items phone city address confirm].freeze
     # Asking more often than this is nagging.
     MAX_ASKS = 2
 
     # Details the bot stops chasing: refused, or asked twice with no answer. The reply that asks the second time
     # still waits for that answer, so the team isn't handed a lead while the bot is asking for its city.
     def self.settled(state)
-      Lead::DETAILS.keys.select do |detail|
+      [ *Lead::DETAILS.keys, "confirm" ].select do |detail|
         asked_out = state.dig("ask_counts", detail).to_i >= MAX_ASKS && state["last_asked"] != detail
         Array(state["refused"]).include?(detail) || asked_out
       end
@@ -71,7 +71,9 @@ module Workflow
       end
       return "needs_buyer_intent" if items.none?(&:wants?)
 
-      missing = Lead.missing_details(contact, StateResolver.settled(state)).first
+      settled = StateResolver.settled(state)
+      unconfirmed = settled.include?("confirm") || lead.nil? ? [] : lead.unconfirmed_details(contact)
+      missing = (Lead.missing_details(contact, settled) + unconfirmed).first
       missing ? "needs_#{missing}" : "has_product_reference"
     end
   end

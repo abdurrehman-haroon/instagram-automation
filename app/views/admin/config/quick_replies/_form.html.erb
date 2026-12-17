@@ -10,7 +10,7 @@
       <%= f.select :moment, DmQuickReply::MOMENTS, {}, class: "ui-input" %>
     <% end %>
     <%= render "shared/ui/field", label: "What a tap does", id: "dm_quick_reply_action",
-      hint: "wants_item: marks a buyer and asks for what's missing. has_question: asks what they'd like to know. set_city: saves Value as their city. ask_ai: the AI answers the label as if typed." do %>
+      hint: "wants_item: marks a buyer and asks for what's missing. has_question: asks what they'd like to know. set_city: saves Value as their city. type_city: asks them to type it, with no buttons. use_saved: uses their saved details. change_details: asks for the new ones. ask_ai: the AI answers the label as if typed." do %>
       <%= f.select :action, DmQuickReply::ACTIONS, {}, class: "ui-input" %>
     <% end %>
     <%= render "shared/ui/field", label: "Value", id: "dm_quick_reply_value", hint: "The city name, for set_city." do %>

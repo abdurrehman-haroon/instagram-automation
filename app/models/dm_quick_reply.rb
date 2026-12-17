@@ -1,9 +1,18 @@
 # A button shown under a DM reply. Dms::QuickReplyPicker decides when; Dms::QuickReplyAction runs a tap.
 class DmQuickReply < ApplicationRecord
   # When the buttons show. A new moment needs a rule in Dms::QuickReplyPicker.
-  MOMENTS = %w[product_shared ask_city].freeze
+  MOMENTS = %w[product_shared ask_city confirm_details].freeze
   # What a tap does. A new action needs a branch in Dms::QuickReplyAction.
-  ACTIONS = %w[wants_item has_question set_city ask_ai].freeze
+  ACTIONS = %w[wants_item has_question set_city type_city use_saved change_details ask_ai].freeze
+  MOMENT_LABELS = {
+    "product_shared" => "After a product is shared", "ask_city" => "When the bot asks for the city",
+    "confirm_details" => "When the bot asks to use saved details"
+  }.freeze
+  ACTION_LABELS = {
+    "wants_item" => "Wants the item", "has_question" => "Has a question", "set_city" => "Sets the city",
+    "type_city" => "Asks them to type the city", "use_saved" => "Uses the saved details",
+    "change_details" => "Asks for new details", "ask_ai" => "Asks the AI"
+  }.freeze
   LANGUAGES = %w[english roman_urdu urdu].freeze
   PAYLOAD_PREFIX = "btn:".freeze
   # Instagram's limits.

@@ -8,7 +8,7 @@ module Ai
     LANGUAGES = %w[english urdu roman_urdu other].freeze
     WANTS_TO_BUY = %w[yes no unclear].freeze
     REFUSED = %w[none phone city address purchase].freeze
-    ASKED = %w[none product more_items phone city address other].freeze
+    ASKED = %w[none product more_items phone city address confirm other].freeze
 
     TEXT = { type: "string" }.freeze
     OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze
@@ -23,6 +23,7 @@ module Ai
       declined_items: ITEM_NUMBERS,
       refused: { type: "string", enum: REFUSED },
       asked: { type: "string", enum: ASKED },
+      use_saved_details: { type: "boolean" },
       wants_human: { type: "boolean" },
       inappropriate: { type: "boolean" },
       other_page: { type: "boolean" },
@@ -49,7 +50,7 @@ module Ai
     def self.neutral_facts(language)
       {
         "language" => language, "new_item" => nil, "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
-        "asked" => "none", "wants_human" => false, "inappropriate" => false, "other_page" => false,
+        "asked" => "none", "use_saved_details" => false, "wants_human" => false, "inappropriate" => false, "other_page" => false,
         "existing_order" => false, "city" => nil, "address" => nil, "size" => nil, "image_description" => nil,
         "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
@@ -72,6 +73,7 @@ module Ai
           # Next to the list fields, models sometimes answer ["phone"] instead of "phone".
           "refused" => Array(payload["refused"]).find { |value| REFUSED.include?(value) } || "none",
           "asked" => ASKED.include?(payload["asked"]) ? payload["asked"] : "none",
+          "use_saved_details" => payload["use_saved_details"] == true,
           "wants_human" => payload["wants_human"] == true,
           "inappropriate" => payload["inappropriate"] == true,
           "other_page" => payload["other_page"] == true,

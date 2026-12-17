@@ -11,8 +11,12 @@
     { moment: "ask_city", action: "set_city", value: city, position: index + 1,
       titles: { "english" => city, "roman_urdu" => city, "urdu" => urdu } }
   end,
-  { moment: "ask_city", action: "ask_ai", position: 99,
-    titles: { "english" => "Other city", "roman_urdu" => "Koi aur shehar", "urdu" => "کوئی اور شہر" } }
+  { moment: "ask_city", action: "type_city", position: 99,
+    titles: { "english" => "Other city", "roman_urdu" => "Koi aur shehar", "urdu" => "کوئی اور شہر" } },
+  { moment: "confirm_details", action: "use_saved", position: 1,
+    titles: { "english" => "Yes, same", "roman_urdu" => "Haan, wohi", "urdu" => "جی، وہی" } },
+  { moment: "confirm_details", action: "change_details", position: 2,
+    titles: { "english" => "Change them", "roman_urdu" => "Badalni hain", "urdu" => "بدلنی ہیں" } }
 ].each do |button|
   next if DmQuickReply.where(moment: button[:moment], action: button[:action], value: button[:value]).exists?
 

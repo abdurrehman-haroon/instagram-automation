@@ -177,3 +177,15 @@
       link: "https://shop.example.co.uk/perfume"
       pages: { "https://shop.example.co.uk/perfume": '<script type="application/ld+json">{"@type": "Product", "name": "Eau de Parfum 50ml", "offers": {"price": "120.00", "priceCurrency": "GBP"}}</script>' }
   expect: { language: roman_urdu, in_reply: 'Website par prices yeh hain:' }
+- name: returning customer is asked to confirm saved details
+  saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
+  messages: [{ post: "Red leather bag", text: "I want this" }]
+  expect: { lead: contactable, handoff: false, in_reply: 'Lahore|House 1' }
+- name: returning customer confirms saved details
+  saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
+  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "yes same as before"]
+  expect: { lead: ready, handoff: true }
+- name: returning customer gives a new address
+  saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
+  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "new address please: House 9, Street 4, Gulberg"]
+  expect: { lead: contactable, handoff: false }

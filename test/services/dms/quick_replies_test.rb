@@ -72,6 +72,7 @@ module Dms
     test "tapping a city saves it, then the address is asked for, and with it the lead is ready" do
       @conversation.instagram_contact.update!(phone_number: "+923000000000")
       lead = @conversation.open_lead!
+      lead.confirm_details!(%w[phone])
       lead.customer_items.create!(instagram_contact: @conversation.instagram_contact, instagram_conversation: @conversation, number: 1,
         source: "description", name: "red bag", status: "wants")
 
@@ -82,6 +83,7 @@ module Dms
       assert_not @conversation.handoff_active?
 
       @conversation.instagram_contact.update!(address: "House 1, Street 2")
+      lead.confirm_details!(%w[address])
       reply = tap!(@conversation, DmQuickReply.find_by!(value: "Karachi"))
 
       assert_equal "ready", lead.reload.stage
@@ -90,12 +92,72 @@ module Dms
     end
 
     test "a deleted button, or an ask_ai one, goes to the AI as typed text" do
-      other = DmQuickReply.find_by!(action: "ask_ai")
+      other = DmQuickReply.create!(moment: "ask_city", action: "ask_ai", position: 50, titles: { "english" => "Ask" })
       assert_nil Dms::QuickReplyAction.button_for(batch_with_tap(other))
 
       other.destroy!
       assert_nil DmQuickReply.from_payload("btn:#{other.id}")
       assert_nil DmQuickReply.from_payload("Lahore")
+    end
+
+    test "Other city asks them to type it, with no buttons and no AI" do
+      reply = tap!(@conversation, DmQuickReply.find_by!(action: "type_city"))
+
+      assert reply.content.start_with?(Dms::QuickReplyAction::REPLIES.dig("english", "type_city"))
+      assert_nil reply.payload["quick_replies"]
+      assert_equal "city", @conversation.reload.last_asked
+    end
+
+    test "asking for the number and city together shows the city buttons" do
+      run_turn(@conversation, "dekhein", payload: shared_post)
+      reply = tap!(@conversation, DmQuickReply.find_by!(action: "wants_item"))
+
+      assert_equal Dms::QuickReplyAction::REPLIES.dig("english", "phone_and_city"), reply.content
+      assert_includes reply.payload["quick_replies"].pluck("title"), "Lahore"
+
+      reply = run_turn(@conversation, "ok", facts: { "asked" => "phone" })
+      assert_nil reply.payload["quick_replies"], "a reply that asks only for the number"
+    end
+
+    test "a returning customer is asked to confirm saved details, and Yes, same uses them" do
+      @conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
+      run_turn(@conversation, "dekhein", payload: shared_post)
+
+      reply = tap!(@conversation, DmQuickReply.find_by!(action: "wants_item"))
+
+      assert reply.content.start_with?(Dms::QuickReplyAction::REPLIES.dig("english", "confirm"))
+      assert_includes reply.content, "City: Lahore"
+      assert_includes reply.content, "Address: House 1, Street 2"
+      assert_equal [ "Yes, same", "Change them" ], reply.payload["quick_replies"].pluck("title")
+      lead = @conversation.reload.open_lead
+      assert_equal "contactable", lead.stage, "not ready on saved details alone"
+      assert_not @conversation.handoff_active?
+
+      tap!(@conversation, DmQuickReply.find_by!(action: "use_saved"))
+
+      assert_equal %w[phone city address], lead.reload.confirmed_details
+      assert_equal "ready", lead.stage
+      assert @conversation.reload.handoff_active?
+    end
+
+    test "Change them asks for the new details and keeps the saved ones unconfirmed" do
+      @conversation.instagram_contact.update!(city: "Lahore")
+      lead = @conversation.open_lead!
+
+      reply = tap!(@conversation, DmQuickReply.find_by!(action: "change_details"))
+
+      assert reply.content.start_with?(Dms::QuickReplyAction::REPLIES.dig("english", "new_details"))
+      assert_empty lead.reload.confirmed_details
+    end
+
+    test "a detail typed in this visit counts as confirmed" do
+      @conversation.instagram_contact.update!(city: "Karachi")
+      lead = @conversation.open_lead!
+
+      run_turn(@conversation, "I moved to Lahore", facts: { "city" => "Lahore" })
+
+      assert_equal "Lahore", @conversation.instagram_contact.reload.city
+      assert_equal %w[city], lead.reload.confirmed_details
     end
 
     test "labels must fit Instagram's limit" do

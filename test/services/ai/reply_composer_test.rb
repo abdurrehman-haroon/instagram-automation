@@ -35,7 +35,7 @@ module Ai
       assert_includes prompt, "1. Silk Scarf (£99.00, custom order from a UK website, wants)"
       assert_includes prompt, "2. Red leather bag (in stock (our post), brown, asked)"
       assert_includes prompt, "3. (for an item in a photo or described in these messages, if there is one)"
-      assert_includes prompt, "summary of older messages:\nAsked about delivery to Karachi."
+      assert_includes prompt, "summary of older messages (may include past visits; details in it are not confirmed):\nAsked about delivery to Karachi."
     end
 
     test "a link sent with the question is listed as a new custom order" do
@@ -46,6 +46,7 @@ module Ai
 
     test "tells the model which details are still needed, leaving refused and twice-asked ones to the team" do
       @conversation.instagram_contact.update!(city: "Lahore")
+      @conversation.open_lead!.confirm_details!(%w[city])
       create_dm!(@conversation, :customer, "I want it")
       state = InstagramConversation.new.chat_state
 
@@ -54,11 +55,23 @@ module Ai
       assert_includes composer(state: settled).send(:user_prompt), "still_needed: none"
     end
 
+    test "details saved from a past visit are shown as unconfirmed, and confirming them comes first" do
+      @conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
+      create_dm!(@conversation, :customer, "I want it")
+      state = InstagramConversation.new.chat_state
+
+      prompt = composer(state: state).send(:user_prompt)
+      assert_includes prompt, "Saved from a past visit, not confirmed: city Lahore; address House 1, Street 2"
+      assert_includes prompt, "still_needed: confirm, phone"
+      asked_twice = state.merge("ask_counts" => { "confirm" => 2 })
+      assert_includes composer(state: asked_twice).send(:user_prompt), "still_needed: phone"
+    end
+
     test "asks whether they want anything else once, before their details" do
       create_dm!(@conversation, :customer, "I want it")
       state = InstagramConversation.new.chat_state
 
-      assert_includes composer(state: state).send(:user_prompt), "may_ask: phone yes, city yes, address yes, more_items yes"
+      assert_includes composer(state: state).send(:user_prompt), "may_ask: phone yes, city yes, address yes, confirm yes, more_items yes"
       assert_includes composer(state: state.merge("ask_counts" => { "more_items" => 1 })).send(:user_prompt), "more_items no"
     end
 

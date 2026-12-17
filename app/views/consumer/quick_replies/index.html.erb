@@ -11,7 +11,7 @@
   <div class="mb-4 rounded-lg bg-ink-100 px-4 py-3 text-sm text-ink-800">All buttons are off. Customers don't see any.</div>
 <% end %>
 
-<% { "product_shared" => "After a product is shared", "ask_city" => "When the bot asks for the city" }.each do |moment, heading| %>
+<% DmQuickReply::MOMENT_LABELS.each do |moment, heading| %>
   <% buttons = @quick_replies.select { |button| button.moment == moment } %>
   <section class="ui-card mb-6 p-0">
     <h2 class="px-5 py-4 text-base font-semibold"><%= heading %></h2>
@@ -26,7 +26,7 @@
                   <span class="rounded-full bg-white px-3 py-1 text-sm ring-1 ring-brand-400/60"><%= title %></span>
                 <% end %>
               </div>
-              <p class="mt-1 text-xs text-ink-600"><%= button.action.humanize %><%= " · #{button.value}" if button.value.present? %></p>
+              <p class="mt-1 text-xs text-ink-600"><%= DmQuickReply::ACTION_LABELS.fetch(button.action, button.action.humanize) %><%= " · #{button.value}" if button.value.present? %></p>
             </div>
             <span class="<%= badge_class(button.active ? :success : :muted) %>"><%= button.active ? "Shown" : "Hidden" %></span>
             <div class="flex gap-1">

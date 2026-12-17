@@ -24,6 +24,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
 | 15 | [Button fixes from the live DM test](#15-button-fixes-from-the-live-dm-test) | done |
+| 16 | [Confirm saved details, and button follow-ups](#16-confirm-saved-details-and-button-follow-ups) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -124,6 +125,20 @@ Nothing right now.
 ---
 
 ## Done
+
+### 16. Confirm saved details, and button follow-ups
+
+**Status:** done
+
+**Goal:** follow-ups from the live button test (item 15): a returning customer's old details are never used without asking, and the city buttons show at the right moments.
+
+**Resolution (2026-12-17):**
+
+- Saved details need confirming in each visit. `leads.confirmed_details` holds the ones given or confirmed in that visit. The bot asks "same as last time?" with "Yes, same" and "Change them" (`confirm_details` buttons, `asked: confirm`), and the AI reports `use_saved_details`. Asked twice with no answer, the team checks them.
+- The chat summary is kept, but the AI is told it may hold past visits, and `Workflow::FactsCheck` drops a city or address the new messages don't contain.
+- "Other city" is its own action, `type_city`: "please type your city", with no buttons.
+- A reply that asks for the number and city together shows the city buttons.
+- Not done, by decision: "and this one?" about a second item still counts as wanting it. The team confirms with the customer and can sell them more.
 
 ### 15. Button fixes from the live DM test
 

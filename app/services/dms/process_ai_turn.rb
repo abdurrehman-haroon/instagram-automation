@@ -119,7 +119,8 @@ module Dms
 
       reply = case route
       when :button
-        Dms::QuickReplyAction.new(button: Dms::QuickReplyAction.button_for(batch), state: state, contact: conversation.instagram_contact, has_items: items.any?).call
+        Dms::QuickReplyAction.new(button: Dms::QuickReplyAction.button_for(batch), state: state, contact: conversation.instagram_contact,
+          has_items: items.any?, lead: conversation.open_lead).call
       when :other_page
         other_page.call
       when :person
@@ -173,8 +174,13 @@ module Dms
 
       contact = conversation.instagram_contact
       phone_given = draft.details["phone_number"].present?
-      sync_contact_details!(details: draft.details, facts: facts)
+      given = sync_contact_details!(details: draft.details, facts: facts)
       lead = draft.not_a_lead ? conversation.open_lead : draft.items.record!(facts: facts, phone_given: phone_given)
+      # Details given in this visit count for it; saved ones only once they say "same as last time".
+      if lead
+        given += lead.unconfirmed_details(contact) if facts["use_saved_details"]
+        lead.confirm_details!(given)
+      end
       new_state = Workflow::StateResolver.new(current_state: draft.state, details: draft.details, facts: facts, lead: lead, contact: contact).call
       lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state)))
       before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
@@ -212,7 +218,7 @@ module Dms
         Dms::Sender.new(account: account, conversation: conversation).call(
           reply_text: reply_text,
           metadata: (draft.reply["llm_metadata"] || {}).merge("conversation_state" => new_state),
-          quick_replies: draft.not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state, lead: lead).call,
+          quick_replies: draft.not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state, lead: lead, reply_text: reply_text).call,
           reply_to_platform_message_id: batch.latest_message.platform_message_id
         )
       rescue MetaGraph::Error
@@ -322,6 +328,7 @@ module Dms
     end
 
     # What the customer has just told us replaces what was saved: they may have moved, or be ordering for someone else.
+    # Returns the details they gave, as Lead::DETAILS names.
     def sync_contact_details!(details:, facts:)
       contact = conversation.instagram_contact
       new_values = {
@@ -334,10 +341,11 @@ module Dms
       new_values.each do |field, value|
         changes[field] = value if value && contact[field] != value
       end
-      return if changes.empty?
-
-      changes[:details_updated_at] = Time.current if changes.except(:language).any?
-      contact.update!(changes)
+      if changes.any?
+        changes[:details_updated_at] = Time.current if changes.except(:language).any?
+        contact.update!(changes)
+      end
+      Lead::DETAILS.select { |_name, field| new_values[field].present? }.keys
     end
 
     def route_to_human!(batch:, reason:)

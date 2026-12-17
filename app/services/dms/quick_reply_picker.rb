@@ -3,11 +3,15 @@ module Dms
   class QuickReplyPicker
     PRODUCT_MOMENT_ASKS = [ nil, "phone", "city", "address" ].freeze
 
-    def initialize(conversation:, batch:, state:, lead:)
+    # How a reply names the city when it asks for the number and city together.
+    CITY_WORDS = Workflow::FactsCheck::ASKED_WORDS.fetch("city")
+
+    def initialize(conversation:, batch:, state:, lead:, reply_text: "")
       @conversation = conversation
       @batch = batch
       @state = state
       @lead = lead
+      @reply_text = reply_text.to_s
     end
 
     # Instagram's quick_replies, or nil for none.
@@ -24,18 +28,22 @@ module Dms
 
     private
 
-    attr_reader :batch, :conversation, :lead, :state
+    attr_reader :batch, :conversation, :lead, :reply_text, :state
 
     # A post or link just arrived and the customer hasn't said they want it: the product buttons. The reply may ask
     # for their details too, which "I want this" answers, but not something else such as the size.
-    # Otherwise, the reply asked for the city (the model is only allowed to while asking is still allowed).
+    # Otherwise, the reply asked whether to use the saved details, or for the city, alone or with the number
+    # (the model is only allowed to while asking is still allowed). After "Other city" they type it: no buttons.
     def pick_moment
       wants_an_item = lead.present? && lead.customer_items.any?(&:wants?)
       return "product_shared" if product_just_shared? && !wants_an_item && PRODUCT_MOMENT_ASKS.include?(state["last_asked"])
+      return "confirm_details" if state["last_asked"] == "confirm"
+      return if Dms::QuickReplyAction.button_for(batch)&.action == "type_city"
 
       contact = conversation.instagram_contact
       city_still_needed = contact.city.blank? && state["refused"].exclude?("city")
-      return "ask_city" if state["last_asked"] == "city" && city_still_needed
+      asks_city = state["last_asked"] == "city" || (state["last_asked"] == "phone" && reply_text.match?(CITY_WORDS))
+      return "ask_city" if asks_city && city_still_needed
 
       nil
     end
