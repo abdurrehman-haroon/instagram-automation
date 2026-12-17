@@ -130,7 +130,7 @@ Nothing right now.
 
 **Goal:** Customers, Chats and Leads showed the same people. Each customer has exactly one chat, and a lead is one visit.
 
-**Resolution (2026-12-17):** Customers is gone from both menus. A chat now shows the customer's details, this visit's items and past visits (`shared/_past_visits`); the admin chat also has their comments and the delete button. `/customers` and `/admin/customers` redirect to the chat; only the edit form is left. Leads on both sides is an order list (`Lead.for_list`, `shared/_lead_list`, `shared/_lead_card`): open leads ready first with Past for closed ones, a stage filter, a search, and Mark ordered on each wanted item (admin gained `mark_ordered`). `LeadsHelper` picks admin or business links for the shared partials.
+**Resolution (2026-12-17):** Customers is gone from both menus. A chat now shows the customer's details, this visit's items and past visits (`shared/_past_visits`); the admin chat also has their comments and the delete button. `/customers` and `/admin/customers` redirect to the chat; only the edit form is left. Leads on both sides is an order list (`Lead.for_list`, `shared/_lead_list`, `shared/_lead_card`): open leads ready first with Past for closed ones, a stage filter, a search, and Mark ordered on each wanted item (admin gained `mark_ordered`). `LeadsHelper` picks admin or business links for the shared partials. Commit `59e2508`.
 
 ### 18. Cleaner dashboards
 
