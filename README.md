@@ -66,6 +66,8 @@ A customer's number, city and address are kept between visits, but they may have
 
 The AI sees saved details as unconfirmed, and their values only once the customer wants an item, so a price question gets no confirm question; if the AI asks one anyway, the code drops it and asks "would you like to order it?". The AI's history starts when the last visit ended, so it can't quote an old address; past visits reach it only through the summary, and `Workflow::FactsCheck` drops a city or address the new messages don't contain.
 
+A saved detail the customer hasn't confirmed in this visit is kept out of every other reply too: the guardrails cut an unconfirmed city out of a sentence ("delivery to Lahore takes…" becomes "delivery takes…") and drop a sentence with an unconfirmed number or address. A detail the customer names in their new messages is not held back.
+
 ### DM settings
 
 Every setting lives in the single `dm_settings` row, edited on the dashboard's DM settings page: whether replies are sent and which AI models to use, in order (the next is used while one is limited, out of credit or down), how many AI replies one conversation gets an hour, the follow-up timings and quiet hours, the voice note settings, how many earlier messages the AI sees and any extra rules for it. `db/seeds/dm_settings.rb` creates it.
@@ -74,7 +76,9 @@ The settings also name another of the business's Instagram pages and its topics,
 
 When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again.
 
-When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI the item, size, colour and price lines, such as `Price: Rs 8,700`. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price.
+When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI the item, size, colour and price lines, such as `Price: Rs 8,700`. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price. When the shared post gives no price, the guardrails replace any sentence saying the post shows one with "Our team will send you the price."
+
+`Workflow::ReplyGuardrails` also replaces a sentence naming a way to pay (cash on delivery, JazzCash, Easypaisa, card or instalments) that the business notes for this reply don't mention, with "Our team will confirm the payment options."
 
 ### Voice notes
 

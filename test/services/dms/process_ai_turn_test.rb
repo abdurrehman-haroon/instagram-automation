@@ -652,6 +652,17 @@ module Dms
       assert_equal Dms::PersonRequest::REPLIES["english"], conversation.instagram_messages.outbound_scope.last.content
     end
 
+    test "a reply never uses a saved city the customer hasn't confirmed, unless they name it" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(city: "Lahore")
+
+      run_turn(conversation, "how do you deliver?", reply: "We deliver to Lahore by courier.")
+      assert_equal "We deliver by courier.", conversation.instagram_messages.outbound_scope.order(:id).last.content.lines.first.strip
+
+      run_turn(conversation, "do you deliver to Lahore?", reply: "We deliver to Lahore by courier.")
+      assert_equal "We deliver to Lahore by courier.", conversation.instagram_messages.outbound_scope.order(:id).last.content.lines.first.strip
+    end
+
     test "failed send keeps a handoff that the team was already emailed about" do
       conversation = create_conversation!
       ready_but_for!(conversation, nil)
@@ -695,11 +706,11 @@ module Dms
     end
 
     # Runs a whole turn with the AI's answer given, and nothing sent to Instagram.
-    def run_turn(conversation, text, facts: {}, payload: {})
+    def run_turn(conversation, text, facts: {}, payload: {}, reply: nil)
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: text, payload: payload)
       composer = Object.new
       # A reply that asks for a detail names it.
-      reply_text = facts["asked"] ? "Sure! What is your #{facts["asked"]}?" : "Sure!"
+      reply_text = reply || (facts["asked"] ? "Sure! What is your #{facts["asked"]}?" : "Sure!")
       composer.define_singleton_method(:call) { { "reply_text" => reply_text, "facts" => facts, "llm_metadata" => {} } }
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do

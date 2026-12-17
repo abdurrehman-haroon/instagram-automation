@@ -25,6 +25,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
 | 15 | [Button fixes from the live DM test](#15-button-fixes-from-the-live-dm-test) | done |
 | 16 | [Confirm saved details, and button follow-ups](#16-confirm-saved-details-and-button-follow-ups) | done |
+| 17 | [Made-up answers from the live DM test](#17-made-up-answers-from-the-live-dm-test) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -120,6 +121,18 @@ Nothing right now.
 ---
 
 ## Done
+
+### 17. Made-up answers from the live DM test
+
+**Status:** done
+
+**Goal:** the bot never states things the business didn't write. Three were seen in the second live DM test (item 16).
+
+- Cash on delivery offered when the FAQ didn't allow it: the prompt names ways to pay and advance amounts as things never to invent, and `Workflow::ReplyGuardrails` replaces a way to pay the business notes don't mention.
+- "The price is shown in our post" for a post with no price: a prompt rule, and the guardrails replace that claim when `Instagram::OwnPostDetails` found no price.
+- "Arrives in Lahore" while the saved city was still unconfirmed: a prompt rule, and the guardrails leave out saved details not confirmed in this visit unless the customer names them.
+
+**Resolution (2026-12-17):** done as above. A new eval chat checks that a delivery question doesn't name a saved city.
 
 ### 16. Confirm saved details, and button follow-ups
 

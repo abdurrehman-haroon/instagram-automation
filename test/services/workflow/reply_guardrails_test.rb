@@ -78,10 +78,34 @@ module Workflow
       assert guarded.end_with?("word...")
     end
 
+    test "replaces a way to pay the business never wrote about" do
+      cod = "Yes, you can pay cash on delivery. Would you like to order it?"
+
+      assert_equal "Our team will confirm the payment options. Would you like to order it?", guard(cod)
+      assert_equal cod, guard(cod, approved_text: "On orders under Rs 10,000 the rest can be paid cash on delivery.")
+      assert_equal "Our team will confirm the payment options.", guard("JazzCash bhi chalta hai.", approved_text: "Pay by bank transfer.")
+    end
+
+    test "never says a post shows a price when it gives none" do
+      reply = "You can see the price in our post. Would you like to order it?"
+
+      assert_equal "Our team will send you the price. Would you like to order it?", guard(reply, post_price: false)
+      assert_equal reply, guard(reply)
+    end
+
+    test "leaves out saved details the customer hasn't confirmed" do
+      withheld = { "city" => "Lahore", "address" => "House 1, Street 2", "phone" => "+923000000000" }
+
+      assert_equal "Delivery takes 3-5 days.", guard("Delivery to Lahore takes 3-5 days.", approved_text: "3-5 days", withheld: withheld)
+      assert_equal "Delivery 3-5 din lagte hain.", guard("Delivery Lahore tak 3-5 din lagte hain.", approved_text: "3-5 din", withheld: withheld)
+      assert_equal "Thanks!", guard("Thanks! We'll send it to House 1, Street 2.", withheld: withheld)
+      assert_equal "Our team will confirm your delivery details.", guard("We'll call +923000000000.", withheld: withheld)
+    end
+
     private
 
-    def guard(text, approved_text: "")
-      ReplyGuardrails.new(reply_text: text, approved_text: approved_text).call
+    def guard(text, approved_text: "", post_price: true, withheld: {})
+      ReplyGuardrails.new(reply_text: text, approved_text: approved_text, post_price: post_price, withheld: withheld).call
     end
   end
 end

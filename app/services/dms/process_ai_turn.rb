@@ -24,7 +24,7 @@ module Dms
 
     Result = Struct.new(:status, :last_message_id, keyword_init: true)
     # What a turn worked out before taking the lock, for save_and_send! to save and send.
-    Draft = Struct.new(:batch, :state, :details, :items, :reply, :approved_text, :prices, :not_a_lead, keyword_init: true) do
+    Draft = Struct.new(:batch, :state, :details, :items, :reply, :approved_text, :post_price, :prices, :not_a_lead, keyword_init: true) do
       def facts
         reply.fetch("facts")
       end
@@ -153,6 +153,8 @@ module Dms
       Draft.new(
         batch: batch, state: state, details: details, items: items, reply: reply,
         approved_text: [ *business_notes.map(&:content), *post_details ].join("\n"),
+        # Only a post with a price gives lines, so with none the reply can't say the post shows a price.
+        post_price: post_details.any?,
         prices: link_prices + screenshot_prices(facts),
         # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
         not_a_lead: (facts["other_page"] && other_page.enabled?) || facts["existing_order"]
@@ -228,7 +230,10 @@ module Dms
         return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
       end
 
-      reply_text = Workflow::ReplyGuardrails.new(reply_text: draft.reply["reply_text"], approved_text: draft.approved_text).call
+      reply_text = Workflow::ReplyGuardrails.new(
+        reply_text: draft.reply["reply_text"], approved_text: draft.approved_text, post_price: draft.post_price,
+        withheld: withheld_details(draft, facts: facts, lead: lead, contact: contact, state: new_state)
+      ).call
       reply_text = without_question_about(reply_text, refused: facts["refused"]) if asked_refused
       reply_text = without_question_about(reply_text, refused: over_asked) if over_asked
       reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
@@ -263,6 +268,16 @@ module Dms
       book_follow_up!(state: new_state, lead: lead) unless draft.not_a_lead
       ActiveRecord.after_all_transactions_commit { Instagram::ChatSummaryJob.perform_later(conversation.id) }
       Result.new(status: :processed, last_message_id: batch.last_message_id)
+    end
+
+    # Saved details not confirmed in this visit, which the reply must not use: the model sometimes answers "delivery to
+    # Lahore takes…" with a city from a past visit. The question about them may name them, and so may the customer.
+    def withheld_details(draft, facts:, lead:, contact:, state:)
+      return {} if facts["asked"] == "confirm"
+
+      text = customer_text(draft.batch).downcase
+      names = (lead || Lead.new).unconfirmed_details(contact, Workflow::StateResolver.settled(state))
+      names.to_h { |name| [ name, contact[Lead::DETAILS.fetch(name)].to_s ] }.reject { |_name, value| text.include?(value.downcase) }
     end
 
     # A reply asking whether to use the saved details lists them, exactly as saved, unless it already shows them all.

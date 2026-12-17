@@ -209,3 +209,7 @@
   saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
   messages: [{ post: "Red leather bag", text: "I want this" }, "new address please: House 9, Street 4, Gulberg"]
   expect: { lead: contactable, handoff: false }
+- name: returning customer's delivery question doesn't use the saved city
+  saved: { city: "Lahore" }
+  messages: [{ post: "Red leather bag", text: "how many days for delivery?" }]
+  expect: { not_in_reply: 'Lahore' }
