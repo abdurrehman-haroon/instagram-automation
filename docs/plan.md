@@ -79,20 +79,15 @@ Nothing right now.
 
 ### 3. Business content answers
 
-**Status:** blocked, waiting on the product team for the last answers.
+**Status:** blocked, waiting on the product team for one last answer.
 
 **Goal:** short, correct answers in Knowledge for delivery time and charges, payment, returns, order steps and tracking. All of it goes into every AI reply, so keep it short.
 
-**Answered and in the seed:** delivery time, delivery charges, how prices are quoted, returns and exchanges, and which UK sites (any).
+**Answered and in the seed:** delivery time and charges, how prices are quoted, returns and exchanges, which UK sites (any), the advance (50%, 60% or 75% by order value), cash on delivery (under Rs 10,000 only), payment into the Bank of Punjab account only, damaged or wrong items, price changes after payment, tracking, and Instagram as the only contact channel.
 
-**Still to ask:**
+**Still to ask:** whether the advance is refunded when a customer cancels.
 
-- Cash on delivery: yes or no, and partial? How much is the advance?
-- Wrong size or damaged item: what happens?
-- Tracking: do customers get updates or a tracking number?
-- Anything customers often ask that is missing.
-
-**Next steps:** enter the answers on the dashboard's Knowledge page, then copy them into `db/seeds/instagram_account_business_content.rb`.
+**Next steps:** add that answer to the Knowledge page and `db/seeds/instagram_account_business_content.rb`.
 
 ### 4. Measure the DM funnel
 

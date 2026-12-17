@@ -29,7 +29,7 @@ business_content.faq_entries = [
   {
     title: "How prices are quoted",
     keywords: [ "quote", "pricing", "price breakdown", "customs", "duty", "why so expensive" ],
-    answer: "Quotes are based on the UK Faradini pricing index. Prices include the item price, weight, air shipping charges, customs duty and distribution costs. Delivery charges to your local station are added on top."
+    answer: "Quotes are based on the UK Faradini pricing index. Prices include the item price, weight, air shipping charges, customs duty, and the product's original and extra international packaging costs. Delivery charges to your local station are added separately."
   },
   {
     title: "Delivery time",
@@ -43,8 +43,8 @@ business_content.faq_entries = [
   },
   {
     title: "Confirming an order",
-    keywords: [ "confirm", "advance", "payment", "bank", "pay", "cod", "cash" ],
-    answer: "To confirm an order the team needs the full delivery address and a contact number, then an advance payment by bank transfer (the team shares the bank details) or collected from your home. The rest is paid before dispatch."
+    keywords: [ "confirm", "advance", "payment", "bank", "pay", "cod", "cash on delivery", "jazzcash", "easypaisa" ],
+    answer: "To confirm an order the team needs the full delivery address and a contact number, then an advance: 50% on orders under Rs 10,000, 60% from Rs 10,000 to 30,000, and 75% above Rs 30,000. Payments go only into our official Bank of Punjab account; JazzCash, Easypaisa and other apps can transfer into it. On orders under Rs 10,000 the rest can be paid cash on delivery. Larger payments must go to the bank, because couriers charge extra on high order values."
   },
   {
     title: "How custom orders are shipped",
@@ -62,6 +62,21 @@ business_content.faq_entries = [
     answer: "Custom orders cannot be returned or exchanged. In-stock items can be exchanged within 72 hours of receiving the item only."
   },
   {
+    title: "Damaged or wrong item",
+    keywords: [ "damaged", "broken", "leak", "wrong item", "wrong size", "size issue" ],
+    answer: "A damaged item, such as a leaking bottle, must be reported here on Instagram within 24 hours of receiving it. If we deliver a different size or item from the one confirmed in writing, we are responsible. A size issue with a custom order is not, because custom orders cannot be refunded or exchanged."
+  },
+  {
+    title: "Price change or out of stock",
+    keywords: [ "out of stock", "price increased", "price went up", "not available" ],
+    answer: "If a custom order item goes out of stock or its UK price goes up after you pay, you can pay the difference or take a refund."
+  },
+  {
+    title: "Order tracking",
+    keywords: [ "track", "tracking", "where is my order", "courier", "kab tak aayega" ],
+    answer: "The courier company contacts you about delivery. We share proof of postage and tracking when we have them, but some remote areas have no tracking. For anything about your order, message us here on Instagram, our only contact channel."
+  },
+  {
     title: "Authenticity",
     keywords: [ "original", "authentic", "fake", "real", "legit", "trust" ],
     answer: "Everything is bought from official UK retailers and brand websites, so items are authentic. We have delivered over 1,500 orders across Pakistan; customer reviews are in our Reviews highlight."
@@ -74,7 +89,7 @@ business_content.faq_entries = [
   {
     title: "Why we ask for a WhatsApp number",
     keywords: [ "why number", "whatsapp", "contact", "call" ],
-    answer: "Orders are handled here on Instagram. The team uses your WhatsApp number to confirm the order and for delivery updates."
+    answer: "Orders are handled here on Instagram, our only contact channel. The team uses your WhatsApp number to confirm the order, and the courier uses it to arrange delivery."
   }
 ]
 

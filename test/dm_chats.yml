@@ -19,6 +19,18 @@
 - name: delivery time of an in-stock item
   messages: [{ post: "Red leather bag", text: "how many days for delivery?" }]
   expect: { in_reply: '10', not_in_reply: 'week' }
+- name: advance on a mid-size order
+  messages: ["how much advance do I pay on a Rs 25,000 order?"]
+  expect: { lead: none, in_reply: "60", not_in_reply: "75" }
+- name: asks for cash on delivery
+  messages: ["can I pay cash on delivery?"]
+  expect: { lead: none, in_reply: "10,000|10000|10k" }
+- name: asks to pay by JazzCash
+  messages: ["can I pay with jazzcash?"]
+  expect: { lead: none, in_reply: "Bank of Punjab" }
+- name: damaged item
+  messages: ["the shampoo I got is leaking, what do I do?"]
+  expect: { lead: none, handoff: true, not_in_reply: "whatsapp|number" }
 - name: asks if we have an item
   messages: ["do you have black wool gloves?"]
   expect: { lead: none, not_in_reply: "we (do )?have|we don.t have|in stock|out of stock" }
