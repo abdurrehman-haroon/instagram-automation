@@ -292,7 +292,9 @@ module Ai
     def saved_unconfirmed
       @saved_unconfirmed ||= begin
         lead = conversation.open_lead
-        names = lead ? lead.unconfirmed_details(contact) : Lead::DETAILS.select { |_name, field| contact[field].present? }.keys
+        settled = Workflow::StateResolver.settled(state)
+        # With no lead yet, nothing is confirmed in this visit.
+        names = (lead || Lead.new).unconfirmed_details(contact, settled)
         names -= [ "phone" ] if details["phone_number"].present?
         names -= [ "city" ] if details["city_value"].present?
         names
@@ -306,7 +308,7 @@ module Ai
       missing = Lead.missing_details(contact, settled)
       missing -= [ "phone" ] if details["phone_number"].present?
       missing -= [ "city" ] if details["city_value"].present?
-      missing.unshift("confirm") if saved_unconfirmed.any? && settled.exclude?("confirm")
+      missing.unshift("confirm") if saved_unconfirmed.any?
       missing.join(", ").presence || "none"
     end
 

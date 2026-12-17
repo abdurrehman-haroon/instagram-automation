@@ -114,7 +114,8 @@ module Dms
     def unconfirmed
       return [] if button.action == "use_saved"
 
-      lead ? lead.unconfirmed_details(contact) : Lead::DETAILS.select { |_name, field| contact[field].present? }.keys
+      settled = Workflow::StateResolver.settled(state)
+      (lead || Lead.new).unconfirmed_details(contact, settled)
     end
 
     def saved_lines

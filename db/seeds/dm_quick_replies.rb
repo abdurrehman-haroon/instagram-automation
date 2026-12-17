@@ -6,7 +6,8 @@
     titles: { "english" => "I have a question", "roman_urdu" => "Sawal poochna hai", "urdu" => "سوال پوچھنا ہے" } },
   *[
     [ "Karachi", "کراچی" ], [ "Lahore", "لاہور" ], [ "Islamabad", "اسلام آباد" ], [ "Rawalpindi", "راولپنڈی" ],
-    [ "Faisalabad", "فیصل آباد" ], [ "Multan", "ملتان" ]
+    [ "Faisalabad", "فیصل آباد" ], [ "Multan", "ملتان" ], [ "Peshawar", "پشاور" ], [ "Quetta", "کوئٹہ" ],
+    [ "Sialkot", "سیالکوٹ" ], [ "Gujranwala", "گوجرانوالہ" ], [ "Hyderabad", "حیدرآباد" ], [ "Abbottabad", "ایبٹ آباد" ]
   ].each_with_index.map do |(city, urdu), index|
     { moment: "ask_city", action: "set_city", value: city, position: index + 1,
       titles: { "english" => city, "roman_urdu" => city, "urdu" => urdu } }

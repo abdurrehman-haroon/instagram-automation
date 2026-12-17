@@ -138,6 +138,8 @@ Nothing right now.
 - The chat summary is kept, but the AI is told it may hold past visits, and `Workflow::FactsCheck` drops a city or address the new messages don't contain.
 - "Other city" is its own action, `type_city`: "please type your city", with no buttons.
 - A reply that asks for the number and city together shows the city buttons.
+- The city buttons are 12 cities and "Other city", Instagram's limit: Peshawar, Quetta, Sialkot, Gujranwala, Hyderabad and Abbottabad were added.
+- A refused detail is never asked about for confirming, so it doesn't hold the lead back.
 - Not done, by decision: "and this one?" about a second item still counts as wanting it. The team confirms with the customer and can sell them more.
 
 ### 15. Button fixes from the live DM test

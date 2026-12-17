@@ -56,6 +56,11 @@ class LeadTest < ActiveSupport::TestCase
     assert_equal "contactable", lead.stage_for(contact)
     assert_equal "ready", lead.stage_for(contact, settled: %w[confirm])
 
+    assert_equal %w[city address], lead.unconfirmed_details(contact, %w[phone]), "a refused number isn't asked about"
+    lead.confirm_details!(%w[city address])
+    assert_equal "ready", lead.stage_for(contact, settled: %w[phone]), "the team gets it without the refused number"
+    lead.update!(confirmed_details: [])
+
     lead.confirm_details!(%w[city nonsense])
     assert_equal %w[city], lead.reload.confirmed_details
     assert_equal %w[phone address], lead.unconfirmed_details(contact)

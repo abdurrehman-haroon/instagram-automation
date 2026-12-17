@@ -72,7 +72,7 @@ module Workflow
       return "needs_buyer_intent" if items.none?(&:wants?)
 
       settled = StateResolver.settled(state)
-      unconfirmed = settled.include?("confirm") || lead.nil? ? [] : lead.unconfirmed_details(contact)
+      unconfirmed = lead ? lead.unconfirmed_details(contact, settled) : []
       missing = (Lead.missing_details(contact, settled) + unconfirmed).first
       missing ? "needs_#{missing}" : "has_product_reference"
     end
