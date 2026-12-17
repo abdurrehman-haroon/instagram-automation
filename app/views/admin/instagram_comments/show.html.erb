@@ -2,7 +2,7 @@
 <% content_for :page_description, "Comment event details, reply status, and provider payload." %>
 
 <%= render "shared/ui/card" do %>
-  <div class="key-value-grid">
+  <div class="grid gap-2">
     <p><strong>Comment ID:</strong> <%= @instagram_comment.comment_id %></p>
     <p><strong>Comment text:</strong> <%= @instagram_comment.comment_text.presence || "-" %></p>
     <p><strong>Commenter ID:</strong> <%= @instagram_comment.commenter_id || "-" %></p>

@@ -1,7 +1,7 @@
 <% content_for :page_title, "Data Deletion" %>
 
 <% if params[:code].present? %>
-  <div class="card">
+  <div class="ui-card mb-6">
     <% if @deletion_request %>
       <p><strong>Request <%= @deletion_request.confirmation_code %></strong> was received on <%= @deletion_request.created_at.to_fs(:long) %>.</p>
       <% if @deletion_request.account_disconnected? %>
@@ -15,7 +15,7 @@
   </div>
 <% end %>
 
-<div class="card">
+<div class="ui-card mb-6">
   <p>To request data deletion or disconnect the Instagram integration, contact <%= public_contact(@contact_email) %> with the connected Instagram account details.</p>
   <p>Deletion may remove Instagram conversation history, comment records, webhook logs, AI metadata, and stored integration tokens. Disconnecting the account may stop DM and comment automation.</p>
   <p>After the request is reviewed, the business will receive confirmation or follow-up instructions at the contact email provided in the request.</p>

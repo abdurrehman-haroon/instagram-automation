@@ -1,7 +1,7 @@
 <% content_for :page_title, "Webhook ##{@incoming_webhook.id}" %>
 
 <%= render "shared/ui/card" do %>
-  <div class="key-value-grid">
+  <div class="grid gap-2">
     <p><strong>Source:</strong> <%= @incoming_webhook.source %></p>
     <p><strong>Object:</strong> <%= @incoming_webhook.object_type %></p>
     <p><strong>Event:</strong> <%= @incoming_webhook.event_type %></p>

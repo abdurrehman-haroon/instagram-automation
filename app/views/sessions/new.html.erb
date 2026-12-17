@@ -4,11 +4,11 @@
   <h2 class="mb-5 text-xl font-semibold">Sign in</h2>
   <%= form_with url: login_path, method: :post, local: true do %>
     <%= render "shared/ui/field", label: "Email" do %>
-      <%= email_field_tag :email, params[:email], class: "input", required: true, autofocus: true %>
+      <%= email_field_tag :email, params[:email], class: "ui-input", required: true, autofocus: true %>
     <% end %>
 
     <%= render "shared/ui/field", label: "Password" do %>
-      <%= password_field_tag :password, nil, class: "input", required: true %>
+      <%= password_field_tag :password, nil, class: "ui-input", required: true %>
     <% end %>
 
     <%= submit_tag "Sign in", class: "#{button_class(:primary)} w-full" %>

@@ -1,7 +1,7 @@
 <% content_for :page_title, "Instagram Settings" %>
 
 <%= render "shared/ui/card" do %>
-  <div class="key-value-grid">
+  <div class="grid gap-2">
     <p><strong>IG User ID:</strong> <%= @instagram_account.ig_user_id || "-" %></p>
     <p><strong>Email:</strong> <%= @instagram_account.email || "-" %></p>
     <p><strong>Token Expires:</strong> <%= @instagram_account.token_expires_at&.to_fs(:long) || (@instagram_account.connected? ? "No expiry date given" : "-") %></p>
@@ -13,7 +13,7 @@
     <p><span class="<%= badge_class(:warning) %>">Handoff emails cannot be sent until an email is configured.</span></p>
   <% end %>
 
-  <div class="actions-row">
+  <div class="flex flex-wrap items-center gap-2">
     <% if ENV["META_LOGIN_CONFIG_ID"].present? %>
       <%= link_to @instagram_account.connected? ? "Reconnect Instagram" : "Connect Instagram", oauth_meta_start_path, class: button_class(:secondary) %>
     <% end %>
@@ -25,21 +25,21 @@
 
 <%= render "shared/ui/card" do %>
   <h2>Connect with a token</h2>
-  <p class="meta">In the Meta dashboard, open Instagram &gt; API setup with Unified login, generate a token for your account and paste it here. It replaces the current connection.</p>
+  <p class="text-sm text-ink-600">In the Meta dashboard, open Instagram &gt; API setup with Unified login, generate a token for your account and paste it here. It replaces the current connection.</p>
 
   <%= form_with url: admin_instagram_settings_path, method: :patch do |form| %>
     <%= form.label :access_token, "Access token", class: "ui-label" %>
     <%= form.password_field :access_token, required: true, autocomplete: "off", class: "ui-input mb-4" %>
-    <div class="actions-row"><%= form.submit "Connect", class: button_class(:primary) %></div>
+    <div class="flex flex-wrap items-center gap-2"><%= form.submit "Connect", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
 <%= render "shared/ui/card" do %>
   <h2>Public Links</h2>
-  <p class="meta">Reference URLs for public app policies and permission details.</p>
+  <p class="text-sm text-ink-600">Reference URLs for public app policies and permission details.</p>
 
   <%= render "shared/ui/table_shell" do %>
-    <table class="table">
+    <table class="ui-table">
       <thead>
         <tr>
           <th>Page</th>
@@ -49,24 +49,24 @@
       </thead>
       <tbody>
         <tr>
-          <td data-label="Page">Privacy Policy</td>
-          <td data-label="Public URL"><code><%= privacy_url %></code></td>
-          <td data-label="Action"><%= link_to "Open", privacy_path, class: button_class(:ghost) %></td>
+          <td>Privacy Policy</td>
+          <td><code><%= privacy_url %></code></td>
+          <td><%= link_to "Open", privacy_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
-          <td data-label="Page">Terms</td>
-          <td data-label="Public URL"><code><%= terms_url %></code></td>
-          <td data-label="Action"><%= link_to "Open", terms_path, class: button_class(:ghost) %></td>
+          <td>Terms</td>
+          <td><code><%= terms_url %></code></td>
+          <td><%= link_to "Open", terms_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
-          <td data-label="Page">Data Deletion</td>
-          <td data-label="Public URL"><code><%= data_deletion_url %></code></td>
-          <td data-label="Action"><%= link_to "Open", data_deletion_path, class: button_class(:ghost) %></td>
+          <td>Data Deletion</td>
+          <td><code><%= data_deletion_url %></code></td>
+          <td><%= link_to "Open", data_deletion_path, class: button_class(:ghost) %></td>
         </tr>
         <tr>
-          <td data-label="Page">Permission Usage</td>
-          <td data-label="Public URL"><code><%= admin_permission_usage_url %></code></td>
-          <td data-label="Action"><%= link_to "Open", admin_permission_usage_path, class: button_class(:ghost) %></td>
+          <td>Permission Usage</td>
+          <td><code><%= admin_permission_usage_url %></code></td>
+          <td><%= link_to "Open", admin_permission_usage_path, class: button_class(:ghost) %></td>
         </tr>
       </tbody>
     </table>

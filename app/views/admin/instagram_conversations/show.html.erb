@@ -1,22 +1,22 @@
 <% content_for :page_title, "Conversation ##{@instagram_conversation.id}" %>
 <% content_for :page_description, "Customer thread, AI state, and handoff controls." %>
 
-<div class="card conversation-hero">
-  <div class="row conversation-hero-head">
+<div class="ui-card mb-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 items-start gap-4">
     <div>
       <h3><%= @instagram_conversation.instagram_contact&.display_name %></h3>
-      <p class="meta">@<%= @instagram_conversation.instagram_contact&.username %></p>
+      <p class="text-sm text-ink-600">@<%= @instagram_conversation.instagram_contact&.username %></p>
     </div>
-    <div class="conversation-badges">
+    <div class="flex flex-col items-end gap-2">
       <span class="<%= badge_class(:info) %>"><%= @instagram_conversation.status&.name %></span>
       <span class="<%= badge_class(:default) %>"><%= @instagram_conversation.disposition&.name || "No disposition" %></span>
       <span class="<%= badge_class(@instagram_conversation.handoff_active? ? :warning : :muted) %>"><%= @instagram_conversation.handoff_active? ? "Handoff Active" : "Handoff Inactive" %></span>
     </div>
   </div>
 
-  <div class="divider"></div>
+  <div class="my-5 border-t border-ink-100"></div>
 
-  <div class="actions-row conversation-actions">
+  <div class="flex flex-wrap items-center gap-2">
     <%= button_to "Activate Handoff", activate_handoff_admin_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
     <%= button_to "Resolve Handoff", resolve_handoff_admin_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
     <%= button_to "End visit", reset_admin_instagram_conversation_path(@instagram_conversation), method: :post, class: button_class(:danger), form: { data: { turbo_confirm: "Close this visit's lead and start the AI fresh? Items, details and the summary are kept." } } %>
@@ -26,15 +26,15 @@
 <%= render "shared/ui/card" do %>
   <h3>Status Update</h3>
   <%= form_with url: update_status_admin_instagram_conversation_path(@instagram_conversation), method: :patch, local: true do %>
-    <div class="grid-3">
+    <div class="grid gap-x-4 sm:grid-cols-3">
       <%= render "shared/ui/field", label: "Status" do %>
-        <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, @instagram_conversation.status_id), class: "select" %>
+        <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, @instagram_conversation.status_id), class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "Disposition" do %>
-        <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, @instagram_conversation.disposition_id), include_blank: "No disposition", class: "select" %>
+        <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, @instagram_conversation.disposition_id), include_blank: "No disposition", class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "Transition Note" do %>
-        <%= text_field_tag :notes, nil, placeholder: "Reason or note", class: "input" %>
+        <%= text_field_tag :notes, nil, placeholder: "Reason or note", class: "ui-input" %>
       <% end %>
     </div>
     <%= submit_tag "Update", class: button_class(:primary) %>
@@ -43,30 +43,30 @@
 
 <%= render "shared/ui/card" do %>
   <h3>Customer Profile</h3>
-  <div class="key-value-grid contact-identity">
+  <div class="grid gap-2 gap-1">
     <p><strong>Instagram scoped ID:</strong> <code><%= @instagram_conversation.instagram_contact.ig_scoped_user_id %></code></p>
     <p><strong>Username:</strong> <%= @instagram_conversation.instagram_contact.username.present? ? "@#{@instagram_conversation.instagram_contact.username}" : "-" %></p>
     <p><strong>Last seen:</strong> <%= @instagram_conversation.instagram_contact.last_seen_at&.to_fs(:long) || "-" %></p>
   </div>
-  <div class="divider"></div>
+  <div class="my-5 border-t border-ink-100"></div>
   <%= form_with model: @instagram_conversation.instagram_contact, url: update_contact_admin_instagram_conversation_path(@instagram_conversation), method: :patch, local: true do |f| %>
-    <div class="grid-3">
+    <div class="grid gap-x-4 sm:grid-cols-3">
       <%= render "shared/ui/field", label: "Name" do %>
-        <%= f.text_field :name, class: "input", placeholder: "Customer name" %>
+        <%= f.text_field :name, class: "ui-input", placeholder: "Customer name" %>
       <% end %>
       <%= render "shared/ui/field", label: "Phone" do %>
-        <%= f.text_field :phone_number, class: "input", placeholder: "Phone number" %>
+        <%= f.text_field :phone_number, class: "ui-input", placeholder: "Phone number" %>
       <% end %>
       <%= render "shared/ui/field", label: "City" do %>
-        <%= f.text_field :city, class: "input", placeholder: "City" %>
+        <%= f.text_field :city, class: "ui-input", placeholder: "City" %>
       <% end %>
     </div>
-    <div class="grid-2">
+    <div class="mb-6 grid gap-6 *:mb-0 lg:grid-cols-2">
       <%= render "shared/ui/field", label: "Delivery address" do %>
-        <%= f.text_area :address, rows: 2, class: "textarea", placeholder: "Full delivery address" %>
+        <%= f.text_area :address, rows: 2, class: "ui-input min-h-24", placeholder: "Full delivery address" %>
       <% end %>
       <%= render "shared/ui/field", label: "Language" do %>
-        <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "select" %>
+        <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "ui-input" %>
       <% end %>
     </div>
     <%= f.submit "Save Contact", class: button_class(:secondary) %>
@@ -74,9 +74,9 @@
 <% end %>
 
 <%= render "shared/ui/card" do %>
-  <div class="row">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <h3>Lead and items</h3>
-    <div class="actions-row">
+    <div class="flex flex-wrap items-center gap-2">
       <% if @lead %>
         <%= link_to "Open #{@lead.title}", admin_lead_path(@lead), class: button_class(:primary) %>
       <% else %>
@@ -86,20 +86,23 @@
     </div>
   </div>
   <% if @lead %>
-    <p><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %> <span class="meta">Opened <%= @lead.created_at.to_fs(:long) %></span></p>
-    <%= render "admin/customer_items/table", items: @lead.customer_items, lead: @lead %>
+    <p><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %> <span class="text-sm text-ink-600">Opened <%= @lead.created_at.to_fs(:long) %></span></p>
+    <%= render layout: "shared/items_table", locals: { items: @lead.customer_items, actions: true } do |item| %>
+      <%= link_to "Edit", edit_admin_lead_customer_item_path(@lead, item), class: button_class(:ghost) %>
+      <%= button_to "Delete", admin_lead_customer_item_path(@lead, item), method: :delete, class: button_class(:secondary), form: { data: { turbo_confirm: "Delete item ##{item.number}?" } } %>
+    <% end %>
   <% else %>
-    <p class="meta">No lead yet. One opens when the customer asks about an item or sends their number.</p>
+    <p class="text-sm text-ink-600">No lead yet. One opens when the customer asks about an item or sends their number.</p>
   <% end %>
 <% end %>
 
-<div class="grid-2">
+<div class="mb-6 grid gap-6 *:mb-0 lg:grid-cols-2">
   <%= render "shared/ui/card" do %>
     <h3>Chat summary</h3>
-    <p class="meta">What the AI knows about messages older than the last <%= DmSetting.current.max_context_messages %> it sees.
+    <p class="text-sm text-ink-600">What the AI knows about messages older than the last <%= DmSetting.current.max_context_messages %> it sees.
       Updated <%= @instagram_conversation.summary_updated_at&.to_fs(:long) || "never" %>. Correct it here and the AI carries on from your version.</p>
     <%= form_with model: @instagram_conversation, url: update_summary_admin_instagram_conversation_path(@instagram_conversation), method: :patch, local: true do |f| %>
-      <%= f.text_area :summary, rows: 6, class: "textarea", placeholder: "No summary yet" %>
+      <%= f.text_area :summary, rows: 6, class: "ui-input min-h-24", placeholder: "No summary yet" %>
       <p><%= f.submit "Save summary", class: button_class(:secondary) %></p>
     <% end %>
   <% end %>
@@ -114,11 +117,11 @@
   <% end %>
 </div>
 
-<div class="card timeline-card">
+<div class="ui-card mb-6">
   <h3>Message Timeline</h3>
   <% @messages.each do |message| %>
-    <article class="message-bubble <%= message.inbound? ? "message-bubble-inbound" : "message-bubble-outbound" %>">
-      <div class="row">
+    <article class="mb-3 max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed [&>p]:my-1 <%= message.inbound? ? "mr-auto rounded-bl-sm bg-ink-100" : "ml-auto rounded-br-sm bg-brand-50 ring-1 ring-brand-100" %>">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span class="<%= badge_class(message.customer? ? :info : (message.human? ? :warning : :muted)) %>"><%= message.role %></span>
           <span class="<%= badge_class(message.inbound? ? :default : :success) %>"><%= message.direction %></span>
@@ -131,21 +134,21 @@
       </div>
       <% if message.audio_url.present? %>
         <% voice = message.payload["voice_note"] || {} %>
-        <div class="voice-note">
+        <div class="mt-2 w-full">
           <% if message.voice_transcript.present? %>
             <p><%= message.voice_transcript %></p>
-            <small class="meta">Transcribed by <%= voice["model"] || "Whisper" %>. Check anything important against the recording.</small>
+            <small class="text-sm text-ink-600">Transcribed by <%= voice["model"] || "Whisper" %>. Check anything important against the recording.</small>
           <% else %>
-            <p class="meta">Not transcribed<%= ": #{voice["status"].humanize.downcase}" if voice["status"].present? %>. The bot asked the customer to type it.</p>
+            <p class="text-sm text-ink-600">Not transcribed<%= ": #{voice["status"].humanize.downcase}" if voice["status"].present? %>. The bot asked the customer to type it.</p>
           <% end %>
-          <p><%= link_to "Play recording", message.audio_url, target: "_blank", rel: "noopener" %> <small class="meta">(Instagram's link expires after a while)</small></p>
+          <p><%= link_to "Play recording", message.audio_url, target: "_blank", rel: "noopener" %> <small class="text-sm text-ink-600">(Instagram's link expires after a while)</small></p>
         </div>
         <% if message.content.present? %><p><%= message.content %></p><% end %>
       <% else %>
         <p><%= message.content.presence || message.summary %></p>
       <% end %>
       <% if message.reaction.present? %>
-        <p class="meta">Customer reacted <%= message.reaction %></p>
+        <p class="text-sm text-ink-600">Customer reacted <%= message.reaction %></p>
       <% end %>
       <details>
         <summary>Technical metadata</summary>

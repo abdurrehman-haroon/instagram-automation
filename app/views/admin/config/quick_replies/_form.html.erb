@@ -5,32 +5,32 @@
 <% end %>
 
 <%= render "shared/ui/card" do %>
-  <%= form_with model: @quick_reply, url: (@quick_reply.persisted? ? url_for(action: :update, id: @quick_reply) : url_for(action: :create)), local: true do |f| %>
+  <%= form_with model: @quick_reply, url: (@quick_reply.persisted? ? admin_config_quick_reply_path(@quick_reply) : admin_config_quick_replies_path), local: true do |f| %>
     <%= render "shared/ui/field", label: "When it shows", id: "dm_quick_reply_moment" do %>
-      <%= f.select :moment, DmQuickReply::MOMENTS, {}, class: "input" %>
+      <%= f.select :moment, DmQuickReply::MOMENTS, {}, class: "ui-input" %>
     <% end %>
     <%= render "shared/ui/field", label: "What a tap does", id: "dm_quick_reply_action",
       hint: "wants_item: marks a buyer and asks for what's missing. has_question: asks what they'd like to know. set_city: saves Value as their city. ask_ai: the AI answers the label as if typed." do %>
-      <%= f.select :action, DmQuickReply::ACTIONS, {}, class: "input" %>
+      <%= f.select :action, DmQuickReply::ACTIONS, {}, class: "ui-input" %>
     <% end %>
     <%= render "shared/ui/field", label: "Value", id: "dm_quick_reply_value", hint: "The city name, for set_city." do %>
-      <%= f.text_field :value, class: "input" %>
+      <%= f.text_field :value, class: "ui-input" %>
     <% end %>
     <% DmQuickReply::LANGUAGES.each do |language| %>
       <%= render "shared/ui/field", label: "Label (#{language.humanize})", id: "dm_quick_reply_titles_#{language}" do %>
-        <%= text_field_tag "dm_quick_reply[titles][#{language}]", @quick_reply.titles[language], id: "dm_quick_reply_titles_#{language}", maxlength: DmQuickReply::TITLE_LIMIT, class: "input" %>
+        <%= text_field_tag "dm_quick_reply[titles][#{language}]", @quick_reply.titles[language], id: "dm_quick_reply_titles_#{language}", maxlength: DmQuickReply::TITLE_LIMIT, class: "ui-input" %>
       <% end %>
     <% end %>
     <% DmQuickReply::LANGUAGES.each do |language| %>
       <%= render "shared/ui/field", label: "Reply after a tap (#{language.humanize})", id: "dm_quick_reply_reply_texts_#{language}",
         hint: "Leave empty for the built-in reply, which asks for whatever is still missing." do %>
-        <%= text_area_tag "dm_quick_reply[reply_texts][#{language}]", @quick_reply.reply_texts[language], id: "dm_quick_reply_reply_texts_#{language}", rows: 2, class: "textarea" %>
+        <%= text_area_tag "dm_quick_reply[reply_texts][#{language}]", @quick_reply.reply_texts[language], id: "dm_quick_reply_reply_texts_#{language}", rows: 2, class: "ui-input min-h-24" %>
       <% end %>
     <% end %>
     <%= render "shared/ui/field", label: "Order", id: "dm_quick_reply_position" do %>
-      <%= f.number_field :position, class: "input" %>
+      <%= f.number_field :position, class: "ui-input" %>
     <% end %>
-    <label class="meta"><%= f.check_box :active %> Shown to customers</label>
+    <label class="text-sm text-ink-600"><%= f.check_box :active %> Shown to customers</label>
     <p><%= f.submit "Save button", class: button_class(:primary) %></p>
   <% end %>
 <% end %>

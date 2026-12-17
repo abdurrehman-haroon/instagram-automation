@@ -2,19 +2,19 @@
 
 <%= render "shared/ui/card" do %>
   <h2 class="mb-1 text-xl font-semibold">Create the first admin</h2>
-  <p class="meta mb-5">You can add the business login after this.</p>
+  <p class="text-sm text-ink-600 mb-5">You can add the business login after this.</p>
 
   <%= form_with model: @user, url: setup_path, method: :post, local: true do |f| %>
     <%= render "shared/ui/field", label: "Email" do %>
-      <%= f.email_field :email, class: "input", required: true, autofocus: true %>
+      <%= f.email_field :email, class: "ui-input", required: true, autofocus: true %>
     <% end %>
 
     <%= render "shared/ui/field", label: "Password" do %>
-      <%= f.password_field :password, class: "input", required: true %>
+      <%= f.password_field :password, class: "ui-input", required: true %>
     <% end %>
 
     <%= render "shared/ui/field", label: "Password confirmation" do %>
-      <%= f.password_field :password_confirmation, class: "input", required: true %>
+      <%= f.password_field :password_confirmation, class: "ui-input", required: true %>
     <% end %>
 
     <%= f.submit "Create admin account", class: "#{button_class(:primary)} w-full" %>

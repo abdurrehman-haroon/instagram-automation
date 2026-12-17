@@ -1,7 +1,7 @@
 <% content_for :page_title, "Dashboard" %>
 <% content_for :page_description, "Operator overview for conversations, handoffs, policy state, and webhook health." %>
 
-<div class="metrics">
+<div class="mb-6 grid grid-cols-2 gap-4 *:mb-0 lg:grid-cols-4">
   <%= render "shared/ui/metric_card", label: "Total Conversations", value: @metrics[:total_conversations] %>
   <%= render "shared/ui/metric_card", label: "Active Handoffs", value: @metrics[:active_handoffs] %>
   <%= render "shared/ui/metric_card", label: "Total Comments", value: @metrics[:total_comments] %>
@@ -13,18 +13,18 @@
   <%= render "shared/ui/metric_card", label: "Latest Webhook", value: (@metrics[:latest_webhook_at] ? "#{time_ago_in_words(@metrics[:latest_webhook_at])} ago" : "None") %>
 </div>
 
-<div class="divider"></div>
+<div class="my-5 border-t border-ink-100"></div>
 <%= render "shared/ui/card" do %>
   <%= render "shared/ui/section_header", title: "Active Runtime Config" %>
   <p>Replies: <%= @metrics[:sending] ? "sent to Instagram" : "saved as drafts, not sent" %></p>
 <% end %>
 
-<div class="divider"></div>
+<div class="my-5 border-t border-ink-100"></div>
 <%= render "shared/ui/table_shell", title: "Recent Conversations" do %>
   <% if @recent_conversations.any? %>
-    <table class="table"><thead><tr><th>Customer</th><th>Username</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message At</th><th></th></tr></thead><tbody>
+    <table class="ui-table"><thead><tr><th>Customer</th><th>Username</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message At</th><th></th></tr></thead><tbody>
     <% @recent_conversations.each do |conversation| %>
-      <tr><td data-label="Customer"><%= conversation.instagram_contact&.name.presence || conversation.instagram_contact&.display_name %></td><td data-label="Username"><%= conversation.instagram_contact&.username %></td><td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td><td data-label="Disposition" class="mobile-low"><%= conversation.disposition&.name || "-" %></td><td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td><td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td data-label="Action"><%= link_to "View", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td></tr>
+      <tr><td><%= conversation.instagram_contact&.name.presence || conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td><td class="max-sm:hidden"><%= conversation.disposition&.name || "-" %></td><td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= link_to "View", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td></tr>
     <% end %>
     </tbody></table>
   <% else %>

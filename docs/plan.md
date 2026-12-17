@@ -213,7 +213,7 @@ See `README.md` for how each part works now.
 
 **Goal:** a modern look, picked from three mockups: design C, a dark sidebar with one pink accent.
 
-**Resolution:** every page uses one layout, `layouts/application`, styled only with Tailwind. The old `stylesheets/application.css` and the dark-mode toggle are gone. Shared pieces are the `ui-*` classes in `app/assets/tailwind/application.css`, the `consumer/ui` and `shared/ui` partials, and `button_class` and `badge_class`. The same file styles the older class names the admin views still use (`card`, `table`, `meta` and so on). The business pages came first (2c6df1f); the admin, login and legal pages followed.
+**Resolution:** every page uses one layout, `layouts/application`, styled only with Tailwind utilities and a few `ui-*` classes in `app/assets/tailwind/application.css`. Shared pieces are the `shared/ui` partials, `shared/_items_table`, and `button_class` and `badge_class`. The old `stylesheets/application.css`, its class names, the dark-mode toggle and the duplicate item tables are gone. The business pages came first (2c6df1f); the admin, login and legal pages followed.
 
 ---
 

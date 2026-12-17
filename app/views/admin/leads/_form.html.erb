@@ -10,14 +10,14 @@
       <%= render "shared/ui/field", label: "Customer chat", id: "lead_instagram_conversation_id" do %>
         <%= f.select :instagram_conversation_id,
           InstagramConversation.includes(:instagram_contact).recent_first.limit(500).map { |conversation| [ conversation.instagram_contact.display_name, conversation.id ] },
-          { include_blank: "Pick a customer" }, class: "select" %>
+          { include_blank: "Pick a customer" }, class: "ui-input" %>
       <% end %>
     <% end %>
     <%= render "shared/ui/field", label: "Stage", id: "lead_stage", hint: "The bot only moves a lead up. You can set any stage." do %>
-      <%= f.select :stage, Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, {}, class: "select" %>
+      <%= f.select :stage, Lead::STAGES.map { |stage| [ stage.humanize, stage ] }, {}, class: "ui-input" %>
     <% end %>
     <% if @lead.persisted? %>
-      <label class="meta"><%= check_box_tag "lead[closed]", "1", !@lead.open? %> Closed</label>
+      <label class="text-sm text-ink-600"><%= check_box_tag "lead[closed]", "1", !@lead.open? %> Closed</label>
     <% end %>
     <p><%= f.submit "Save lead", class: button_class(:primary) %></p>
   <% end %>

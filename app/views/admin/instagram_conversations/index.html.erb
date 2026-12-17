@@ -3,36 +3,36 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with url: admin_instagram_conversations_path, method: :get, local: true do %>
-    <div class="filter-grid">
-      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, IG ID", class: "input" %>
-      <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "select" %>
-      <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, params[:disposition_id]), include_blank: "All dispositions", class: "select" %>
-      <%= select_tag :message_type, options_for_select(InstagramMessage::MESSAGE_TYPES.map { |type| [ "Has #{type.humanize.downcase}", type ] }, params[:message_type]), include_blank: "Any message type", class: "select" %>
-      <%= select_tag :handoff_active, options_for_select([["Any handoff", ""], ["Active", "true"], ["Inactive", "false"]], params[:handoff_active]), class: "select" %>
-      <label class="meta check-row"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
-      <label class="meta check-row"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
-      <label class="meta check-row"><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, IG ID", class: "ui-input" %>
+      <%= select_tag :status_id, options_from_collection_for_select(@statuses, :id, :name, params[:status_id]), include_blank: "All statuses", class: "ui-input" %>
+      <%= select_tag :disposition_id, options_from_collection_for_select(@dispositions, :id, :name, params[:disposition_id]), include_blank: "All dispositions", class: "ui-input" %>
+      <%= select_tag :message_type, options_for_select(InstagramMessage::MESSAGE_TYPES.map { |type| [ "Has #{type.humanize.downcase}", type ] }, params[:message_type]), include_blank: "Any message type", class: "ui-input" %>
+      <%= select_tag :handoff_active, options_for_select([["Any handoff", ""], ["Active", "true"], ["Inactive", "false"]], params[:handoff_active]), class: "ui-input" %>
+      <label class="text-sm text-ink-600 flex items-center gap-2"><%= check_box_tag :missing_phone, "1", params[:missing_phone] == "1" %> Missing phone</label>
+      <label class="text-sm text-ink-600 flex items-center gap-2"><%= check_box_tag :missing_city, "1", params[:missing_city] == "1" %> Missing city</label>
+      <label class="text-sm text-ink-600 flex items-center gap-2"><%= check_box_tag :recent, "1", params[:recent] == "1" %> Recent 7 days</label>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
+    <div class="mt-3 flex flex-wrap gap-2"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
-<div class="divider"></div>
+<div class="my-5 border-t border-ink-100"></div>
 <%= render "shared/ui/table_shell", title: "Conversations" do %>
-  <table class="table">
+  <table class="ui-table">
     <thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th>City</th><th>Status</th><th>Disposition</th><th>Handoff</th><th>Last Message</th><th></th></tr></thead>
     <tbody>
       <% @instagram_conversations.each do |conversation| %>
         <tr>
-          <td data-label="Customer"><%= conversation.instagram_contact&.display_name %></td>
-          <td data-label="Username"><%= conversation.instagram_contact&.username %></td>
-          <td data-label="Phone" class="mobile-low"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td>
-          <td data-label="City" class="mobile-low"><%= conversation.instagram_contact&.city.presence || "-" %></td>
-          <td data-label="Status"><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td>
-          <td data-label="Disposition" class="mobile-low"><%= conversation.disposition&.name || "-" %></td>
-          <td data-label="Handoff"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
-          <td data-label="Last Message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
-          <td data-label="Action"><%= link_to "View", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td>
+          <td><%= conversation.instagram_contact&.display_name %></td>
+          <td><%= conversation.instagram_contact&.username %></td>
+          <td class="max-sm:hidden"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td>
+          <td class="max-sm:hidden"><%= conversation.instagram_contact&.city.presence || "-" %></td>
+          <td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td>
+          <td class="max-sm:hidden"><%= conversation.disposition&.name || "-" %></td>
+          <td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>
+          <td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
+          <td><%= link_to "View", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td>
         </tr>
       <% end %>
     </tbody>

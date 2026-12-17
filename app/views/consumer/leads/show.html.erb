@@ -13,7 +13,12 @@
   <div class="space-y-6 lg:col-span-2">
     <section class="ui-card">
       <h2 class="ui-card-title">Items</h2>
-      <%= render "consumer/items/table", items: @lead.customer_items, lead: @lead %>
+      <%= render layout: "shared/items_table", locals: { items: @lead.customer_items, actions: true } do |item| %>
+        <% unless item.status == "ordered" %>
+          <%= button_to "Mark ordered", mark_ordered_lead_item_path(@lead, item), method: :patch, class: button_class(:secondary) %>
+        <% end %>
+        <%= link_to "Edit", edit_lead_item_path(@lead, item), class: button_class(:ghost) %>
+      <% end %>
     </section>
     <section class="ui-card">
       <h2 class="ui-card-title">Chat summary</h2>
@@ -29,10 +34,10 @@
     <section class="ui-card">
       <div class="mb-3 flex gap-2"><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></div>
       <dl class="divide-y divide-ink-100">
-        <%= render "consumer/ui/detail", label: "Ready", value: @lead.ready_at&.to_fs(:short) %>
-        <%= render "consumer/ui/detail", label: "Emailed to you", value: @lead.emailed_at&.to_fs(:short) %>
+        <%= render "shared/ui/detail", label: "Ready", value: @lead.ready_at&.to_fs(:short) %>
+        <%= render "shared/ui/detail", label: "Emailed to you", value: @lead.emailed_at&.to_fs(:short) %>
         <% if @conversation.refused.any? %>
-          <%= render "consumer/ui/detail", label: "Wouldn't give", value: @conversation.refused.to_sentence %>
+          <%= render "shared/ui/detail", label: "Wouldn't give", value: @conversation.refused.to_sentence %>
         <% end %>
       </dl>
     </section>
@@ -42,10 +47,10 @@
         <%= link_to "Edit", edit_customer_path(@contact), class: "text-sm font-medium text-brand-600 hover:underline" %>
       </div>
       <dl class="divide-y divide-ink-100">
-        <%= render "consumer/ui/detail", label: "Name", value: @contact.display_name %>
-        <%= render "consumer/ui/detail", label: "Phone", value: @contact.phone_number %>
-        <%= render "consumer/ui/detail", label: "City", value: @contact.city %>
-        <%= render "consumer/ui/detail", label: "Address", value: @contact.address %>
+        <%= render "shared/ui/detail", label: "Name", value: @contact.display_name %>
+        <%= render "shared/ui/detail", label: "Phone", value: @contact.phone_number %>
+        <%= render "shared/ui/detail", label: "City", value: @contact.city %>
+        <%= render "shared/ui/detail", label: "Address", value: @contact.address %>
       </dl>
     </section>
   </div>

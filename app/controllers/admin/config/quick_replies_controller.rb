@@ -1,7 +1,7 @@
 module Admin
   module Config
-    # The business's own Buttons page (Consumer::QuickRepliesController) inherits this, views included, so links
-    # here go by action, not by a route name with a namespace in it.
+    # The business's Buttons page (Consumer::QuickRepliesController) inherits these actions, so redirects go by
+    # action, not by a route name with a namespace in it. Each side has its own views.
     class QuickRepliesController < BaseController
       before_action :set_quick_reply, only: %i[edit update destroy]
 

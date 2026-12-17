@@ -35,7 +35,6 @@
   .ui-badge-muted { @apply bg-ink-100 text-ink-800; }
   .ui-badge-default { @apply bg-ink-100 text-ink-800; }
 
-  .ui-card-stack { @apply mb-6; }
   .ui-flash { @apply mb-4 rounded-lg px-4 py-3 text-sm ring-1; }
   .ui-flash-notice { @apply bg-[#e1f5ee] text-[#085041] ring-[#5dcaa5]/50; }
   .ui-flash-alert { @apply bg-red-50 text-red-800 ring-red-200; }
@@ -46,59 +45,21 @@
 
   .ui-label { @apply mb-1.5 block text-sm font-medium text-ink-900; }
   .ui-hint { @apply mt-1.5 text-xs text-ink-600; }
-  .ui-input, .input, .select, .textarea {
+  .ui-input {
     @apply block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-ink-900 shadow-xs ring-1 ring-ink-200 placeholder:text-ink-400 focus:ring-2 focus:ring-brand-400 focus:outline-none;
   }
 
-  .ui-table, .table { @apply w-full text-left text-sm; }
-  .ui-table th, .table th { @apply border-b border-ink-100 bg-ink-50 px-4 py-2.5 text-xs font-medium text-ink-600; }
-  .ui-table td, .table td { @apply border-b border-ink-100 px-4 py-3 align-middle; }
-  .ui-table tbody tr, .table tbody tr { @apply transition-colors hover:bg-brand-50/50; }
-  .ui-table tbody tr:last-child td, .table tbody tr:last-child td { @apply border-b-0; }
+  .ui-table { @apply w-full text-left text-sm; }
+  .ui-table th { @apply border-b border-ink-100 bg-ink-50 px-4 py-2.5 text-xs font-medium text-ink-600; }
+  .ui-table td { @apply border-b border-ink-100 px-4 py-3 align-middle; }
+  .ui-table tbody tr { @apply transition-colors hover:bg-brand-50/50; }
+  .ui-table tbody tr:last-child td { @apply border-b-0; }
 }
 
-/* Headings and spacing inside admin cards, which use plain tags. */
+/* Plain headings, paragraphs and lists inside cards get a little spacing; classes on the tag win. */
 @layer base {
   h2 { @apply mb-3 text-lg font-semibold text-ink-900; }
   h3 { @apply mb-3 text-base font-semibold text-ink-900; }
-  summary { @apply cursor-pointer; }
-  pre { @apply whitespace-pre-wrap break-words; }
-}
-
-/* The class names the admin views use, in the same look. */
-@layer components {
-  .card { @apply mb-6 min-w-0 rounded-xl bg-white p-5 shadow-sm ring-1 ring-ink-900/5; }
-  .card p, .card ul { @apply my-2; }
-  .card ul { @apply list-disc pl-5; }
-  .meta { @apply text-sm text-ink-600; }
-  .divider { @apply my-5 border-t border-ink-100; }
-  .row { @apply flex min-w-0 flex-wrap items-center justify-between gap-3; }
-  .actions-row { @apply flex flex-wrap items-center gap-2; }
-  .grid-2 { @apply grid gap-6 lg:grid-cols-2; }
-  .grid-3 { @apply grid gap-4 sm:grid-cols-3; }
-  .grid-2 > *, .grid-3 > *, .metrics > * { @apply mb-0; }
-  .grid-2, .grid-3, .metrics { @apply mb-6; }
-  .key-value-grid { @apply grid gap-2; }
-  .filter-grid { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-4; }
-  .filter-actions { @apply mt-3 flex flex-wrap gap-2; }
-  .check-row { @apply flex items-center gap-2 text-sm; }
-  .textarea { @apply min-h-24; }
-  .metrics { @apply grid grid-cols-2 gap-4 lg:grid-cols-4; }
-  .metric-card strong { @apply mt-1 block text-3xl font-semibold tracking-tight; }
-  .table-wrap { @apply overflow-x-auto p-0; }
-  .table-wrap .section-header { @apply px-5 pt-4; }
-  .section-header { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
-  .section-header h3 { @apply mb-0; }
-  .section-header .meta { @apply mt-1; }
-  .mobile-low { @apply max-sm:hidden; }
-  .json { @apply mt-3 max-h-[32rem] overflow-auto rounded-lg bg-ink-950 p-4 font-mono text-xs leading-relaxed text-ink-100; }
-  .conversation-badges { @apply flex flex-col items-end gap-2; }
-  .contact-identity p { @apply my-1; }
-  .comment-list { @apply grid gap-3; }
-  .comment-item { @apply rounded-lg bg-ink-50 p-4 ring-1 ring-ink-100; }
-  .message-bubble { @apply mb-3 max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed; }
-  .message-bubble p { @apply my-1 break-words; }
-  .message-bubble-inbound { @apply mr-auto rounded-bl-sm bg-ink-100; }
-  .message-bubble-outbound { @apply ml-auto rounded-br-sm bg-brand-50 ring-1 ring-brand-100; }
-  .voice-note { @apply mt-2 w-full; }
+  .ui-card > p, .ui-card > ul { @apply my-2; }
+  .ui-card > ul:not([class]) { @apply list-disc pl-5; }
 }

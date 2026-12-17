@@ -1,1 +1,4 @@
-<%= render "consumer/ui/empty", title: local_assigns[:title] || "Nothing here yet", description: local_assigns[:description] %>
+<div class="rounded-xl border border-dashed border-ink-200 bg-white px-6 py-12 text-center">
+  <p class="font-medium text-ink-900"><%= local_assigns[:title] || "Nothing here yet" %></p>
+  <% if local_assigns[:description].present? %><p class="mt-1 text-sm text-ink-600"><%= local_assigns[:description] %></p><% end %>
+</div>

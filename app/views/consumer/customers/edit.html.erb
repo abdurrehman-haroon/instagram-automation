@@ -1,23 +1,23 @@
 <% content_for :page_title, "Edit #{@customer.display_name}" %>
 
 <div class="ui-card max-w-2xl">
-  <%= render "consumer/ui/errors", record: @customer %>
+  <%= render "shared/ui/errors", record: @customer %>
   <%= form_with model: @customer, url: customer_path(@customer), method: :patch, local: true do |f| %>
     <div class="grid gap-x-4 sm:grid-cols-3">
-      <%= render "consumer/ui/field", label: "Name", id: "instagram_contact_name" do %>
+      <%= render "shared/ui/field", label: "Name", id: "instagram_contact_name" do %>
         <%= f.text_field :name, class: "ui-input" %>
       <% end %>
-      <%= render "consumer/ui/field", label: "Phone", id: "instagram_contact_phone_number" do %>
+      <%= render "shared/ui/field", label: "Phone", id: "instagram_contact_phone_number" do %>
         <%= f.text_field :phone_number, class: "ui-input" %>
       <% end %>
-      <%= render "consumer/ui/field", label: "City", id: "instagram_contact_city" do %>
+      <%= render "shared/ui/field", label: "City", id: "instagram_contact_city" do %>
         <%= f.text_field :city, class: "ui-input" %>
       <% end %>
     </div>
-    <%= render "consumer/ui/field", label: "Delivery address", id: "instagram_contact_address" do %>
+    <%= render "shared/ui/field", label: "Delivery address", id: "instagram_contact_address" do %>
       <%= f.text_area :address, rows: 3, class: "ui-input" %>
     <% end %>
-    <%= render "consumer/ui/field", label: "Language", id: "instagram_contact_language" do %>
+    <%= render "shared/ui/field", label: "Language", id: "instagram_contact_language" do %>
       <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "ui-input" %>
     <% end %>
     <div class="flex gap-2 pt-2"><%= f.submit "Save customer", class: button_class(:primary) %> <%= link_to "Cancel", customer_path(@customer), class: button_class(:ghost) %></div>

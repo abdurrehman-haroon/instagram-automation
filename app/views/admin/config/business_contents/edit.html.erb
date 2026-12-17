@@ -14,15 +14,15 @@
 <%= render "shared/ui/card" do %>
   <%= form_with model: @business_content, url: admin_config_business_content_path, method: :patch, local: true do |f| %>
     <%= render "shared/ui/field", label: "Profile JSON" do %>
-      <%= text_area_tag "instagram_account_business_content[profile_json]", (params.dig(:instagram_account_business_content, :profile_json).presence || pretty_json(@business_content.profile || {})), rows: 16, class: "textarea" %>
+      <%= text_area_tag "instagram_account_business_content[profile_json]", (params.dig(:instagram_account_business_content, :profile_json).presence || pretty_json(@business_content.profile || {})), rows: 16, class: "ui-input min-h-24" %>
     <% end %>
 
     <%= render "shared/ui/field", label: "FAQ Entries JSON (array)" do %>
-      <%= text_area_tag "instagram_account_business_content[faq_entries_json]", (params.dig(:instagram_account_business_content, :faq_entries_json).presence || pretty_json(@business_content.faq_entries || [])), rows: 14, class: "textarea" %>
+      <%= text_area_tag "instagram_account_business_content[faq_entries_json]", (params.dig(:instagram_account_business_content, :faq_entries_json).presence || pretty_json(@business_content.faq_entries || [])), rows: 14, class: "ui-input min-h-24" %>
     <% end %>
 
     <%= render "shared/ui/field", label: "Policy Entries JSON (array)" do %>
-      <%= text_area_tag "instagram_account_business_content[policy_entries_json]", (params.dig(:instagram_account_business_content, :policy_entries_json).presence || pretty_json(@business_content.policy_entries || [])), rows: 14, class: "textarea" %>
+      <%= text_area_tag "instagram_account_business_content[policy_entries_json]", (params.dig(:instagram_account_business_content, :policy_entries_json).presence || pretty_json(@business_content.policy_entries || [])), rows: 14, class: "ui-input min-h-24" %>
     <% end %>
 
     <%= f.submit "Save business content", class: button_class(:primary) %>

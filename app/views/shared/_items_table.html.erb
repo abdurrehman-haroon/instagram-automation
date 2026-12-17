@@ -1,9 +1,9 @@
-<%# items, and lead when the rows can be edited %>
-<% lead = local_assigns[:lead] %>
+<%# The items of a lead or customer. Pass actions: true and a block to add a last column: render layout: "shared/items_table", locals: { items:, actions: true } do |item| ... end %>
+<% actions = local_assigns[:actions] %>
 <% if items.any? %>
   <div class="-mx-5 overflow-x-auto">
     <table class="ui-table">
-      <thead><tr><th>#</th><th>Item</th><th>Status</th><th>Price</th><th>Type</th><th>Size or colour</th><% if lead %><th></th><% end %></tr></thead>
+      <thead><tr><th>#</th><th>Item</th><th>Status</th><th>Price</th><th>Type</th><th class="max-sm:hidden">From</th><th>Size or colour</th><% if actions %><th></th><% end %></tr></thead>
       <tbody>
         <% items.each do |item| %>
           <tr>
@@ -19,17 +19,9 @@
               <% if item.vat %><p class="text-xs text-ink-600">incl. £<%= format("%.2f", item.vat) %> UK VAT</p><% end %>
             </td>
             <td class="whitespace-nowrap text-ink-600"><%= order_type_label(item.order_type) %></td>
+            <td class="text-ink-600 max-sm:hidden"><%= item.source.humanize %></td>
             <td class="text-ink-600"><%= item.variant.presence || "–" %></td>
-            <% if lead %>
-              <td>
-                <div class="flex justify-end gap-2">
-                  <% unless item.status == "ordered" %>
-                    <%= button_to "Mark ordered", mark_ordered_lead_item_path(lead, item), method: :patch, class: button_class(:secondary) %>
-                  <% end %>
-                  <%= link_to "Edit", edit_lead_item_path(lead, item), class: button_class(:ghost) %>
-                </div>
-              </td>
-            <% end %>
+            <% if actions %><td><div class="flex justify-end gap-2"><%= yield item %></div></td><% end %>
           </tr>
         <% end %>
       </tbody>

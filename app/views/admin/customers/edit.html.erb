@@ -8,22 +8,22 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with model: @customer, url: admin_customer_path(@customer), method: :patch, local: true do |f| %>
-    <div class="grid-3">
+    <div class="grid gap-x-4 sm:grid-cols-3">
       <%= render "shared/ui/field", label: "Name", id: "instagram_contact_name" do %>
-        <%= f.text_field :name, class: "input" %>
+        <%= f.text_field :name, class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "Phone", id: "instagram_contact_phone_number" do %>
-        <%= f.text_field :phone_number, class: "input" %>
+        <%= f.text_field :phone_number, class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "City", id: "instagram_contact_city" do %>
-        <%= f.text_field :city, class: "input" %>
+        <%= f.text_field :city, class: "ui-input" %>
       <% end %>
     </div>
     <%= render "shared/ui/field", label: "Delivery address", id: "instagram_contact_address" do %>
-      <%= f.text_area :address, rows: 3, class: "textarea" %>
+      <%= f.text_area :address, rows: 3, class: "ui-input min-h-24" %>
     <% end %>
     <%= render "shared/ui/field", label: "Language", id: "instagram_contact_language", hint: "The bot replies in this when a message has no words to tell from." do %>
-      <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "select" %>
+      <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "ui-input" %>
     <% end %>
     <p><%= f.submit "Save customer", class: button_class(:primary) %> <%= link_to "Back", admin_customer_path(@customer), class: button_class(:ghost) %></p>
   <% end %>

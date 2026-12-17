@@ -1,7 +1,7 @@
-<div class="section-header">
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
   <div>
-    <h3><%= local_assigns[:title] || "Section" %></h3>
-    <% if local_assigns[:description].present? %><p class="meta"><%= local_assigns[:description] %></p><% end %>
+    <h3 class="mb-0"><%= local_assigns[:title] || "Section" %></h3>
+    <% if local_assigns[:description].present? %><p class="mt-1 text-sm text-ink-600"><%= local_assigns[:description] %></p><% end %>
   </div>
   <% if local_assigns[:action].present? %><div><%= local_assigns[:action] %></div><% end %>
 </div>

@@ -3,33 +3,33 @@
 
 <%= render "shared/ui/card" do %>
   <%= form_with url: admin_customers_path, method: :get, local: true do %>
-    <div class="filter-grid">
-      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, address", class: "input" %>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city, address", class: "ui-input" %>
     </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: button_class(:primary) %></div>
+    <div class="mt-3 flex flex-wrap gap-2"><%= submit_tag "Apply", class: button_class(:primary) %></div>
   <% end %>
 <% end %>
 
-<div class="divider"></div>
+<div class="my-5 border-t border-ink-100"></div>
 <% if @customers.any? %>
   <%= render "shared/ui/table_shell", title: "Customers" do %>
-    <table class="table">
+    <table class="ui-table">
       <thead>
         <tr><th>Customer</th><th>Phone</th><th>City</th><th>Address</th><th>Language</th><th>Leads</th><th>Items</th><th>Last seen</th><th></th></tr>
       </thead>
       <tbody>
         <% @customers.each do |customer| %>
           <tr>
-            <td data-label="Customer"><%= customer.display_name %><% if customer.username.present? %><div class="meta">@<%= customer.username %></div><% end %></td>
-            <td data-label="Phone"><%= customer.phone_number.presence || "-" %></td>
-            <td data-label="City"><%= customer.city.presence || "-" %></td>
-            <td data-label="Address" class="mobile-low"><%= customer.address.to_s.truncate(40).presence || "-" %></td>
-            <td data-label="Language" class="mobile-low"><%= customer.language&.humanize || "-" %></td>
-            <td data-label="Leads"><%= customer.leads_count %></td>
-            <td data-label="Items"><%= customer.items_count %></td>
-            <td data-label="Last seen" class="mobile-low"><%= customer.last_seen_at&.to_fs(:long) || "-" %></td>
-            <td data-label="Actions">
-              <div class="actions-row">
+            <td><%= customer.display_name %><% if customer.username.present? %><div class="text-sm text-ink-600">@<%= customer.username %></div><% end %></td>
+            <td><%= customer.phone_number.presence || "-" %></td>
+            <td><%= customer.city.presence || "-" %></td>
+            <td class="max-sm:hidden"><%= customer.address.to_s.truncate(40).presence || "-" %></td>
+            <td class="max-sm:hidden"><%= customer.language&.humanize || "-" %></td>
+            <td><%= customer.leads_count %></td>
+            <td><%= customer.items_count %></td>
+            <td class="max-sm:hidden"><%= customer.last_seen_at&.to_fs(:long) || "-" %></td>
+            <td>
+              <div class="flex flex-wrap items-center gap-2">
                 <%= link_to "View", admin_customer_path(customer), class: button_class(:primary) %>
                 <%= link_to "Edit", edit_admin_customer_path(customer), class: button_class(:ghost) %>
               </div>

@@ -10,14 +10,14 @@
   <%= link_to "Open chat", admin_instagram_conversation_path(@conversation), class: button_class(:primary) %>
 <% end %>
 
-<div class="grid-2">
+<div class="mb-6 grid gap-6 *:mb-0 lg:grid-cols-2">
   <%= render "shared/ui/card" do %>
     <h3>Lead</h3>
     <p><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></p>
     <p><strong>Ready:</strong> <%= @lead.ready_at&.to_fs(:long) || "-" %></p>
     <p><strong>Team emailed:</strong> <%= @lead.emailed_at&.to_fs(:long) || "-" %></p>
     <p><strong>Closed:</strong> <%= @lead.closed_at&.to_fs(:long) || "-" %></p>
-    <p class="meta">Ready needs a wanted item, a phone number, a city and a delivery address. The team is emailed once, when it gets there.</p>
+    <p class="text-sm text-ink-600">Ready needs a wanted item, a phone number, a city and a delivery address. The team is emailed once, when it gets there.</p>
   <% end %>
 
   <%= render "shared/ui/card" do %>
@@ -32,25 +32,28 @@
 </div>
 
 <%= render "shared/ui/card" do %>
-  <div class="row">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <h3>Items</h3>
     <%= link_to "Add item", new_admin_lead_customer_item_path(@lead), class: button_class(:primary) %>
   </div>
-  <%= render "admin/customer_items/table", items: @lead.customer_items, lead: @lead %>
+  <%= render layout: "shared/items_table", locals: { items: @lead.customer_items, actions: true } do |item| %>
+    <%= link_to "Edit", edit_admin_lead_customer_item_path(@lead, item), class: button_class(:ghost) %>
+    <%= button_to "Delete", admin_lead_customer_item_path(@lead, item), method: :delete, class: button_class(:secondary), form: { data: { turbo_confirm: "Delete item ##{item.number}?" } } %>
+  <% end %>
 <% end %>
 
 <%= render "shared/ui/card" do %>
   <h3>Chat summary</h3>
   <% if @conversation.summary.present? %>
     <%= simple_format(@conversation.summary) %>
-    <p class="meta">Updated <%= @conversation.summary_updated_at&.to_fs(:long) || "-" %>. Edit it on the chat page.</p>
+    <p class="text-sm text-ink-600">Updated <%= @conversation.summary_updated_at&.to_fs(:long) || "-" %>. Edit it on the chat page.</p>
   <% else %>
-    <p class="meta">No summary yet. One is written once the chat is longer than the messages the AI sees.</p>
+    <p class="text-sm text-ink-600">No summary yet. One is written once the chat is longer than the messages the AI sees.</p>
   <% end %>
 <% end %>
 
 <%= render "shared/ui/card" do %>
   <h3>Delete</h3>
-  <p class="meta">Deleting the lead keeps its items on the customer, without a lead.</p>
+  <p class="text-sm text-ink-600">Deleting the lead keeps its items on the customer, without a lead.</p>
   <%= button_to "Delete lead", admin_lead_path(@lead), method: :delete, class: button_class(:danger), form: { data: { turbo_confirm: "Delete this lead?" } } %>
 <% end %>

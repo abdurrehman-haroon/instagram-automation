@@ -8,10 +8,10 @@
   <section class="ui-card h-fit">
     <h2 class="ui-card-title">Details</h2>
     <dl class="divide-y divide-ink-100">
-      <%= render "consumer/ui/detail", label: "Phone", value: @customer.phone_number %>
-      <%= render "consumer/ui/detail", label: "City", value: @customer.city %>
-      <%= render "consumer/ui/detail", label: "Address", value: @customer.address %>
-      <%= render "consumer/ui/detail", label: "Language", value: @customer.language&.humanize %>
+      <%= render "shared/ui/detail", label: "Phone", value: @customer.phone_number %>
+      <%= render "shared/ui/detail", label: "City", value: @customer.city %>
+      <%= render "shared/ui/detail", label: "Address", value: @customer.address %>
+      <%= render "shared/ui/detail", label: "Language", value: @customer.language&.humanize %>
     </dl>
   </section>
 
@@ -24,11 +24,11 @@
             <%= lead_stage_badge(lead.stage) %> <%= lead_state_badge(lead) %>
             <span class="ml-auto text-xs text-ink-400">Opened <%= lead.created_at.to_fs(:short) %></span>
           </div>
-          <%= render "consumer/items/table", items: lead.customer_items %>
+          <%= render "shared/items_table", items: lead.customer_items %>
         </section>
       <% end %>
     <% else %>
-      <%= render "consumer/ui/empty", title: "No leads yet" %>
+      <%= render "shared/ui/empty_state", title: "No leads yet" %>
     <% end %>
   </div>
 </div>
