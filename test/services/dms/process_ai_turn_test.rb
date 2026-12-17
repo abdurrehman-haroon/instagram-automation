@@ -307,6 +307,119 @@ module Dms
       assert conversation.reload.handoff_active?
     end
 
+    test "a reply asking to confirm the saved details lists them exactly as saved" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
+
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_includes reply, "City: Lahore\nAddress: House 1, Street 2"
+    end
+
+    test "a question about the saved details before any item is wanted is dropped" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "price?")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "The team will confirm the price. Should we use your saved details?", "facts" => { "asked" => "confirm", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_equal "The team will confirm the price. Would you like to order it?", reply.split("\n\n").first
+      assert_nil conversation.reload.last_asked
+      assert_empty conversation.ask_counts
+    end
+
+    test "after a changed address, the other saved details are asked about instead of promising the team" do
+      load Rails.root.join("db/seeds/dm_quick_replies.rb")
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "new address: House 9, Street 4")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Got it, address updated. Our team will reach out soon to confirm your order.",
+          "facts" => { "address" => "House 9, Street 4", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last
+      assert_equal "Got it, address updated. Should we use your other details from last time?\nNumber: +923000000000\nCity: Lahore", reply.content
+      assert_equal [ "Yes, same", "Change them" ], reply.payload["quick_replies"].pluck("title")
+      assert_equal "confirm", conversation.reload.last_asked
+      assert_not conversation.handoff_active?
+    end
+
+    test "a first reply that skips the saved details asks about them all" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
+
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "language" => "english" })
+
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_includes reply, "Sure! Should we use your details from last time?\nCity: Lahore\nAddress: House 1, Street 2"
+    end
+
+    test "keeping the saved city and address but refusing the number makes the lead ready, even if the model misses the yes" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer",
+        content: "city and address are same, but don't use my number")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Got it, we'll keep Lahore and your address. Could you share a WhatsApp number?",
+          "facts" => { "use_saved_details" => false, "refused" => "phone", "asked" => "phone", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      lead = conversation.reload.leads.last
+      assert_equal %w[city address], lead.confirmed_details
+      assert_equal "ready", lead.stage
+      assert_equal "Got it, we'll keep Lahore and your address.", conversation.instagram_messages.outbound_scope.order(:id).last.content
+    end
+
+    test "a third question about the saved details is dropped, and the lead goes to the team" do
+      conversation = create_conversation!
+      conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      run_turn(conversation, "how long is delivery?", facts: { "asked" => "confirm" })
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "cash on delivery?")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "You can pay by bank transfer (we'll share the details). Should we use your saved details for this order?",
+          "facts" => { "asked" => "confirm", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      assert_equal "You can pay by bank transfer (we'll share the details).", conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_equal "ready", conversation.reload.leads.last.stage
+      assert conversation.handoff_active?
+    end
+
     test "asking for the phone books one follow-up, and a refusal books none" do
       conversation = create_conversation!
 

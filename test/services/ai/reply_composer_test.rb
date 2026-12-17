@@ -55,14 +55,30 @@ module Ai
       assert_includes composer(state: settled).send(:user_prompt), "still_needed: none"
     end
 
+    test "the history starts when the last visit ended" do
+      create_dm!(@conversation, :customer, "my address is House 9, Street 4")
+      @conversation.open_lead!.close!
+      @conversation.update!(last_ai_processed_message_id: @conversation.instagram_messages.maximum(:id))
+      travel 1.second
+      create_dm!(@conversation, :customer, "I want this one")
+
+      assert_not_includes composer.send(:user_prompt), "House 9"
+    end
+
     test "details saved from a past visit are shown as unconfirmed, and confirming them comes first" do
       @conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
       create_dm!(@conversation, :customer, "I want it")
       state = InstagramConversation.new.chat_state
 
       prompt = composer(state: state).send(:user_prompt)
-      assert_includes prompt, "Saved from a past visit, not confirmed: city Lahore; address House 1, Street 2"
+      assert_includes prompt, "Saved from a past visit, not confirmed: city, address"
       assert_includes prompt, "still_needed: confirm, phone"
+
+      # Their values only once an item is wanted, so a price question isn't answered with the address.
+      lead = @conversation.open_lead!
+      lead.customer_items.create!(instagram_contact: @conversation.instagram_contact, instagram_conversation: @conversation,
+        number: 1, source: "description", name: "red bag", status: "wants")
+      assert_includes composer(state: state).send(:user_prompt), "Saved from a past visit, not confirmed: city Lahore; address House 1, Street 2"
       asked_twice = state.merge("ask_counts" => { "confirm" => 2 })
       assert_includes composer(state: asked_twice).send(:user_prompt), "still_needed: phone"
     end

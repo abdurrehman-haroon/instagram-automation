@@ -140,6 +140,7 @@ Nothing right now.
 - A reply that asks for the number and city together shows the city buttons.
 - The city buttons are 12 cities and "Other city", Instagram's limit: Peshawar, Quetta, Sialkot, Gujranwala, Hyderabad and Abbottabad were added.
 - A refused detail is never asked about for confirming, so it doesn't hold the lead back.
+- Fixes from the second live DM test (2026-12-17): the saved values are added by code after the guardrails, one per line. A price question alone gets no confirm question. After a changed detail the bot asks about the others instead of promising the team. A partial yes with a refusal ("same city and address, but not my number") makes the lead ready, and a question for the refused detail is dropped. A third confirm ask is dropped. The AI's history starts when the last visit ended.
 - Not done, by decision: "and this one?" about a second item still counts as wanting it. The team confirms with the customer and can sell them more.
 
 ### 15. Button fixes from the live DM test

@@ -126,7 +126,7 @@ module Dms
       reply = tap!(@conversation, DmQuickReply.find_by!(action: "wants_item"))
 
       assert reply.content.start_with?(Dms::QuickReplyAction::REPLIES.dig("english", "confirm"))
-      assert_includes reply.content, "City: Lahore"
+      assert_includes reply.content, "\nCity: Lahore"
       assert_includes reply.content, "Address: House 1, Street 2"
       assert_equal [ "Yes, same", "Change them" ], reply.payload["quick_replies"].pluck("title")
       lead = @conversation.reload.open_lead

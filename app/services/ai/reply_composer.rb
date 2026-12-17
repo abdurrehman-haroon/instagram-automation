@@ -30,8 +30,9 @@ module Ai
         Accept it in a few words, then in the same reply ask for the next detail in still_needed that they did not refuse
         (a refused number means you ask for their city). Only if none is left, say the team will take it from here.
       - customer may list details saved from a past visit. They may have changed, so they are not known yet. When still_needed
-        starts with confirm, ask in one message whether to use them, showing each saved value exactly as given, or send new
-        ones, and set asked to confirm. Never use a saved detail before they confirm it.
+        starts with confirm and they want an item (the same rule as for asking details, below), ask in one message whether
+        to use them (the code adds their saved values), or send new ones, and set asked to confirm. Never use a
+        saved detail before they confirm it. A price question alone is answered first, with no confirm question.
       - Ask for phone, city or address only if may_ask allows it, and only once they want an item: wanted is not none, or
         these messages say they want one. A link, post or price question alone is not wanting it: answer, then ask if they
         would like to order it. Ask for one or two details at a time.
@@ -73,7 +74,8 @@ module Ai
       - refused: one word, phone, city, address or purchase, when these messages decline to give or do it, even if you asked
         something else, else none. purchase means they want nothing at all; turning down one item is declined_items.
       - asked: what your reply asks the customer for, else none. confirm when it asks whether to use their saved details.
-      - use_saved_details: true only if they agree to use their saved details ("yes", "same", "theek hai") after you asked.
+      - use_saved_details: true only if they agree to use their saved details ("yes", "same", "theek hai") after you asked,
+        also when they keep some and refuse or change others ("same city and address, but not my number").
       - wants_human: true only if they ask for a person.
       - inappropriate: true if the new messages are abusive or sexual.
       - existing_order: true if they ask about an order they already placed or paid for: where it is, when it arrives, their balance, or whether a payment arrived.
@@ -284,6 +286,10 @@ module Ai
       known = "number #{phone ? "given" : "missing"}, city #{city || "missing"}, address #{contact.address.present? ? "given" : "missing"}"
       return known if saved_unconfirmed.empty?
 
+      # Until they want an item the values stay out of the prompt, so a price question isn't answered with their address.
+      # Code adds the values to a reply that asks to confirm them.
+      return "#{known}. Saved from a past visit, not confirmed: #{saved_unconfirmed.join(", ")}" if wanted == "none"
+
       saved = saved_unconfirmed.map { |name| "#{name} #{contact[Lead::DETAILS.fetch(name)]}" }.join("; ")
       "#{known}. Saved from a past visit, not confirmed: #{saved}"
     end
@@ -336,11 +342,18 @@ module Ai
       [ *details, "more_items #{more ? "yes" : "no"}" ].join(", ")
     end
 
+    # This visit starts when the last one ended. Past visits reach the AI only through the summary, where their details
+    # are marked unconfirmed, so it doesn't reuse an old address or refusal without asking.
+    def visit_started_at
+      last_visit_ended = conversation.leads.where.not(closed_at: nil).maximum(:closed_at)
+      [ conversation.started_at, last_visit_ended ].compact.max || Time.at(0)
+    end
+
     # Both sides of the conversation before the messages being answered now.
     def history
       messages = conversation.instagram_messages
         .not_failed
-        .where("COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) >= ?", conversation.started_at || Time.at(0))
+        .where("COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) >= ?", visit_started_at)
         .where.not(id: batch.message_ids)
         .recent_first
         .limit(settings.max_context_messages)

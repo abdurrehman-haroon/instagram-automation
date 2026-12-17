@@ -3,6 +3,17 @@ module Dms
     PRICE_TALK = /\bprices?\b|\bpriced\b|\bcosts?\b|\brupees?\b|£|\bqeemat\b|\bkeemat\b|قیمت/i
     # A sentence that also says how long delivery takes is kept: that part of the answer is not in the price reply.
     DELIVERY_TIME = /\b(?:days?|weeks?|din|hafte|hafton)\b|دن|ہفتے/i
+    # How a reply asks about the details saved from a past visit.
+    SAVED_DETAILS_WORDS = /\b(?:saved|last time|previous|pichli|pichhli|pehle wali)\b|پچھلی/i
+    SAME_WORDS = /\b(?:same|yes|yeah|haan|han|ji|wahi|wohi|theek|thik|sahi)\b|وہی|ہاں|ٹھیک/i
+    CHANGE_WORDS = /\b(?:different|change\w*|new|update\w*|badal\w*|naya|nayi|alag|not the same)\b|بدل|نیا|نئی|الگ/i
+    # How a reply promises that the team will be in touch.
+    TEAM_PROMISE = /\b(?:team|reach out|contact you|get back|raabta)\b|ٹیم|رابطہ/i
+    ORDER_QUESTION = {
+      "english" => "Would you like to order it?",
+      "roman_urdu" => "Kya aap isay order karna chahenge?",
+      "urdu" => "کیا آپ اسے آرڈر کرنا چاہیں گے؟"
+    }.freeze
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
     # Newer messages restart the turn this many times; then a reply is sent so a fast typer still gets an answer.
@@ -176,11 +187,28 @@ module Dms
       phone_given = draft.details["phone_number"].present?
       given = sync_contact_details!(details: draft.details, facts: facts)
       lead = draft.not_a_lead ? conversation.open_lead : draft.items.record!(facts: facts, phone_given: phone_given)
+      # Asked twice already: the model sometimes asks a third time though may_ask says no. The question is dropped,
+      # so the detail is settled and the team takes over.
+      over_asked = asked_too_often?(facts["asked"], draft.state)
+      facts["asked"] = "none" if over_asked
+      # The model sometimes asks again, in the same reply, for the detail they just refused: that sentence is dropped.
+      asked_refused = Workflow::FactsCheck::ASKED_WORDS.key?(facts["refused"])
+      facts["asked"] = "none" if asked_refused && facts["asked"] == facts["refused"]
+      # The model sometimes asks to confirm the saved details after a mere price question: that question is dropped.
+      early_confirm = facts["asked"] == "confirm" && (lead.nil? || lead.customer_items.none?(&:wants?))
+      facts["asked"] = "none" if early_confirm
       # Details given in this visit count for it; saved ones only once they say "same as last time".
       if lead
-        given += lead.unconfirmed_details(contact) if facts["use_saved_details"]
+        facts["use_saved_details"] = true if said_same?(draft)
+        # "Same as last time" keeps every saved detail except one they refuse now.
+        refused_now = [ *draft.state["refused"], facts["refused"] ].compact - [ "none" ]
+        given += lead.unconfirmed_details(contact, refused_now) if facts["use_saved_details"]
         lead.confirm_details!(given)
       end
+      # Saved details still unconfirmed for a wanted item, and the reply asks nothing: the model sometimes says the team
+      # will be in touch here, though nothing has reached the team. Ask about the rest instead.
+      confirm_rest = confirm_rest?(draft, lead: lead, contact: contact, facts: facts)
+      facts["asked"] = "confirm" if confirm_rest
       new_state = Workflow::StateResolver.new(current_state: draft.state, details: draft.details, facts: facts, lead: lead, contact: contact).call
       lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state)))
       before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
@@ -201,6 +229,10 @@ module Dms
       end
 
       reply_text = Workflow::ReplyGuardrails.new(reply_text: draft.reply["reply_text"], approved_text: draft.approved_text).call
+      reply_text = without_question_about(reply_text, refused: facts["refused"]) if asked_refused
+      reply_text = without_question_about(reply_text, refused: over_asked) if over_asked
+      reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
+      reply_text = early_confirm ? without_confirm_question(reply_text, language: facts["language"]) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
       # The prices from their links go first, exactly as the websites show them.
       price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
       if price_reply
@@ -231,6 +263,65 @@ module Dms
       book_follow_up!(state: new_state, lead: lead) unless draft.not_a_lead
       ActiveRecord.after_all_transactions_commit { Instagram::ChatSummaryJob.perform_later(conversation.id) }
       Result.new(status: :processed, last_message_id: batch.last_message_id)
+    end
+
+    # A reply asking whether to use the saved details lists them, exactly as saved, unless it already shows them all.
+    def with_saved_details(reply_text, facts:, lead:, state:, contact:)
+      return reply_text unless facts["asked"] == "confirm"
+
+      names = (lead || Lead.new).unconfirmed_details(contact, Workflow::StateResolver.settled(state))
+      return reply_text if names.all? { |name| reply_text.include?(contact[Lead::DETAILS.fetch(name)].to_s) }
+
+      [ reply_text, Dms::QuickReplyAction.saved_lines(contact: contact, names: names, language: facts["language"]) ].compact_blank.join("\n")
+    end
+
+    def confirm_rest?(draft, lead:, contact:, facts:)
+      return false if lead.nil? || draft.not_a_lead || draft.reply.dig("llm_metadata", "quick_reply_action")
+      return false unless facts["asked"].to_s.in?([ "", "none" ]) && !facts["use_saved_details"] && lead.customer_items.any?(&:wants?)
+
+      state = draft.state
+      return false if Array(state["refused"]).include?("confirm") || state.dig("ask_counts", "confirm").to_i >= Ai::ReplyComposer::MAX_ASKS
+
+      lead.unconfirmed_details(contact, Workflow::StateResolver.settled(state)).any?
+    end
+
+    # Drops a promise that the team will be in touch, and asks about the saved details still unconfirmed.
+    # Right after the question about the saved details, "same" or "yes" without asking to change one means use them.
+    # The model sometimes misses it when they also refuse a detail ("same city and address, but not my number").
+    def said_same?(draft)
+      return false unless draft.state["last_asked"] == "confirm"
+
+      text = customer_text(draft.batch)
+      text.match?(SAME_WORDS) && !text.match?(CHANGE_WORDS)
+    end
+
+    # The detail the reply asks for, if it was already asked as often as allowed.
+    def asked_too_often?(asked, state)
+      return unless Workflow::StateResolver::COUNTED_ASKS.include?(asked) && asked != "more_items"
+
+      asked if state.dig("ask_counts", asked).to_i >= Ai::ReplyComposer::MAX_ASKS
+    end
+
+    # Drops what the reply says about a detail they refused in these messages, such as asking for it after all.
+    def without_question_about(reply_text, refused:)
+      words = refused == "confirm" ? SAVED_DETAILS_WORDS : Workflow::FactsCheck::ASKED_WORDS.fetch(refused)
+      kept = reply_text.split(/(?<=[.!?؟])\s+/).reject { |sentence| sentence.match?(words) }
+      kept.join(" ").presence || reply_text
+    end
+
+    # "Your other details" once one was given in this visit, else the usual question.
+    def ask_to_confirm_rest(reply_text, language:, some_given:)
+      kept = reply_text.split(/(?<=[.!?؟])\s+/).reject { |sentence| sentence.match?(TEAM_PROMISE) }
+      replies = Dms::QuickReplyAction::REPLIES
+      texts = replies.fetch(language.to_s, replies["english"])
+      question = some_given ? texts["confirm_rest"] : texts["confirm"].sub(/\A\S+!\s*/, "")
+      [ *kept, question ].join(" ")
+    end
+
+    # Swaps the question about the saved details for asking whether they'd like to order it.
+    def without_confirm_question(reply_text, language:)
+      kept = reply_text.split(/(?<=[.!?؟])\s+/).reject { |sentence| sentence.match?(SAVED_DETAILS_WORDS) }
+      [ *kept, ORDER_QUESTION.fetch(language.to_s, ORDER_QUESTION["english"]) ].join(" ")
     end
 
     def business_content

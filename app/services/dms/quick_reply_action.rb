@@ -12,7 +12,8 @@ module Dms
         "question" => "Sure, what would you like to know?",
         "confirm" => "Great! Should we use your details from last time?",
         "type_city" => "Sure, please type your city.",
-        "new_details" => "No problem! Please send the details that changed."
+        "new_details" => "No problem! Please send the details that changed.",
+        "confirm_rest" => "Should we use your other details from last time?"
       },
       "roman_urdu" => {
         "phone_and_city" => "Zabardast! Apna WhatsApp number aur shehar bhej dein, hamari team price aur delivery confirm kar degi.",
@@ -24,7 +25,8 @@ module Dms
         "question" => "Zaroor, aap kya poochna chahte hain?",
         "confirm" => "Zabardast! Kya pichli dafa wali details use karein?",
         "type_city" => "Zaroor, apna shehar likh dein.",
-        "new_details" => "Koi baat nahi! Jo details badli hain woh bhej dein."
+        "new_details" => "Koi baat nahi! Jo details badli hain woh bhej dein.",
+        "confirm_rest" => "Kya baqi details pichli dafa wali use karein?"
       },
       "urdu" => {
         "phone_and_city" => "بہت خوب! اپنا واٹس ایپ نمبر اور شہر بھیج دیں، ہماری ٹیم قیمت اور ڈیلیوری کنفرم کر دے گی۔",
@@ -36,7 +38,8 @@ module Dms
         "question" => "ضرور، آپ کیا پوچھنا چاہتے ہیں؟",
         "confirm" => "بہت خوب! کیا پچھلی بار والی تفصیلات استعمال کریں؟",
         "type_city" => "ضرور، اپنا شہر لکھ دیں۔",
-        "new_details" => "کوئی بات نہیں! جو تفصیلات بدلی ہیں وہ بھیج دیں۔"
+        "new_details" => "کوئی بات نہیں! جو تفصیلات بدلی ہیں وہ بھیج دیں۔",
+        "confirm_rest" => "کیا باقی تفصیلات پچھلی بار والی استعمال کریں؟"
       }
     }.freeze
     # What each reply asks the customer for, as the AI would report it.
@@ -50,6 +53,12 @@ module Dms
     }.freeze
     # Buttons answered with a fixed reply of their own, whatever is still missing.
     FIXED_KEYS = { "has_question" => "question", "type_city" => "type_city", "change_details" => "new_details" }.freeze
+
+    # The saved details listed under "same as last time?", one per line, exactly as saved.
+    def self.saved_lines(contact:, names:, language:)
+      labels = DETAIL_LABELS.fetch(language.to_s, DETAIL_LABELS["english"])
+      names.map { |name| "#{labels.fetch(name)}: #{contact[Lead::DETAILS.fetch(name)]}" }.join("\n")
+    end
 
     # The button tapped in this batch, if the batch is only that tap and the button answers without the AI.
     def self.button_for(batch)
@@ -78,7 +87,6 @@ module Dms
       key = FIXED_KEYS[button.action] || next_step(city_given: facts["city"].present?)
       facts["asked"] = ASKED_FOR.fetch(key, "none")
       text = button.reply_text_for(language) || REPLIES.dig(language, key)
-      text = [ text, saved_lines ].join("\n") if key == "confirm"
 
       {
         "reply_text" => text,
@@ -116,11 +124,6 @@ module Dms
 
       settled = Workflow::StateResolver.settled(state)
       (lead || Lead.new).unconfirmed_details(contact, settled)
-    end
-
-    def saved_lines
-      labels = DETAIL_LABELS.fetch(language)
-      unconfirmed.map { |name| "#{labels.fetch(name)}: #{contact[Lead::DETAILS.fetch(name)]}" }.join("\n")
     end
 
     def may_ask?(detail)
