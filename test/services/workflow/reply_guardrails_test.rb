@@ -35,6 +35,13 @@ module Workflow
       assert_equal "Our team will confirm the final price.", guard(reply, approved_text: "Price: Rs 9,500")
     end
 
+    test "replaces a made-up price however it is worded" do
+      assert_equal "Our team will confirm the final price. Would you like to order it?",
+        guard("The ribbed knit sweater is priced at Rs 4,200. Would you like to order it?")
+      assert_equal "Our team will confirm the final price.", guard("It costs Rs 4,200.")
+      assert_equal "It costs Rs 8,700.", guard("It costs Rs 8,700.", approved_text: "Price: Rs 8,700")
+    end
+
     test "replaces a whole sentence with an unsafe claim, once" do
       assert_equal "Yes! Our team can share the sourcing details. Which item do you like?",
         guard("Yes! All our items are 100% authentic from the UK. Which item do you like?")

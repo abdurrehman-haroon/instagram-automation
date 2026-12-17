@@ -196,9 +196,10 @@ module Dms
       # The model sometimes asks again, in the same reply, for the detail they just refused: that sentence is dropped.
       asked_refused = Workflow::FactsCheck::ASKED_WORDS.key?(facts["refused"])
       facts["asked"] = "none" if asked_refused && facts["asked"] == facts["refused"]
-      # The model sometimes asks to confirm the saved details after a mere price question: that question is dropped.
-      early_confirm = facts["asked"] == "confirm" && (lead.nil? || lead.customer_items.none?(&:wants?))
-      facts["asked"] = "none" if early_confirm
+      # The model sometimes asks for the number or address, or to confirm the saved details, after a mere price or
+      # payment question, before any item is wanted: that question is dropped. The city may be asked for a delivery question.
+      early_ask = facts["asked"].in?(%w[phone address confirm]) && (lead.nil? || lead.customer_items.none?(&:wants?)) && facts["asked"]
+      facts["asked"] = "none" if early_ask
       # Details given in this visit count for it; saved ones only once they say "same as last time".
       if lead
         facts["use_saved_details"] = true if said_same?(draft)
@@ -237,7 +238,7 @@ module Dms
       reply_text = without_question_about(reply_text, refused: facts["refused"]) if asked_refused
       reply_text = without_question_about(reply_text, refused: over_asked) if over_asked
       reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
-      reply_text = early_confirm ? without_confirm_question(reply_text, language: facts["language"]) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
+      reply_text = early_ask ? without_early_ask(reply_text, asked: early_ask, language: facts["language"]) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
       # The prices from their links go first, exactly as the websites show them.
       price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
       if price_reply
@@ -333,9 +334,15 @@ module Dms
       [ *kept, question ].join(" ")
     end
 
-    # Swaps the question about the saved details for asking whether they'd like to order it.
-    def without_confirm_question(reply_text, language:)
-      kept = reply_text.split(/(?<=[.!?؟])\s+/).reject { |sentence| sentence.match?(SAVED_DETAILS_WORDS) }
+    # Drops a question asked before any item is wanted: about the saved details, or one asking for a detail.
+    # If no other question is left, asks whether they'd like to order it.
+    def without_early_ask(reply_text, asked:, language:)
+      detail_words = Regexp.union(Workflow::FactsCheck::ASKED_WORDS.fetch_values("phone", "address"))
+      kept = reply_text.split(/(?<=[.!?؟])\s+/).reject do |sentence|
+        asked == "confirm" ? sentence.match?(SAVED_DETAILS_WORDS) : sentence.match?(detail_words) && sentence.match?(/[?؟]\z/)
+      end
+      return kept.join(" ") if kept.any? { |sentence| sentence.match?(/[?؟]\z/) }
+
       [ *kept, ORDER_QUESTION.fetch(language.to_s, ORDER_QUESTION["english"]) ].join(" ")
     end
 

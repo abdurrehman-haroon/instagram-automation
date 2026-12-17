@@ -338,6 +338,27 @@ module Dms
       assert_empty conversation.ask_counts
     end
 
+    test "asking for the number after a question, before any item is wanted, is dropped" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "do you have this in blue?")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Thanks for asking! Could you share your WhatsApp number, please?",
+          "facts" => { "asked" => "phone", "wants_to_buy" => "unclear", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_equal "Thanks for asking! Would you like to order it?", reply.split("\n\n").first
+      assert_nil conversation.reload.last_asked
+      assert_empty conversation.ask_counts
+    end
+
     test "after a changed address, the other saved details are asked about instead of promising the team" do
       load Rails.root.join("db/seeds/dm_quick_replies.rb")
       conversation = create_conversation!
@@ -423,7 +444,7 @@ module Dms
     test "asking for the phone books one follow-up, and a refusal books none" do
       conversation = create_conversation!
 
-      run_turn(conversation, "I want the red bag", facts: { "product_reference" => "red bag", "wants_to_buy" => "yes", "asked" => "phone" })
+      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "phone" })
       assert_enqueued_with(job: Instagram::FollowUpJob, args: [ conversation.id, conversation.instagram_messages.maximum(:id) ])
       assert_equal 1, conversation.reload.ask_counts["phone"]
 

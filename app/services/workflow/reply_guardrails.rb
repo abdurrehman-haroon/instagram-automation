@@ -4,7 +4,8 @@ module Workflow
 
     AVAILABILITY_REPLACEMENT = "Our team will confirm if it is available.".freeze
     GUARANTEED_AUTHENTIC = /\b(?:100%|guaranteed)\s+(authentic|original|genuine)\b/i
-    PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+/i
+    # "The price is Rs 4,200", "it is priced at Rs 4,200", "it costs Rs 4,200".
+    PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+|\b(?:priced|costs?)\b[^.?!]*\d[^.?!]*/i
     # A sentence with one of these claims is replaced whole, because cutting out only the claim leaves broken text.
     UNSAFE_CLAIMS = [
       [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, AVAILABILITY_REPLACEMENT ],

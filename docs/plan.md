@@ -143,6 +143,8 @@ Nothing right now.
 
 **Resolution (2026-12-17):** done as above. A new eval chat checks that a delivery question doesn't name a saved city.
 
+Found in the third live DM test (2026-12-17): the AI asked for the WhatsApp number after payment questions with no item wanted, so the code now drops an early number, address or confirm question. A made-up "priced at Rs 4,200" for a post with no price got past the price rule, which now also catches "priced" and "costs".
+
 ### 16. Confirm saved details, and button follow-ups
 
 **Status:** done

@@ -43,7 +43,7 @@ Items from the customer's past visits are listed for the AI after this visit's i
 
 When the bot has asked for a phone number or city, or a product came up, it books one follow-up (`Instagram::FollowUpJob`) for 2 or 4 hours later. It is a fixed message in the customer's language, sent only if nobody has written since, there was no refusal or handoff, it is outside the quiet hours and Meta's 24-hour window is still open.
 
-The bot asks for each detail at most twice and never after a refusal. A detail asked twice is left to the team only once the customer's next message doesn't give it, so the team is never handed a lead while the bot is still asking for its city. The bot asks for details only once the customer wants an item; a price question alone is answered and followed by "would you like to order it?". When a reply has more than one question, it ends after the first. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
+The bot asks for each detail at most twice and never after a refusal. A detail asked twice is left to the team only once the customer's next message doesn't give it, so the team is never handed a lead while the bot is still asking for its city. The bot asks for details only once the customer wants an item; a price question alone is answered and followed by "would you like to order it?". If the AI asks for the number or address (or to confirm saved details) before any item is wanted, the code drops that question. The city may still be asked, for a delivery question. When a reply has more than one question, it ends after the first. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
 
 ### Message types
 
@@ -77,6 +77,8 @@ The settings also name another of the business's Instagram pages and its topics,
 When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again.
 
 When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI the item, size, colour and price lines, such as `Price: Rs 8,700`. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price. When the shared post gives no price, the guardrails replace any sentence saying the post shows one with "Our team will send you the price."
+
+Any other price ("the price is…", "priced at…", "it costs…" with an amount the business didn't write) is replaced with "Our team will confirm the final price."
 
 `Workflow::ReplyGuardrails` also replaces a sentence naming a way to pay (cash on delivery, JazzCash, Easypaisa, card or instalments) that the business notes for this reply don't mention, with "Our team will confirm the payment options."
 
