@@ -23,6 +23,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
+| 15 | [Button fixes from the live DM test](#15-button-fixes-from-the-live-dm-test) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
 | 8 | [Cleanup pass](#8-cleanup-pass) | done |
@@ -123,6 +124,22 @@ Nothing right now.
 ---
 
 ## Done
+
+### 15. Button fixes from the live DM test
+
+**Status:** done
+
+**Goal:** the quick reply buttons show at the right moments and every path through them reaches the team correctly, checked in real DMs.
+
+**Resolution (2026-12-17):**
+
+- A typed phone number arrives as a contact card. `Workflow::Contacts::SharedContentExtractor` no longer reads it as a shared post, and `Dms::QuickReplyPicker` counts only posts, stories, ads and links as products, so no "I want this" after a number.
+- Ordering an item from a past visit again: `Leads::TurnItems` numbers past items for the AI and copies one into the new lead when the customer's words point to it. The prompt only promises that the team will contact them when an item is wanted.
+- The AI asks for details only once the customer wants an item, and the product buttons come before the city buttons until then. `Workflow::FactsCheck` drops an "asked" the reply never mentions.
+- `Workflow::ReplyGuardrails` ends a reply after its first question instead of adding a generic line.
+- A detail asked twice is settled only after the customer's next message (`Workflow::StateResolver.settled`). Before, the team was emailed in the same turn the bot asked for the city again.
+- Boots, John Lewis, Selfridges, Harrods and Marks & Spencer refuse to be read, so the bigger `.com` UK shops are now in the UK allowlist and get the screenshot request.
+- `script/dm_eval.rb` no longer sets a password on the account, which moved to `users`. A new eval chat checks that a price question about a link doesn't ask for the number.
 
 ### 6. Custom order price in pounds
 

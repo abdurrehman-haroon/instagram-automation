@@ -26,6 +26,14 @@ module Workflow
         assert_includes items.first.fetch("source_attachment_types"), "template"
       end
 
+      test "a contact card, which a typed phone number becomes, is not a shared post" do
+        items = SharedContentExtractor.new.call(
+          message_payload: { "attachments" => [ { "type" => "template", "payload" => { "generic" => { "elements" => [ {} ] } } } ] }
+        )
+
+        assert_empty items
+      end
+
       test "a message that starts from an ad carries the ad's title" do
         items = SharedContentExtractor.new.call(
           message_payload: {

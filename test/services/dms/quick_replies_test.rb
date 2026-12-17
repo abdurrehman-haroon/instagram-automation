@@ -22,6 +22,24 @@ module Dms
       assert_nil reply.payload["quick_replies"]
     end
 
+    test "a product shared while the reply asks for their number still gets the product buttons" do
+      reply = run_turn(@conversation, "price?", payload: shared_post, facts: { "asked" => "phone" })
+
+      assert_equal [ "I want this", "I have a question" ], reply.payload["quick_replies"].pluck("title")
+    end
+
+    test "the product buttons come before the cities until the customer wants the item" do
+      reply = run_turn(@conversation, "price?", payload: shared_post, facts: { "asked" => "city" })
+
+      assert_equal [ "I want this", "I have a question" ], reply.payload["quick_replies"].pluck("title")
+    end
+
+    test "a reply to a message is not a product" do
+      reply = run_turn(@conversation, "ok", payload: { "shared_content" => [ { "content_type" => "reply", "media_id" => "m-1" } ] })
+
+      assert_nil reply.payload["quick_replies"]
+    end
+
     test "asking for the city shows the cities, and never after a refusal" do
       reply = run_turn(@conversation, "my number is 03000000000", facts: { "asked" => "city" })
       assert_includes reply.payload["quick_replies"].pluck("title"), "Lahore"
@@ -97,7 +115,9 @@ module Dms
     def run_turn(conversation, text, payload: {}, facts: {})
       inbound = create_dm!(conversation.reload, :customer, text, payload: payload)
       composer = Object.new
-      composer.define_singleton_method(:call) { { "reply_text" => "Sure!", "facts" => facts, "llm_metadata" => {} } }
+      # A reply that asks for a detail names it.
+      reply_text = facts["asked"] ? "Sure! What is your #{facts["asked"]}?" : "Sure!"
+      composer.define_singleton_method(:call) { { "reply_text" => reply_text, "facts" => facts, "llm_metadata" => {} } }
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
         Ai::ReplyComposer.stub(:new, ->(**) { composer }) do

@@ -11,6 +11,9 @@ module Workflow
 
           payload = attachment["payload"] || {}
           media_id = payload["ig_post_media_id"].presence || payload["media_id"].presence
+          # A typed phone number comes as a contact card: a template with no post in it.
+          next if media_id.nil? && payload["url"].blank? && payload["title"].blank?
+
           group_key = media_id.presence || "attachment_#{index}"
           item = grouped[group_key] ||= {
             "content_type" => "post",

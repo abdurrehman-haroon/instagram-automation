@@ -54,6 +54,10 @@ module Workflow
       ].each { |reply| assert_equal reply, guard(reply) }
     end
 
+    test "a reply with two questions ends after the first" do
+      assert_equal "It is £55. Would you like to order it?", guard("It is £55. Would you like to order it? What is your number?")
+    end
+
     test "drops whole sentences from a long reply" do
       answer = "Quotes are based on the item price, weight, air shipping, customs duty and distribution costs, " \
         "and delivery charges to your local station are added on top of that. "

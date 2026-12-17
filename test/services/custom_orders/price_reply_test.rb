@@ -23,6 +23,12 @@ module CustomOrders
       assert_includes reply, "I couldn't read the price on the amazon.co.uk link. Please send a screenshot that shows the price."
     end
 
+    test "the big UK shops on .com addresses, which refuse to be read, get the screenshot request" do
+      reply = PriceReply.new(prices: [ { "link" => "https://www.johnlewis.com/scarf/p1", "found" => false } ], language: "english").call
+
+      assert_equal "I couldn't read the price on the johnlewis.com link. Please send a screenshot that shows the price.", reply
+    end
+
     test "an unread link from a site not known to be in the UK is left to the AI" do
       assert_nil PriceReply.new(prices: [ { "link" => "https://shop.example.com/shoes", "found" => false } ], language: "english").call
     end

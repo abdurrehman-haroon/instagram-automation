@@ -585,7 +585,9 @@ module Dms
     def run_turn(conversation, text, facts: {}, payload: {})
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: text, payload: payload)
       composer = Object.new
-      composer.define_singleton_method(:call) { { "reply_text" => "Sure!", "facts" => facts, "llm_metadata" => {} } }
+      # A reply that asks for a detail names it.
+      reply_text = facts["asked"] ? "Sure! What is your #{facts["asked"]}?" : "Sure!"
+      composer.define_singleton_method(:call) { { "reply_text" => reply_text, "facts" => facts, "llm_metadata" => {} } }
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
         Ai::ReplyComposer.stub(:new, ->(**) { composer }) do

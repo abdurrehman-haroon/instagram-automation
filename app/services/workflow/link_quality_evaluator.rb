@@ -8,6 +8,10 @@ module Workflow
       forbiddenplanet.com
       clubhousegolf.co.uk
       global.kurtgeiger.com
+      johnlewis.com
+      selfridges.com
+      harrods.com
+      marksandspencer.com
     ].freeze
 
     # Any .co.uk site, or one of the UK shops on .com addresses we know.

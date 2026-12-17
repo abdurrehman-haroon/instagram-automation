@@ -2,8 +2,9 @@ module Leads
   # The items of the chat's open lead, plus the new ones in the messages being answered.
   #
   # Links and shared posts in these messages are numbered before the AI is called, so it can say which item each
-  # message is about. One more number is kept for an item the AI finds in a photo or a description. After the AI
-  # has answered, record! saves the new items and what the customer wants or declined.
+  # message is about. One more number is kept for an item the AI finds in a photo or a description, and the items
+  # from earlier visits come after it, so the customer can order one again. After the AI has answered, record!
+  # saves the new items and what the customer wants or declined.
   class TurnItems
     Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :description, :message, keyword_init: true)
 
@@ -11,6 +12,10 @@ module Leads
     SHARED_TYPES = %w[post story ad].freeze
     ORDER_TYPE_TEXT = { "custom" => "custom order from a UK website", "in_stock" => "in stock (our post)", "unknown" => "order type unknown" }.freeze
     EARLIER_ITEMS = 8
+    # "The same one", "like last time": a past item asked for again without its name.
+    AGAIN = /\b(?:again|same|last time|before|previous|pehle|pichl\w*|dobara|wahi|wohi)\b|دوبارہ|وہی|پہلے/i
+    # Words in a label or link that never name an item.
+    NOT_A_NAME = %w[www com http https html the and for with our post item].freeze
 
     attr_reader :lead
 
@@ -60,20 +65,31 @@ module Leads
     end
 
     def earlier_lines
-      earlier_items = contact.customer_items.where.not(lead_id: lead&.id).or(contact.customer_items.where(lead_id: nil))
-      earlier_items.newest_first.limit(EARLIER_ITEMS).map do |item|
-        "- #{item.label}#{" #{item.price_text}" if item.price}: #{item.status}, #{item.created_at.to_date.to_fs(:long)}"
+      earlier.map do |number, item|
+        "#{number}. #{item.label}#{" #{item.price_text}" if item.price}: #{item.status}, #{item.created_at.to_date.to_fs(:long)}"
+      end
+    end
+
+    # Items from past visits, numbered after the spare number.
+    def earlier
+      @earlier ||= begin
+        items = contact.customer_items.where.not(lead_id: lead&.id).or(contact.customer_items.where(lead_id: nil))
+        items.newest_first.limit(EARLIER_ITEMS).each_with_index.to_h { |item, index| [ spare_number + 1 + index, item ] }
       end
     end
 
     # Saves the new items and the customer's choices. Opens a lead once there is an item or a number to follow up.
     def record!(facts:, phone_given:)
       found = found_items(facts)
-      return lead if found.empty? && existing.empty? && !phone_given
+      # The model sometimes picks a past item the customer never mentioned, so their words must point to it.
+      again = facts["wants_items"].to_a.filter_map { |number| earlier[number] }.select { |item| asked_again?(item) }
+      return lead if found.empty? && again.empty? && existing.empty? && !phone_given
 
       @lead ||= conversation.open_lead!
       created = found.map { |item| create_item(item) }
       items = (existing + created).index_by(&:number)
+      # An item from a past visit they want again joins this visit, under the number the AI used for it.
+      again.each { |item| items[earlier.key(item)] = existing_copy(item) || copy_item(item) }
 
       wants = facts["wants_items"].to_a.filter_map { |number| items[number] }
       declined = facts["declined_items"].to_a.filter_map { |number| items[number] }
@@ -159,6 +175,29 @@ module Leads
         number: item.number, source: item.source, order_type: item.order_type, name: item.name, url: item.url,
         media_id: item.media_id, price: decimal(item.price), currency: item.currency,
         description: item.description
+      )
+    end
+
+    def asked_again?(item)
+      # A new link from the same shop shares words with an old one, so links don't count.
+      text = Array(batch.messages).filter_map(&:customer_text).join(" ").gsub(%r{https?://\S+}, " ")
+      words = item.label.to_s.downcase.scan(/[[:alnum:]]{3,}/) - NOT_A_NAME
+      text.match?(AGAIN) || words.any? { |word| text.downcase.match?(/\b#{Regexp.escape(word)}\b/) }
+    end
+
+    def existing_copy(item)
+      existing.find do |own|
+        (item.url.present? && own.url == item.url) || (item.media_id.present? && own.media_id == item.media_id) ||
+          (item.url.blank? && item.media_id.blank? && item.name.present? && own.name.to_s.casecmp?(item.name))
+      end
+    end
+
+    def copy_item(item)
+      lead.customer_items.create!(
+        item.slice(:source, :order_type, :name, :url, :media_id, :price, :currency, :description, :variant).merge(
+          instagram_contact: contact, instagram_conversation: conversation, first_message: batch.latest_message,
+          number: lead.next_item_number
+        )
       )
     end
 

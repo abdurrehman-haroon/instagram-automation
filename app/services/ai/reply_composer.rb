@@ -29,13 +29,16 @@ module Ai
       - Never ask for something already known, or that they refused. A refusal is fine: the team can follow up in this chat.
         Accept it in a few words, then in the same reply ask for the next detail in still_needed that they did not refuse
         (a refused number means you ask for their city). Only if none is left, say the team will take it from here.
-      - Ask for phone, city or address only if may_ask allows it, and only once they want to go ahead. Ask for one or two at a time.
+      - Ask for phone, city or address only if may_ask allows it, and only once they want an item: wanted is not none, or
+        these messages say they want one. A link, post or price question alone is not wanting it: answer, then ask if they
+        would like to order it. Ask for one or two details at a time.
       - A product is a link, a shared post or story, or a clear description of an item. If unclear, ask which item they mean. A photo alone is not enough to say what it is.
       - If "our post says" gives a price, tell it when asked, and say the team will confirm it is still available.
       - Custom orders need a product link. Links from UK websites are preferred.
       - items lists what they asked about in this visit, by number, each saying whether it is a custom order from a UK website or in stock. Custom orders and in-stock items have different delivery times and return rules: give only the business_context answer for that kind. If it is unknown and it matters, ask.
       - "this" or "it" means the item they sent last, unless the history says otherwise. If it is still unclear which item they mean, ask.
-      - earlier items are from their past visits: use them to understand "the same one" or "like last time".
+      - earlier items are from their past visits: use them to understand "the same one" or "like last time". If these
+        messages ask for one of them again, by name or as "the same one", put its number in wants_items.
       - Our goal is to help them pick every item they would like. When they first want an item and may_ask has more_items yes,
         ask whether they would like anything else, before asking for their details: they can pick more from our page, or send
         a link or screenshot from any UK website for a custom order.
@@ -46,7 +49,8 @@ module Ai
       - If "our price check" was sent before your reply, it already gives the prices and says the team will send the price in rupees, or asks for a screenshot or a UK link. Don't repeat any of that or change a price. Just continue, for example ask if they want to order.
       - Ask about size or colour only if they raise it or the item clearly needs it.
       - When they want an item and still_needed is none, say the team will contact them soon to confirm the order, and that they
-        can send anything else they'd like here meanwhile. Ask no question.
+        can send anything else they'd like here meanwhile. Ask no question. Only say the team will contact them when an
+        item is wanted (in wanted, or by number in these messages); if you can't tell which item, ask.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
 
       Never
@@ -60,9 +64,9 @@ module Ai
       - language: roman_urdu means Urdu written in English letters; urdu means Urdu script.
       - new_item: when they describe an item in words that is not in items, such as "a black leather wallet", name it in a few
         words, even if they also ask whether we can get it. Otherwise null. A link, post or photo is already listed.
-      - wants_items: the numbers of the items they want to order, from items; [] if none or unclear.
+      - wants_items: the numbers of the items they want to order, from items or earlier items; [] if none or unclear.
       - declined_items: the numbers of the items they say they don't want; [] if none.
-      - wants_to_buy: yes if they say they want, need or will order an item ("I want this", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
+      - wants_to_buy: yes if they say they want, need or will order an item, or ask us to order it ("I want this", "can you order this for me?", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
       - refused: one word, phone, city, address or purchase, when these messages decline to give or do it, even if you asked
         something else, else none. purchase means they want nothing at all; turning down one item is declined_items.
       - asked: what your reply asks the customer for, else none.
@@ -239,6 +243,7 @@ module Ai
         customer: #{customer_known}
         refused: #{Array(state["refused"]).join(", ").presence || "nothing"}
         may_ask: #{may_ask}
+        wanted: #{wanted}
         still_needed: #{still_needed}
         other_page_topics: #{other_page_topics}
         reply_language: #{reply_language}
@@ -262,6 +267,11 @@ module Ai
 
     def contact
       conversation.instagram_contact
+    end
+
+    # The items of this visit they already said they want.
+    def wanted
+      items.existing.select(&:wants?).map(&:number).join(", ").presence || "none"
     end
 
     def customer_known

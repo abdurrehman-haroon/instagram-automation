@@ -43,6 +43,7 @@ module Workflow
 
     attr_reader :approved_text, :reply_text
 
+    # More than one question: the reply ends after the first one.
     def limit_questions(text)
       first_idx = text.index("?")
       return text unless first_idx
@@ -50,7 +51,7 @@ module Workflow
       second_idx = text.index("?", first_idx + 1)
       return text unless second_idx
 
-      "#{text[0..first_idx]} Please share one detail so I can help better."
+      text[0..first_idx]
     end
 
     # Drops whole sentences from the end, so the customer never gets a reply cut off mid-sentence.

@@ -23,6 +23,8 @@ More docs: [`docs/code.md`](docs/code.md) (stack and coding rules), [`docs/plan.
    - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
+A UK link whose page can't be read gets a request for a screenshot of the price. This covers any `.co.uk` site and the big UK shops on `.com` addresses listed in `Workflow::LinkQualityEvaluator`, such as Boots, John Lewis, Selfridges, Harrods and Marks & Spencer, which refuse automated readers. Links from other sites are left to the AI.
+
 Photos go to a separate vision model (`vision_models` in DM settings), which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
 ### When something fails
@@ -33,13 +35,15 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 ### Leads
 
-A conversation is **interested** (knows the product and wants it), **contactable** (gave a phone number) or **ready** (product, phone and city). The team is emailed once for each level. Only a ready lead or a request for a person pauses the bot.
+A conversation is **interested** (knows the product and wants it), **contactable** (gave a phone number) or **ready** (product, phone and city). The team is emailed once for each level.
+
+Items from the customer's past visits are listed for the AI after this visit's items, numbered. When the customer asks for one again, by name or as "the same one", it is copied into the new lead as wanted (`Leads::TurnItems`). The customer's words must point to it, because the model sometimes picks a past item nobody mentioned. Only a ready lead or a request for a person pauses the bot.
 
 ### Follow-ups
 
 When the bot has asked for a phone number or city, or a product came up, it books one follow-up (`Instagram::FollowUpJob`) for 2 or 4 hours later. It is a fixed message in the customer's language, sent only if nobody has written since, there was no refusal or handoff, it is outside the quiet hours and Meta's 24-hour window is still open.
 
-The bot asks for each detail at most twice and never after a refusal. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
+The bot asks for each detail at most twice and never after a refusal. A detail asked twice is left to the team only once the customer's next message doesn't give it, so the team is never handed a lead while the bot is still asking for its city. The bot asks for details only once the customer wants an item; a price question alone is answered and followed by "would you like to order it?". When a reply has more than one question, it ends after the first. After one polite answer to an abusive message, it stays quiet until a normal one arrives.
 
 ### Message types
 
@@ -47,7 +51,13 @@ Each message has a `message_type`: `text`, `button_tap`, `voice_note`, `image`, 
 
 ### Buttons
 
-Replies can carry Instagram quick-reply buttons, edited on the dashboard's Buttons page (`dm_quick_replies`). After a shared post or link the customer sees "I want this" and "I have a question"; when the bot asks for the city, the common cities. A tap is answered with a fixed reply and no AI call, except buttons whose action is `ask_ai`. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.
+Replies can carry Instagram quick-reply buttons, edited on the dashboard's Buttons page (`dm_quick_replies`). `Dms::QuickReplyPicker` chooses them:
+
+- After one of our posts, a story, an ad or a product link, until the customer says they want an item: "I want this" and "I have a question". These come first, even when the reply also asks for a detail.
+- When the reply asks for the city: the common cities and "Other city".
+- Nothing else: no buttons after a reply to a message, a contact card (Instagram turns a typed phone number into one) or a handoff.
+
+A tap is answered with a fixed reply and no AI call (`Dms::QuickReplyAction`), except buttons whose action is `ask_ai`, such as "Other city", which reach the AI as typed text. `Workflow::FactsCheck` counts a city, number or address as asked only if the reply mentions it, so a reply like "would you like to order it?" never gets the city buttons. `db/seeds/dm_quick_replies.rb` adds the defaults without touching edited ones.
 
 ### DM settings
 

@@ -90,7 +90,33 @@ module Leads
       lead.close!
       create_dm!(@conversation, :customer, "same one in grey?")
 
-      assert_match(/- Beanie: ordered, /, turn_items.earlier_lines.join)
+      assert_match(/\A2\. Beanie: ordered, /, turn_items.earlier_lines.join)
+    end
+
+    test "an item from an earlier visit can be wanted again, and joins this visit" do
+      old_lead = lead_with_items("Beanie")
+      old_lead.close!
+      create_dm!(@conversation, :customer, "I want the beanie again")
+      items = turn_items
+
+      assert_equal [ "2. Beanie" ], items.earlier_lines.map { |line| line.split(":").first }
+
+      lead = items.record!(facts: facts("wants_items" => [ 2 ], "wants_to_buy" => "yes"), phone_given: false)
+
+      copy = lead.customer_items.sole
+      assert_not_equal old_lead, lead
+      assert_equal [ "Beanie", "wants", 1 ], [ copy.name, copy.status, copy.number ]
+    end
+
+    test "a past item comes back only when the customer's words point to it" do
+      lead_with_items("Beanie").close!
+      create_dm!(@conversation, :customer, "House 1, Street 2, Model Town")
+
+      assert_nil turn_items.record!(facts: facts("wants_items" => [ 2 ], "wants_to_buy" => "yes"), phone_given: false)
+
+      mark_answered
+      create_dm!(@conversation, :customer, "same one as last time please")
+      assert_equal [ "Beanie" ], turn_items.record!(facts: facts("wants_items" => [ 2 ]), phone_given: false).customer_items.map(&:name)
     end
 
     private

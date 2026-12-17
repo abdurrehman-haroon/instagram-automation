@@ -8,10 +8,12 @@ module Workflow
     # Asking more often than this is nagging.
     MAX_ASKS = 2
 
-    # Details the bot stops chasing: refused, or asked twice with no answer.
+    # Details the bot stops chasing: refused, or asked twice with no answer. The reply that asks the second time
+    # still waits for that answer, so the team isn't handed a lead while the bot is asking for its city.
     def self.settled(state)
       Lead::DETAILS.keys.select do |detail|
-        Array(state["refused"]).include?(detail) || state.dig("ask_counts", detail).to_i >= MAX_ASKS
+        asked_out = state.dig("ask_counts", detail).to_i >= MAX_ASKS && state["last_asked"] != detail
+        Array(state["refused"]).include?(detail) || asked_out
       end
     end
 

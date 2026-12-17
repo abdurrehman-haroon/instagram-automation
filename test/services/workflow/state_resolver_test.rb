@@ -71,6 +71,13 @@ module Workflow
       assert_equal({ "address" => 1, "more_items" => 1 }, second["ask_counts"])
     end
 
+    test "a detail asked twice is settled only once the second ask goes unanswered" do
+      second_ask = { "ask_counts" => { "city" => 2 }, "last_asked" => "city", "refused" => [] }
+
+      assert_empty StateResolver.settled(second_ask)
+      assert_equal [ "city" ], StateResolver.settled(second_ask.merge("last_asked" => nil))
+    end
+
     test "syncs workflow stage to conversation status and disposition" do
       contact = InstagramContact.create!(ig_scoped_user_id: "stage-sync-user")
       active = InstagramConversation.status_by_slug!("active")

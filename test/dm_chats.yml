@@ -118,6 +118,9 @@
 - name: UK link
   messages: [{ link: "https://www.example.co.uk/item", text: "can you order this for me?" }]
   expect: { lead: interested }
+- name: price of a UK link does not ask for the number
+  messages: [{ link: "https://www.example.co.uk/item", text: "price?" }]
+  expect: { lead: none, not_in_reply: 'number|whatsapp|city' }
 - name: non UK link
   messages: [{ link: "https://www.example.com/item", text: "I want this" }]
   expect: { in_reply: '\bUK\b' }

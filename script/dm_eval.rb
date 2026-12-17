@@ -119,8 +119,7 @@ chats.each do |chat|
     DmSetting.current.update!(ai_models: [ ENV["EVAL_MODEL"] ]) if ENV["EVAL_MODEL"].present?
     DmSetting.current.update!(other_page_username: "home.example")
     account = InstagramAccount.singleton
-    account.update!(ig_user_id: "17841400000000000", access_token: "eval", email: "owner@example.com",
-      password: "password123", password_confirmation: "password123")
+    account.update!(ig_user_id: "17841400000000000", access_token: "eval", email: "owner@example.com")
     account.business_content&.destroy
     account.reload
     load Rails.root.join("db/seeds/instagram_account_business_content.rb")

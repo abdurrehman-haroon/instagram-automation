@@ -50,6 +50,13 @@ module Workflow
       assert_equal "none", facts["refused"], "none is a real answer here"
     end
 
+    test "a detail counts as asked only if the reply mentions it" do
+      assert_equal "none", check("price?", { "asked" => "city" }, reply: "Would you like to order it?")["asked"]
+      assert_equal "city", check("ok", { "asked" => "city" }, reply: "Which city should we deliver to?")["asked"]
+      assert_equal "phone", check("ok", { "asked" => "phone" }, reply: "Apna WhatsApp number bhej dein.")["asked"]
+      assert_equal "address", check("ok", { "asked" => "address" }, reply: "اپنا پورا ڈیلیوری ایڈریس بھیج دیں۔")["asked"]
+    end
+
     test "a photo price written only in the reply is taken from it" do
       facts = check("how much is this?", { "photo_item" => "Wool Scarf", "photo_price" => nil }, reply: "The Wool Scarf is £35.00.")
       assert_equal [ "35.00", "GBP" ], facts.values_at("photo_price", "photo_currency")

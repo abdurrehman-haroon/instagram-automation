@@ -11,6 +11,12 @@ module Workflow
     # Fields that may be empty, which models sometimes fill with the word "null" instead.
     EMPTY_WORDS = /\A(?:null|none|n\/a)?\z/i
     NULLABLE = %w[city address size photo_item photo_price photo_currency new_item image_description].freeze
+    # How a reply names the detail it asks for. The model sometimes reports asking for one its reply never mentions.
+    ASKED_WORDS = {
+      "phone" => /\b(?:number|whatsapp|nambar|phone)\b|نمبر|واٹس/i,
+      "city" => /\b(?:city|cities|shehar|sheher|shahar)\b|شہر/i,
+      "address" => /\b(?:address|pata)\b|ایڈریس|پتہ|پتا/i
+    }.freeze
     POUNDS = /£\s?(\d{1,5}(?:,\d{3})*(?:\.\d{2})?)/
     OWN_CITY = /\b(?:i live|i'm in|i am in|i'm from|i am from|my city|my address|rehta|rehti|rehte|se hoon|se hun)\b|رہتا|رہتی/i
 
@@ -23,6 +29,7 @@ module Workflow
     def call
       NULLABLE.each { |key| facts[key] = nil if facts[key].is_a?(String) && facts[key].strip.match?(EMPTY_WORDS) }
       price_from_reply
+      asked_in_reply
       return facts if text.blank?
 
       # A price or stock question is not an order, whichever field the model put its guess in.
@@ -37,6 +44,12 @@ module Workflow
     private
 
     attr_reader :facts, :reply_text, :text
+
+    # A detail counts as asked only if the reply mentions it: city buttons under "would you like to order?" make no sense.
+    def asked_in_reply
+      words = ASKED_WORDS[facts["asked"]]
+      facts["asked"] = "none" if words && !reply_text.match?(words)
+    end
 
     # The photo model named the item and wrote its price in the reply, but left photo_price empty.
     # One pound price in the reply is that price; with more than one we can't tell which.
