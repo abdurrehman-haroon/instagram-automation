@@ -1,33 +1,38 @@
-<% content_for :page_title, params[:handoff] == "1" ? "Chats you have" : "Chats" %>
+<% content_for :page_title, "Chats" %>
 <% content_for :page_description, "Every customer chat. The bot answers unless you take a chat over." %>
 
-<%= render "shared/ui/card" do %>
-  <%= form_with url: conversations_path, method: :get, local: true do %>
-    <div class="filter-grid">
-      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone", class: "input" %>
-      <label class="meta check-row"><%= check_box_tag :handoff, "1", params[:handoff] == "1" %> Only chats you have</label>
-    </div>
-    <div class="filter-actions"><%= submit_tag "Apply", class: "button primary" %></div>
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <div class="inline-flex rounded-lg bg-white p-1 ring-1 ring-ink-200">
+    <%= link_to "All", conversations_path(q: params[:q]), class: "rounded-md px-3 py-1.5 text-sm font-medium #{params[:handoff] == "1" ? "text-ink-600 hover:text-ink-900" : "bg-ink-900 text-white"}" %>
+    <%= link_to "With you", conversations_path(q: params[:q], handoff: 1), class: "rounded-md px-3 py-1.5 text-sm font-medium #{params[:handoff] == "1" ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" %>
+  </div>
+  <%= form_with url: conversations_path, method: :get, local: true, class: "flex min-w-64 flex-1 gap-2 sm:max-w-sm" do %>
+    <%= hidden_field_tag :handoff, params[:handoff] if params[:handoff] == "1" %>
+    <%= search_field_tag :q, params[:q], placeholder: "Search name, username or phone", class: "ui-input" %>
   <% end %>
-<% end %>
+</div>
 
-<div class="divider"></div>
 <% if @conversations.any? %>
-  <%= render "shared/ui/table_shell", title: "Chats" do %>
-    <table class="table">
-      <thead><tr><th>Customer</th><th>Who answers</th><th>Last message</th><th></th></tr></thead>
-      <tbody>
-        <% @conversations.each do |conversation| %>
-          <tr>
-            <td data-label="Customer"><%= conversation.instagram_contact.display_name %></td>
-            <td data-label="Who answers"><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "You" : "Bot" %></span></td>
-            <td data-label="Last message"><%= conversation.last_message_at&.to_fs(:long) || "-" %></td>
-            <td data-label="Action"><%= link_to "Open", conversation_path(conversation), class: button_class(:primary) %></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  <% end %>
+  <div class="ui-card overflow-hidden p-0">
+    <ul class="divide-y divide-ink-100">
+      <% @conversations.each do |conversation| %>
+        <% contact = conversation.instagram_contact %>
+        <li>
+          <%= link_to conversation_path(conversation), class: "flex items-center gap-4 px-5 py-3.5 hover:bg-brand-50/50" do %>
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-ink-100 text-sm font-semibold text-ink-800"><%= contact.display_name.delete("@").first.to_s.upcase %></span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium"><%= contact.display_name %></p>
+              <p class="truncate text-sm text-ink-600"><%= conversation.summary.to_s.truncate(110).presence || "No summary yet" %></p>
+            </div>
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              <span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "With you" : "Bot" %></span>
+              <span class="text-xs text-ink-400"><%= conversation.last_message_at ? "#{time_ago_in_words(conversation.last_message_at)} ago" : "–" %></span>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
 <% else %>
-  <%= render "shared/ui/empty_state", title: "No chats found" %>
+  <%= render "consumer/ui/empty", title: "No chats found" %>
 <% end %>

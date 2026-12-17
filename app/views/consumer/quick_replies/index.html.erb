@@ -1,0 +1,43 @@
+<% content_for :page_title, "Buttons" %>
+<% content_for :page_description do %>
+  Tap buttons under a bot reply. Labels can be <%= DmQuickReply::TITLE_LIMIT %> characters, and Instagram shows at most <%= DmQuickReply::MAX_SHOWN %>.
+<% end %>
+<% content_for :page_actions do %>
+  <%= button_to (@enabled ? "Turn all off" : "Turn all on"), toggle_all_quick_replies_path, method: :post, class: button_class(:secondary) %>
+  <%= link_to "New button", new_quick_reply_path, class: button_class(:primary) %>
+<% end %>
+
+<% unless @enabled %>
+  <div class="mb-4 rounded-lg bg-ink-100 px-4 py-3 text-sm text-ink-800">All buttons are off. Customers don't see any.</div>
+<% end %>
+
+<% { "product_shared" => "After a product is shared", "ask_city" => "When the bot asks for the city" }.each do |moment, heading| %>
+  <% buttons = @quick_replies.select { |button| button.moment == moment } %>
+  <section class="ui-card mb-6 p-0">
+    <h2 class="px-5 py-4 text-base font-semibold"><%= heading %></h2>
+    <% if buttons.any? %>
+      <ul class="divide-y divide-ink-100 border-t border-ink-100">
+        <% buttons.each do |button| %>
+          <li class="flex flex-wrap items-center gap-4 px-5 py-3">
+            <span class="w-6 text-sm text-ink-400"><%= button.position %></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap gap-1.5">
+                <% button.titles.values_at(*DmQuickReply::LANGUAGES).compact.each do |title| %>
+                  <span class="rounded-full bg-white px-3 py-1 text-sm ring-1 ring-brand-400/60"><%= title %></span>
+                <% end %>
+              </div>
+              <p class="mt-1 text-xs text-ink-600"><%= button.action.humanize %><%= " · #{button.value}" if button.value.present? %></p>
+            </div>
+            <span class="<%= badge_class(button.active ? :success : :muted) %>"><%= button.active ? "Shown" : "Hidden" %></span>
+            <div class="flex gap-1">
+              <%= link_to "Edit", edit_quick_reply_path(button), class: button_class(:ghost) %>
+              <%= button_to "Delete", quick_reply_path(button), method: :delete, class: "ui-btn text-red-700 hover:bg-red-50", form: { data: { turbo_confirm: "Delete this button?" } } %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="border-t border-ink-100 px-5 py-4 text-sm text-ink-600">No buttons here.</p>
+    <% end %>
+  </section>
+<% end %>

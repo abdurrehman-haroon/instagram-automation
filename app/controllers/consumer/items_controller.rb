@@ -1,6 +1,6 @@
 module Consumer
   # The team corrects an item, or marks it ordered. Items are added by the bot as customers send them.
-  class ItemsController < ApplicationController
+  class ItemsController < BaseController
     before_action :set_item
 
     def edit

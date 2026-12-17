@@ -1,0 +1,36 @@
+<div class="ui-card max-w-2xl">
+  <%= render "consumer/ui/errors", record: @quick_reply %>
+  <%= form_with model: @quick_reply, url: (@quick_reply.persisted? ? quick_reply_path(@quick_reply) : quick_replies_path), local: true do |f| %>
+    <div class="grid gap-x-4 sm:grid-cols-2">
+      <%= render "consumer/ui/field", label: "When it shows", id: "dm_quick_reply_moment" do %>
+        <%= f.select :moment, [ [ "After a product is shared", "product_shared" ], [ "When the bot asks for the city", "ask_city" ] ], {}, class: "ui-input" %>
+      <% end %>
+      <%= render "consumer/ui/field", label: "What a tap does", id: "dm_quick_reply_action" do %>
+        <%= f.select :action, [ [ "Wants the item", "wants_item" ], [ "Has a question", "has_question" ], [ "Sets the city", "set_city" ], [ "Asks the AI", "ask_ai" ] ], {}, class: "ui-input" %>
+      <% end %>
+    </div>
+    <%= render "consumer/ui/field", label: "City", id: "dm_quick_reply_value", hint: "Only for \"Sets the city\"." do %>
+      <%= f.text_field :value, class: "ui-input" %>
+    <% end %>
+    <div class="grid gap-x-4 sm:grid-cols-2">
+      <% DmQuickReply::LANGUAGES.each do |language| %>
+        <%= render "consumer/ui/field", label: "Label (#{language.humanize})", id: "dm_quick_reply_titles_#{language}" do %>
+          <%= text_field_tag "dm_quick_reply[titles][#{language}]", @quick_reply.titles[language], id: "dm_quick_reply_titles_#{language}", maxlength: DmQuickReply::TITLE_LIMIT, class: "ui-input" %>
+        <% end %>
+      <% end %>
+    </div>
+    <% DmQuickReply::LANGUAGES.each do |language| %>
+      <%= render "consumer/ui/field", label: "Reply after a tap (#{language.humanize})", id: "dm_quick_reply_reply_texts_#{language}",
+        hint: "Leave empty for the built-in reply, which asks for whatever is still missing." do %>
+        <%= text_area_tag "dm_quick_reply[reply_texts][#{language}]", @quick_reply.reply_texts[language], id: "dm_quick_reply_reply_texts_#{language}", rows: 2, class: "ui-input" %>
+      <% end %>
+    <% end %>
+    <div class="flex items-end gap-6">
+      <%= render "consumer/ui/field", label: "Order", id: "dm_quick_reply_position", class: "mb-4 w-24" do %>
+        <%= f.number_field :position, class: "ui-input" %>
+      <% end %>
+      <label class="mb-6 flex items-center gap-2 text-sm"><%= f.check_box :active, class: "size-4 accent-brand-600" %> Shown to customers</label>
+    </div>
+    <div class="flex gap-2"><%= f.submit "Save button", class: button_class(:primary) %> <%= link_to "Cancel", quick_replies_path, class: button_class(:ghost) %></div>
+  <% end %>
+</div>

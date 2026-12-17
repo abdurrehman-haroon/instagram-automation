@@ -1,28 +1,28 @@
 <%# items, and lead when the rows can be edited %>
 <% lead = local_assigns[:lead] %>
 <% if items.any? %>
-  <%= render "shared/ui/table_shell" do %>
-    <table class="table">
+  <div class="-mx-5 overflow-x-auto">
+    <table class="ui-table">
       <thead><tr><th>#</th><th>Item</th><th>Status</th><th>Price</th><th>Type</th><th>Size or colour</th><% if lead %><th></th><% end %></tr></thead>
       <tbody>
         <% items.each do |item| %>
           <tr>
-            <td data-label="#"><%= item.number %></td>
-            <td data-label="Item">
-              <strong><%= item.label.truncate(90) %></strong>
-              <% if item.url.present? %><div><%= link_to "Open link", item.url, target: "_blank", rel: "noopener" %></div><% end %>
-              <% if item.description.present? %><div class="meta">Photo: <%= item.description %></div><% end %>
+            <td class="text-ink-400"><%= item.number %></td>
+            <td class="min-w-48">
+              <p class="font-medium"><%= item.label.truncate(90) %></p>
+              <% if item.url.present? %><%= link_to "Open link ↗", item.url, target: "_blank", rel: "noopener", class: "text-xs font-medium text-brand-600 hover:underline" %><% end %>
+              <% if item.description.present? %><p class="text-xs text-ink-600">Photo: <%= item.description %></p><% end %>
             </td>
-            <td data-label="Status"><%= item_status_badge(item.status) %></td>
-            <td data-label="Price">
-              <%= item.price_text || "-" %>
-              <% if item.vat %><div class="meta">incl. £<%= format("%.2f", item.vat) %> UK VAT</div><% end %>
+            <td><%= item_status_badge(item.status) %></td>
+            <td class="whitespace-nowrap">
+              <%= item.price_text || "–" %>
+              <% if item.vat %><p class="text-xs text-ink-600">incl. £<%= format("%.2f", item.vat) %> UK VAT</p><% end %>
             </td>
-            <td data-label="Type"><%= order_type_label(item.order_type) %></td>
-            <td data-label="Size or colour" class="mobile-low"><%= item.variant.presence || "-" %></td>
+            <td class="whitespace-nowrap text-ink-600"><%= order_type_label(item.order_type) %></td>
+            <td class="text-ink-600"><%= item.variant.presence || "–" %></td>
             <% if lead %>
-              <td data-label="Actions">
-                <div class="actions-row">
+              <td>
+                <div class="flex justify-end gap-2">
                   <% unless item.status == "ordered" %>
                     <%= button_to "Mark ordered", mark_ordered_lead_item_path(lead, item), method: :patch, class: button_class(:secondary) %>
                   <% end %>
@@ -34,7 +34,7 @@
         <% end %>
       </tbody>
     </table>
-  <% end %>
+  </div>
 <% else %>
-  <p class="meta">No items yet.</p>
+  <p class="text-sm text-ink-600">No items yet.</p>
 <% end %>

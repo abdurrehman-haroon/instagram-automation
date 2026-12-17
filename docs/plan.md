@@ -21,6 +21,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
+| 14 | [New look for the pages](#14-new-look-for-the-pages) | in progress |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
 | 6 | [Custom order price in pounds](#6-custom-order-price-in-pounds) | done |
 | 7 | [Smarter, cheaper DM flow](#7-smarter-cheaper-dm-flow) | done |
@@ -33,7 +34,15 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 ## In progress
 
-Nothing right now.
+### 14. New look for the pages
+
+**Status:** in progress. The business pages are done; the admin pages wait for the owner to check them.
+
+**Goal:** a modern look, picked from three mockups: design C, a dark sidebar with one pink accent.
+
+**Done so far (2026-12-17):** the business pages (`Consumer::`) use their own layout, `layouts/consumer`, styled only with Tailwind. Shared pieces are the `ui-*` classes in `app/assets/tailwind/application.css` and the partials in `app/views/consumer/ui/`. `button_class` and `badge_class` return `ui-*` classes on these pages. The Buttons page has its own views.
+
+**Next:** move the admin pages to the same look, then delete `app/assets/stylesheets/application.css` and the `shared/ui` partials.
 
 ---
 

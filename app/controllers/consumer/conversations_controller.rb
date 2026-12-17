@@ -1,6 +1,6 @@
 module Consumer
   # Read a chat, take it over from the bot and hand it back, and correct what the AI remembers.
-  class ConversationsController < ApplicationController
+  class ConversationsController < BaseController
     before_action :set_conversation, only: %i[show take_over hand_back end_visit update_summary]
 
     def index
@@ -15,7 +15,7 @@ module Consumer
     end
 
     def show
-      @messages = @conversation.instagram_messages.recent_first.limit(200)
+      @messages = @conversation.instagram_messages.recent_first.limit(200).reverse
       @lead = @conversation.open_lead || @conversation.leads.newest_first.first
     end
 

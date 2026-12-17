@@ -1,6 +1,6 @@
 module Consumer
   # What the bot knows about the business: FAQs and policies.
-  class KnowledgeController < ApplicationController
+  class KnowledgeController < BaseController
     def show
       content = InstagramAccount.singleton.business_content
       @faqs = content&.faq_entries || []

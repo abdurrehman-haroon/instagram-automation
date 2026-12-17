@@ -1,5 +1,5 @@
 module Consumer
-  class LeadsController < ApplicationController
+  class LeadsController < BaseController
     before_action :set_lead, only: %i[show close reopen]
 
     def index

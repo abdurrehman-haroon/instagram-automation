@@ -1,30 +1,26 @@
-<% content_for :page_title, "Item ##{@item.number} of #{@lead.title}" %>
+<% content_for :page_title, "Item ##{@item.number}" %>
+<% content_for :page_description, "#{@lead.title} · #{@lead.instagram_contact.display_name}" %>
 
-<% if @item.errors.any? %>
-  <%= render "shared/ui/card" do %>
-    <ul><% @item.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
-  <% end %>
-<% end %>
-
-<%= render "shared/ui/card" do %>
+<div class="ui-card max-w-2xl">
+  <%= render "consumer/ui/errors", record: @item %>
   <%= form_with model: @item, url: lead_item_path(@lead, @item), method: :patch, local: true do |f| %>
-    <%= render "shared/ui/field", label: "Name", id: "customer_item_name" do %>
-      <%= f.text_field :name, class: "input" %>
+    <%= render "consumer/ui/field", label: "Name", id: "customer_item_name" do %>
+      <%= f.text_field :name, class: "ui-input" %>
     <% end %>
-    <div class="grid-2">
-      <%= render "shared/ui/field", label: "Status", id: "customer_item_status" do %>
-        <%= f.select :status, CustomerItem::STATUSES.map { |status| [ status.humanize, status ] }, {}, class: "select" %>
+    <div class="grid gap-x-4 sm:grid-cols-2">
+      <%= render "consumer/ui/field", label: "Status", id: "customer_item_status" do %>
+        <%= f.select :status, CustomerItem::STATUSES.map { |status| [ status.humanize, status ] }, {}, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
-        <%= f.text_field :variant, class: "input" %>
+      <%= render "consumer/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
+        <%= f.text_field :variant, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Price", id: "customer_item_price" do %>
-        <%= f.number_field :price, step: "0.01", min: 0, class: "input" %>
+      <%= render "consumer/ui/field", label: "Price", id: "customer_item_price" do %>
+        <%= f.number_field :price, step: "0.01", min: 0, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Currency", id: "customer_item_currency" do %>
-        <%= f.select :currency, CustomerItem::CURRENCIES, { include_blank: "-" }, class: "select" %>
+      <%= render "consumer/ui/field", label: "Currency", id: "customer_item_currency" do %>
+        <%= f.select :currency, CustomerItem::CURRENCIES, { include_blank: "–" }, class: "ui-input" %>
       <% end %>
     </div>
-    <p><%= f.submit "Save item", class: button_class(:primary) %> <%= link_to "Back to lead", lead_path(@lead), class: button_class(:ghost) %></p>
+    <div class="flex gap-2 pt-2"><%= f.submit "Save item", class: button_class(:primary) %> <%= link_to "Cancel", lead_path(@lead), class: button_class(:ghost) %></div>
   <% end %>
-<% end %>
+</div>

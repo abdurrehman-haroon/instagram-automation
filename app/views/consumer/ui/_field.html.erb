@@ -1,0 +1,5 @@
+<div class="<%= local_assigns[:class] || "mb-4" %>">
+  <label class="ui-label" for="<%= id %>"><%= label %></label>
+  <%= yield %>
+  <% if local_assigns[:hint].present? %><p class="ui-hint"><%= hint %></p><% end %>
+</div>

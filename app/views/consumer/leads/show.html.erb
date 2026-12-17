@@ -1,5 +1,5 @@
-<% content_for :page_title, "#{@lead.title}: #{@contact.display_name}" %>
-<% content_for :page_description, "Opened #{@lead.created_at.to_fs(:long)}" %>
+<% content_for :page_title, @contact.display_name %>
+<% content_for :page_description do %><%= @lead.title %> · opened <%= @lead.created_at.to_fs(:long) %><% end %>
 <% content_for :page_actions do %>
   <% if @lead.open? %>
     <%= button_to "Close lead", close_lead_path(@lead), method: :post, class: button_class(:secondary), form: { data: { turbo_confirm: "Close this lead? The customer's next message opens a new one." } } %>
@@ -9,37 +9,44 @@
   <%= link_to "Open chat", conversation_path(@conversation), class: button_class(:primary) %>
 <% end %>
 
-<div class="grid-2">
-  <%= render "shared/ui/card" do %>
-    <h3>Lead</h3>
-    <p><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></p>
-    <p><strong>Ready:</strong> <%= @lead.ready_at&.to_fs(:long) || "-" %></p>
-    <p><strong>Emailed to you:</strong> <%= @lead.emailed_at&.to_fs(:long) || "-" %></p>
-    <% if @conversation.refused.any? %>
-      <p><strong>Refused to give:</strong> <%= @conversation.refused.to_sentence %></p>
-    <% end %>
-  <% end %>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="space-y-6 lg:col-span-2">
+    <section class="ui-card">
+      <h2 class="ui-card-title">Items</h2>
+      <%= render "consumer/items/table", items: @lead.customer_items, lead: @lead %>
+    </section>
+    <section class="ui-card">
+      <h2 class="ui-card-title">Chat summary</h2>
+      <% if @conversation.summary.present? %>
+        <div class="space-y-2 text-sm leading-relaxed text-ink-800"><%= simple_format(@conversation.summary) %></div>
+      <% else %>
+        <p class="text-sm text-ink-600">No summary yet.</p>
+      <% end %>
+    </section>
+  </div>
 
-  <%= render "shared/ui/card" do %>
-    <h3>Customer</h3>
-    <p><strong>Name:</strong> <%= link_to @contact.display_name, customer_path(@contact) %></p>
-    <p><strong>Phone:</strong> <%= @contact.phone_number.presence || "-" %></p>
-    <p><strong>City:</strong> <%= @contact.city.presence || "-" %></p>
-    <p><strong>Address:</strong> <%= @contact.address.presence || "-" %></p>
-    <p><%= link_to "Edit customer", edit_customer_path(@contact), class: button_class(:ghost) %></p>
-  <% end %>
+  <div class="space-y-6">
+    <section class="ui-card">
+      <div class="mb-3 flex gap-2"><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></div>
+      <dl class="divide-y divide-ink-100">
+        <%= render "consumer/ui/detail", label: "Ready", value: @lead.ready_at&.to_fs(:short) %>
+        <%= render "consumer/ui/detail", label: "Emailed to you", value: @lead.emailed_at&.to_fs(:short) %>
+        <% if @conversation.refused.any? %>
+          <%= render "consumer/ui/detail", label: "Wouldn't give", value: @conversation.refused.to_sentence %>
+        <% end %>
+      </dl>
+    </section>
+    <section class="ui-card">
+      <div class="mb-2 flex items-center justify-between">
+        <h2 class="text-base font-semibold">Customer</h2>
+        <%= link_to "Edit", edit_customer_path(@contact), class: "text-sm font-medium text-brand-600 hover:underline" %>
+      </div>
+      <dl class="divide-y divide-ink-100">
+        <%= render "consumer/ui/detail", label: "Name", value: @contact.display_name %>
+        <%= render "consumer/ui/detail", label: "Phone", value: @contact.phone_number %>
+        <%= render "consumer/ui/detail", label: "City", value: @contact.city %>
+        <%= render "consumer/ui/detail", label: "Address", value: @contact.address %>
+      </dl>
+    </section>
+  </div>
 </div>
-
-<%= render "shared/ui/card" do %>
-  <h3>Items</h3>
-  <%= render "consumer/items/table", items: @lead.customer_items, lead: @lead %>
-<% end %>
-
-<%= render "shared/ui/card" do %>
-  <h3>Chat summary</h3>
-  <% if @conversation.summary.present? %>
-    <%= simple_format(@conversation.summary) %>
-  <% else %>
-    <p class="meta">No summary yet.</p>
-  <% end %>
-<% end %>

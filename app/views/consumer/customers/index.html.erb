@@ -1,33 +1,27 @@
 <% content_for :page_title, "Customers" %>
 <% content_for :page_description, "What each customer has told us, kept across visits." %>
 
-<%= render "shared/ui/card" do %>
-  <%= form_with url: customers_path, method: :get, local: true do %>
-    <div class="filter-grid">
-      <%= text_field_tag :q, params[:q], placeholder: "Search name, username, phone, city", class: "input" %>
-    </div>
-    <div class="filter-actions"><%= submit_tag "Search", class: "button primary" %></div>
-  <% end %>
+<%= form_with url: customers_path, method: :get, local: true, class: "mb-4 flex max-w-md gap-2" do %>
+  <%= search_field_tag :q, params[:q], placeholder: "Search name, username, phone or city", class: "ui-input" %>
+  <%= submit_tag "Search", class: button_class(:secondary) %>
 <% end %>
 
-<div class="divider"></div>
 <% if @customers.any? %>
-  <%= render "shared/ui/table_shell", title: "Customers" do %>
-    <table class="table">
-      <thead><tr><th>Customer</th><th>Phone</th><th>City</th><th>Last seen</th><th></th></tr></thead>
+  <div class="ui-card overflow-x-auto p-0">
+    <table class="ui-table">
+      <thead><tr><th>Customer</th><th>Phone</th><th>City</th><th>Last seen</th></tr></thead>
       <tbody>
         <% @customers.each do |customer| %>
           <tr>
-            <td data-label="Customer"><%= customer.display_name %></td>
-            <td data-label="Phone"><%= customer.phone_number.presence || "-" %></td>
-            <td data-label="City"><%= customer.city.presence || "-" %></td>
-            <td data-label="Last seen" class="mobile-low"><%= customer.last_seen_at&.to_fs(:long) || "-" %></td>
-            <td data-label="Action"><%= link_to "View", customer_path(customer), class: button_class(:primary) %></td>
+            <td class="font-medium"><%= link_to customer.display_name, customer_path(customer), class: "hover:text-brand-600" %></td>
+            <td class="whitespace-nowrap"><%= customer.phone_number.presence || "–" %></td>
+            <td><%= customer.city.presence || "–" %></td>
+            <td class="whitespace-nowrap text-ink-600"><%= customer.last_seen_at ? "#{time_ago_in_words(customer.last_seen_at)} ago" : "–" %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
-  <% end %>
+  </div>
 <% else %>
-  <%= render "shared/ui/empty_state", title: "No customers found" %>
+  <%= render "consumer/ui/empty", title: "No customers found", description: "Try another name, number or city." %>
 <% end %>

@@ -1,5 +1,5 @@
 module Consumer
-  class CustomersController < ApplicationController
+  class CustomersController < BaseController
     before_action :set_customer, only: %i[show edit update]
 
     def index
