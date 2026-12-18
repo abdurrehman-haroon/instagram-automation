@@ -20,6 +20,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 3 | [Business content answers](#3-business-content-answers) | blocked |
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
+| 20 | [Live DM retest of items 16 and 17](#20-live-dm-retest-of-items-16-and-17) | blocked |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
 | 14 | [New look for the pages](#14-new-look-for-the-pages) | done |
@@ -44,6 +45,16 @@ Nothing right now.
 ---
 
 ## Open
+
+### 20. Live DM retest of items 16 and 17
+
+**Status:** blocked, waiting for the Instagram account we send test DMs from to be recovered. Instagram locked it during the third live DM test (2026-12-17).
+
+**Detailed plan:** [plans/live-dm-retest.md](plans/live-dm-retest.md).
+
+**Goal:** check in real DMs what was so far only checked with tests and eval chats: a post with no price, a saved city in a delivery answer, a damaged item, a full order with "Yes, same", the early number fix, the price fix and the new payment answers.
+
+**Next steps:** once the account is back, run the paths in the detailed plan and report the results.
 
 ### 1. Connect the real Instagram account
 
