@@ -24,7 +24,8 @@
   expect: { lead: none, in_reply: "60", not_in_reply: "75" }
 - name: asks for cash on delivery
   messages: ["can I pay cash on delivery?"]
-  expect: { lead: none, in_reply: "10,000|10000|10k" }
+  # Every order pays an advance, so it must not sound as if small ones don't.
+  expect: { lead: none, in_reply: '(?m)(?=.*advance)(?=.*(10,000|10000|10k))', not_in_reply: '(larger|bigger|higher)[\w\s]*(orders?|amounts?),?\s+((need|require)s?\s+)?(an\s+)?advance' }
 - name: asks to pay by JazzCash
   messages: ["can I pay with jazzcash?"]
   expect: { lead: none, in_reply: "Bank of Punjab" }

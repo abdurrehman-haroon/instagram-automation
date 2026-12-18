@@ -43,8 +43,23 @@ business_content.faq_entries = [
   },
   {
     title: "Confirming an order",
-    keywords: [ "confirm", "advance", "payment", "bank", "pay", "cod", "cash on delivery", "jazzcash", "easypaisa" ],
-    answer: "To confirm an order the team needs the full delivery address and a contact number, then an advance: 50% on orders under Rs 10,000, 60% from Rs 10,000 to 30,000, and 75% above Rs 30,000. Payments go only into our official Bank of Punjab account; JazzCash, Easypaisa and other apps can transfer into it. On orders under Rs 10,000 the rest can be paid cash on delivery. Larger payments must go to the bank, because couriers charge extra on high order values."
+    keywords: [ "confirm", "order", "book" ],
+    answer: "To confirm an order the team needs the full delivery address, a contact number and the advance payment."
+  },
+  {
+    title: "Advance payment",
+    keywords: [ "advance", "payment", "pay", "how much" ],
+    answer: "Every order, small or large, needs an advance before the team places it: 50% on orders under Rs 10,000, 60% from Rs 10,000 to 30,000, and 75% above Rs 30,000."
+  },
+  {
+    title: "Cash on delivery",
+    keywords: [ "cod", "cash on delivery", "cash", "pay on delivery" ],
+    answer: "Cash on delivery is never for the whole order: the advance is always paid first. After it, the rest can be paid cash on delivery only on orders under Rs 10,000. On larger orders the rest is also paid into our Bank of Punjab account, because couriers charge extra on high order values."
+  },
+  {
+    title: "JazzCash, Easypaisa and bank transfer",
+    keywords: [ "jazzcash", "easypaisa", "bank", "transfer", "account", "sadapay", "nayapay" ],
+    answer: "Every payment goes only into our official Bank of Punjab account. You can pay by bank transfer, or send the money to that account from JazzCash, Easypaisa or another app."
   },
   {
     title: "How custom orders are shipped",
