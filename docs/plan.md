@@ -154,7 +154,7 @@ Nothing right now.
 
 Found in the third live DM test (2026-12-17): the AI asked for the WhatsApp number after payment questions with no item wanted, so the code now drops an early number, address or confirm question. A made-up "priced at Rs 4,200" for a post with no price got past the price rule, which now also catches "priced" and "costs".
 
-Also from the third live DM test (2026-12-18): the cash on delivery answer said "larger orders need an advance", as if small ones need none, and a JazzCash answer once left out the Bank of Punjab account. The one long payment FAQ is now four short ones (confirming an order, advance payment, cash on delivery, and JazzCash, Easypaisa and bank transfer), and the prompt says not to shorten a business answer so that it loses a condition. The payment eval chats passed 11 of 11 runs after the change, against 2 of 6 before.
+Also from the third live DM test (2026-12-18): the cash on delivery answer said "larger orders need an advance", as if small ones need none, and a JazzCash answer once left out the Bank of Punjab account. The one long payment FAQ is now four short ones (confirming an order, advance payment, cash on delivery, and JazzCash, Easypaisa and bank transfer), and the prompt says not to shorten a business answer so that it loses a condition. After the change all 14 runs of the cash on delivery and JazzCash chats gave a correct answer, against 2 of 6 with the long answer only reworded.
 
 ### 16. Confirm saved details, and button follow-ups
 
