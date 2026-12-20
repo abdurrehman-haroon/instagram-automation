@@ -7,6 +7,8 @@ module Dms
     SAVED_DETAILS_WORDS = /\b(?:saved|last time|previous|pichli|pichhli|pehle wali)\b|پچھلی/i
     SAME_WORDS = /\b(?:same|yes|yeah|haan|han|ji|wahi|wohi|theek|thik|sahi)\b|وہی|ہاں|ٹھیک/i
     CHANGE_WORDS = /\b(?:different|change\w*|new|update\w*|badal\w*|naya|nayi|alag|not the same)\b|بدل|نیا|نئی|الگ/i
+    # Words about confirming the order, which the order confirmation says itself.
+    CONFIRM_WORDS = /\bconfirm\w*\b|کنفرم/i
     # How a reply promises that the team will be in touch.
     TEAM_PROMISE = /\b(?:team|reach out|contact you|get back|raabta)\b|ٹیم|رابطہ/i
     ORDER_QUESTION = {
@@ -219,8 +221,9 @@ module Dms
       conversation.apply_workflow_status!
       route_to_human!(batch: batch, reason: Dms::PersonRequest::REASON) if facts["wants_human"]
       route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
-      # The team is emailed once per lead, when it has everything they need.
-      if lead&.stage == "ready" && lead.emailed_at.nil?
+      # The team is emailed once per lead, when it has everything they need, and the customer is told the order is confirmed.
+      order_confirmed = lead&.stage == "ready" && lead.emailed_at.nil?
+      if order_confirmed
         route_to_human!(batch: batch, reason: "ready_for_human_followup")
         lead.update!(emailed_at: Time.current)
       end
@@ -243,6 +246,10 @@ module Dms
       price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
       if price_reply
         reply_text = [ price_reply, without_price_talk(reply_text) ].compact_blank.join("\n\n")
+      end
+      if order_confirmed
+        confirmation = Dms::OrderConfirmedReply.new.call(language: facts["language"], items: lead.customer_items.select(&:wants?))
+        reply_text = [ answer_only(reply_text), confirmation ].compact_blank.join("\n\n")
       end
       first_ai_reply = !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
       reply_text = [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n") if first_ai_reply
@@ -459,6 +466,14 @@ module Dms
         contact.update!(changes)
       end
       Lead::DETAILS.select { |_name, field| new_values[field].present? }.keys
+    end
+
+    # Keeps the answer to anything they asked, without the bot's questions, which nobody would read once the team takes
+    # over, and without its own words about the team, which the confirmation repeats.
+    def answer_only(text)
+      text.to_s.split(/(?<=[.!?؟۔])\s+/).reject do |sentence|
+        sentence.strip.end_with?("?", "؟") || sentence.match?(TEAM_PROMISE) || sentence.match?(CONFIRM_WORDS)
+      end.join(" ")
     end
 
     def route_to_human!(batch:, reason:)

@@ -79,9 +79,13 @@ module Dms
       assert_not conversation.handoff_active?
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "House 1, Street 2, Model Town", facts: { "address" => "House 1, Street 2, Model Town" })
-        run_turn(conversation, "thanks", facts: {})
+        run_turn(conversation, "House 1, Street 2, Model Town", facts: { "address" => "House 1, Street 2, Model Town", "asked" => "address" })
       end
+      # The turn that completes the order always confirms it, whatever the AI wrote, and asks nothing more.
+      confirmation = conversation.instagram_messages.where(role: "assistant").last.content
+      assert_match(/\ASure!\n\nThank you, your order is confirmed!.*\n• red bag\n.*contact you shortly/m, confirmation)
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "thanks", facts: {}) }
 
       conversation.reload
       assert conversation.handoff_active?
@@ -107,6 +111,7 @@ module Dms
       conversation.reload
       assert conversation.handoff_active?
       assert_equal "ready", conversation.open_lead.stage
+      assert_includes conversation.instagram_messages.where(role: "assistant").last.content, "your order is confirmed"
       mail = ActionMailer::Base.deliveries.sole
       assert_includes mail.text_part.body.to_s, "phone (refused), address (refused)"
       assert_includes mail.text_part.body.to_s, "No number: reply to them in Instagram DMs."
@@ -415,7 +420,7 @@ module Dms
       lead = conversation.reload.leads.last
       assert_equal %w[city address], lead.confirmed_details
       assert_equal "ready", lead.stage
-      assert_equal "Got it, we'll keep Lahore and your address.", conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_match(/\AGot it, we'll keep Lahore and your address.\n\nThank you, your order is confirmed!/, conversation.instagram_messages.outbound_scope.order(:id).last.content)
     end
 
     test "a third question about the saved details is dropped, and the lead goes to the team" do
@@ -436,7 +441,8 @@ module Dms
         end
       end
 
-      assert_equal "You can pay by bank transfer (we'll share the details).", conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_match(/\AYou can pay by bank transfer \(we'll share the details\).\n\nThank you, your order is confirmed!/,
+        conversation.instagram_messages.outbound_scope.order(:id).last.content)
       assert_equal "ready", conversation.reload.leads.last.stage
       assert conversation.handoff_active?
     end

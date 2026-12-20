@@ -54,9 +54,9 @@ module Ai
       - When an amount depends on the city, use the one for their city; a city that business_context does not name gets the amount for all other cities.
       - If "our price check" was sent before your reply, it already gives the prices and says the team will send the price in rupees, or asks for a screenshot or a UK link. Don't repeat any of that or change a price. Just continue, for example ask if they want to order.
       - Ask about size or colour only if they raise it or the item clearly needs it.
-      - When they want an item and still_needed is none, say the team will contact them soon to confirm the order, and that they
-        can send anything else they'd like here meanwhile. Ask no question. Only say the team will contact them when an
-        item is wanted (in wanted, or by number in these messages); if you can't tell which item, ask.
+      - When they want an item and still_needed is none, the code adds the order confirmation and says the team will contact
+        them, so don't say either. Just answer anything they asked in a few words, or thank them. Ask no question. This is
+        only when an item is wanted (in wanted, or by number in these messages); if you can't tell which item, ask.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
 
       Never

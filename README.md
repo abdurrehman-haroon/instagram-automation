@@ -37,6 +37,8 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 A conversation is **interested** (knows the product and wants it), **contactable** (gave a phone number) or **ready** (product, phone and city). The team is emailed once for each level.
 
+The turn that makes a lead ready always ends with a fixed order confirmation in the customer's language (`Dms::OrderConfirmedReply`): the wanted items, one per line with colour and size, and that the team will contact them for payment and delivery. The AI's own reply is kept only as an answer to what they asked: its questions and its words about the team or confirming are dropped, since the team takes over and nobody would answer them.
+
 Items from the customer's past visits are listed for the AI after this visit's items, numbered. When the customer asks for one again, by name or as "the same one", it is copied into the new lead as wanted (`Leads::TurnItems`). The customer's words must point to it, because the model sometimes picks a past item nobody mentioned. Only a ready lead or a request for a person pauses the bot.
 
 ### Follow-ups

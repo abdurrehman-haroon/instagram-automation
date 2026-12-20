@@ -56,6 +56,8 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 Found in the first production test (2026-12-20): a post showing two products was saved as one item, so a customer asking for both got one. Fixed: each priced product in a post's caption is now its own item (`Instagram::PostCaption`, `Leads::TurnItems`).
 
+Also found then: the turn that made the lead ready asked one more question, and the handoff left it unanswered. That turn now always ends with an order confirmation (`Dms::OrderConfirmedReply`).
+
 
 ---
 
