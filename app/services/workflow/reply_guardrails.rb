@@ -6,8 +6,24 @@ module Workflow
     GUARANTEED_AUTHENTIC = /\b(?:100%|guaranteed)\s+(authentic|original|genuine)\b/i
     # "The price is Rs 4,200", "it is priced at Rs 4,200", "it costs Rs 4,200".
     PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+|\b(?:priced|costs?)\b[^.?!]*\d[^.?!]*/i
+    # "We have a range of wallets", "our best sellers are…", "we don't have wool gloves": only our posts show stock.
+    # Things done ("we have noted your order", "we have delivered over 1,500 orders") are not stock.
+    STOCK_CLAIM = /
+      \bwe\s+(?:also\s+|currently\s+|do\s+)?(?:have|carry|stock|sell)\b(?!\s+(?:\w{3,}ed|been|seen|done|sent|got|given|taken)\b)
+      |\bwe\s+(?:currently\s+)?(?:don['’]?t|do\s+not)\s+(?:have|carry|stock|sell)\b
+      |\bbest[\s\-‐‑]?sell(?:ing|ers?)\b|\b(?:a|wide|great|huge|good|nice)\s+(?:range|selection|variety|collection)\s+of\b
+    /ix
+    STOCK_REPLACEMENT = "Our in-stock items are in our posts and highlights, and we can order from UK websites.".freeze
+    # "I'll share some wallet images", "we'll send you pictures": the bot can't send any. Asking them for a photo is fine.
+    PICTURE_PROMISE = /
+      \b(?:I['’]?ll|I\s+will|we['’]?ll|we\s+will|let\s+me|I\s+can|we\s+can|I['’]?m\s+going\s+to)\b[^.?!]*
+      \b(?:send|share|show)\w*\b[^.?!]*\b(?:pictures?|pics?|photos?|images?|videos?)\b
+    /ix
+    PICTURE_REPLACEMENT = "You can see our items in our posts and highlights.".freeze
     # A sentence with one of these claims is replaced whole, because cutting out only the claim leaves broken text.
     UNSAFE_CLAIMS = [
+      [ STOCK_CLAIM, STOCK_REPLACEMENT ],
+      [ PICTURE_PROMISE, PICTURE_REPLACEMENT ],
       [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, AVAILABILITY_REPLACEMENT ],
       [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, AVAILABILITY_REPLACEMENT ],
       [ GUARANTEED_AUTHENTIC, "Our team can share the sourcing details.".freeze ],

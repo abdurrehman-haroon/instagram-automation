@@ -76,7 +76,20 @@ Every setting lives in the single `dm_settings` row, edited on the dashboard's D
 
 The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 
-When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again.
+When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again. A message that is only "update?", "any update?" or "order status" is caught without the AI and gets the same reply.
+
+The AI also reports the message's `topic`. Four topics get a fixed reply in the customer's language instead of the AI's (`Dms::TopicReply`), because the AI handled them badly:
+
+| Topic | When | Reply |
+|---|---|---|
+| `browsing` | They ask what we sell, our best sellers or to see options | Points to our posts and highlights, and UK orders. No lead. |
+| `pictures` | They ask for pictures of an item | The team will send them. The chat goes to the team. With no item yet, the browsing reply. |
+| `off_topic` | Nothing to do with the shop, such as maths or jokes | "I can only help with Faradini orders". No lead. |
+| `frustrated` | They are angry with the bot or the service | An apology, and the chat goes to the team. |
+
+Picture requests and anger are also caught in code (`TopicReply.pictures_asked?`, `TopicReply.frustrated?`), since the AI misses them. Anger counts only after the bot has replied, and not from someone whose last message was already abusive: that's a troll, who gets one polite decline and then silence.
+
+When the code drops a question for a detail asked too early and no item is known yet, it asks what they are looking for instead of "Would you like to order it?".
 
 When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI one line per item with its colour, size and price, such as `Price: Rs 8,700`.
 
@@ -84,7 +97,7 @@ A post can show several items. `Instagram::PostCaption` splits the caption into 
 
 Any other price ("the price is…", "priced at…", "it costs…" with an amount the business didn't write) is replaced with "Our team will confirm the final price."
 
-`Workflow::ReplyGuardrails` also replaces a sentence naming a way to pay (cash on delivery, JazzCash, Easypaisa, card or instalments) that the business notes for this reply don't mention, with "Our team will confirm the payment options."
+`Workflow::ReplyGuardrails` also replaces a sentence claiming stock ("we have a range of wallets", "our best sellers", "we don't have…") with a pointer to our posts, and a promise to send pictures, which the bot can't do. "We have delivered…" and other things done are kept. It also replaces a sentence naming a way to pay (cash on delivery, JazzCash, Easypaisa, card or instalments) that the business notes for this reply don't mention, with "Our team will confirm the payment options."
 
 ### Voice notes
 
@@ -100,7 +113,7 @@ Meta allows one DM per comment, within 7 days, and nothing more until the person
 
 The bot stops replying to a conversation when:
 
-- the customer asks for a person, or has given everything the team needs (the team is emailed)
+- the customer asks for a person, asks for pictures of an item, is frustrated with the bot, asks about an order they placed, or has given everything the team needs (the team is emailed)
 - an admin activates a handoff
 - someone on the team replies by hand from Instagram (no email)
 

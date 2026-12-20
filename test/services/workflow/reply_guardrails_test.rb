@@ -109,6 +109,22 @@ module Workflow
       assert_equal "Our team will confirm your delivery details.", guard("We'll call +923000000000.", withheld: withheld)
     end
 
+    test "replaces made-up stock, but not things done" do
+      [
+        "Our best‑selling items are denim jackets.", "We have a range of stylish wallets.", "We don’t have wool gloves in stock.",
+        "We do have grey wool scarves."
+      ].each do |claim|
+        assert_equal "#{ReplyGuardrails::STOCK_REPLACEMENT} Would you like one?", guard("#{claim} Would you like one?"), claim
+      end
+      assert_equal "We have delivered over 1,500 orders.", guard("We have delivered over 1,500 orders.")
+      assert_equal "Thanks, we have noted your address.", guard("Thanks, we have noted your address.")
+    end
+
+    test "replaces a promise to send pictures, but not asking them for a photo" do
+      assert_equal "#{ReplyGuardrails::PICTURE_REPLACEMENT} Let me know!", guard("Sure, I’ll share some wallet images with you right away. Let me know!")
+      assert_equal "Please send a photo that shows the price.", guard("Please send a photo that shows the price.")
+    end
+
     private
 
     def guard(text, approved_text: "", post_price: true, withheld: {})

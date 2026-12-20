@@ -16,6 +16,12 @@ module Dms
       "roman_urdu" => "Kya aap isay order karna chahenge?",
       "urdu" => "کیا آپ اسے آرڈر کرنا چاہیں گے؟"
     }.freeze
+    # The same, when no item is known yet: "order it" would make no sense.
+    LOOKING_FOR_QUESTION = {
+      "english" => "What are you looking for? Send a link or a post you like.",
+      "roman_urdu" => "Aap kya dhoond rahe hain? Koi link ya post bhej dein jo aap ko pasand ho.",
+      "urdu" => "آپ کیا ڈھونڈ رہے ہیں؟ کوئی لنک یا پوسٹ بھیج دیں جو آپ کو پسند ہو۔"
+    }.freeze
     FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
     # Newer messages restart the turn this many times; then a reply is sent so a fast typer still gets an answer.
@@ -87,7 +93,7 @@ module Dms
 
       state = conversation.chat_state
       other_page = Dms::OtherPageRedirect.new(batch: batch, state: state)
-      # A tapped button, a question for the other page or a request for a person needs no AI, so it is answered
+      # A tapped button, a question for the other page, a request for a person or "update?" needs no AI, so it is answered
       # even when the AI reply limit is reached.
       route = if Dms::QuickReplyAction.button_for(batch)
         :button
@@ -95,6 +101,8 @@ module Dms
         :other_page
       elsif Dms::PersonRequest.asked?(customer_text(batch))
         :person
+      elsif Dms::OrderStatusReply.asked?(customer_text(batch))
+        :order_status
       else
         :ai
       end
@@ -138,6 +146,8 @@ module Dms
         other_page.call
       when :person
         Dms::PersonRequest.new.call(language: Dms::MessageLanguage.guess(customer_text(batch)) || state["language"])
+      when :order_status
+        Dms::OrderStatusReply.new.call(language: Dms::MessageLanguage.guess(customer_text(batch)) || state["language"])
       else
         Ai::ReplyComposer.new(
           conversation: conversation, batch: batch, state: state, items: items, details: details,
@@ -149,7 +159,19 @@ module Dms
 
       fix_language!(reply, batch, state)
       Workflow::FactsCheck.new(facts: reply["facts"] || {}, batch: batch, reply_text: reply["reply_text"]).call
-      reply = fixed_reply_for_facts(reply, other_page, route: route)
+      # Anger at the bot and picture requests are caught in code too, since the AI often misses them. Anger only after the
+      # bot has replied, and not from someone whose last message was already abusive: that is a troll, who gets one
+      # polite decline and then silence.
+      if route == :ai
+        facts = reply["facts"] ||= {}
+        text = customer_text(batch)
+        if Dms::TopicReply.frustrated?(text) && !state["inappropriate_quiet"] && bot_replied_before?
+          facts["topic"] = "frustrated"
+        elsif Dms::TopicReply.pictures_asked?(text) && facts["topic"] != "frustrated"
+          facts["topic"] = "pictures"
+        end
+      end
+      reply = fixed_reply_for_facts(reply, other_page, route: route, has_item: items.any?)
       facts = reply.fetch("facts")
 
       Draft.new(
@@ -159,12 +181,12 @@ module Dms
         post_price: post_details.any?,
         prices: link_prices + screenshot_prices(facts),
         # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
-        not_a_lead: (facts["other_page"] && other_page.enabled?) || facts["existing_order"]
+        not_a_lead: (facts["other_page"] && other_page.enabled?) || facts["existing_order"] || facts["topic"].in?(Dms::TopicReply::NOT_A_LEAD)
       )
     end
 
     # The AI noticed something a fixed reply covers, in words the code didn't catch: send that fixed reply.
-    def fixed_reply_for_facts(reply, other_page, route:)
+    def fixed_reply_for_facts(reply, other_page, route:, has_item:)
       facts = reply["facts"] || {}
       language = facts["language"]
       return other_page.call(language: language) if facts["other_page"] && route != :other_page && other_page.enabled?
@@ -172,6 +194,9 @@ module Dms
       # An existing customer asking about their order: the team answers, never the AI.
       return Dms::OrderStatusReply.new.call(language: language) if facts["existing_order"]
       return Dms::PersonRequest.new.call(language: language) if facts["wants_human"]
+      if Dms::TopicReply::REPLIES.key?(facts["topic"])
+        return Dms::TopicReply.new.call(topic: facts["topic"], language: language, has_item: has_item || facts["new_item"].present?)
+      end
 
       reply
     end
@@ -225,6 +250,8 @@ module Dms
       conversation.apply_workflow_status!
       route_to_human!(batch: batch, reason: Dms::PersonRequest::REASON) if facts["wants_human"]
       route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
+      topic_handoff = Dms::TopicReply::HANDOFF_REASONS[facts["topic"]]
+      route_to_human!(batch: batch, reason: topic_handoff) if topic_handoff
       # The team is emailed once per lead, when it has everything they need, and the customer is told the order is confirmed.
       order_confirmed = lead&.stage == "ready" && lead.emailed_at.nil?
       if order_confirmed
@@ -246,7 +273,7 @@ module Dms
       reply_text = without_question_about(reply_text, detail: asked_given) if asked_given
       reply_text = without_question_about(reply_text, detail: over_asked) if over_asked
       reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
-      reply_text = early_ask ? without_early_ask(reply_text, asked: early_ask, language: facts["language"]) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
+      reply_text = early_ask ? without_early_ask(reply_text, asked: early_ask, language: facts["language"], has_item: draft.items.any?) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
       # The prices from their links go first, exactly as the websites show them.
       price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
       if price_reply
@@ -256,7 +283,7 @@ module Dms
         confirmation = Dms::OrderConfirmedReply.new.call(language: facts["language"], items: lead.customer_items.select(&:wants?))
         reply_text = [ answer_only(reply_text), confirmation ].compact_blank.join("\n\n")
       end
-      first_ai_reply = !conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
+      first_ai_reply = !bot_replied_before?
       reply_text = [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n") if first_ai_reply
       if repeat_of_last_reply?(reply_text)
         Rails.logger.info("process_ai_turn.repeat_not_sent conversation_id=#{conversation.id}")
@@ -347,15 +374,20 @@ module Dms
     end
 
     # Drops a question asked before any item is wanted: about the saved details, or one asking for a detail.
-    # If no other question is left, asks whether they'd like to order it.
-    def without_early_ask(reply_text, asked:, language:)
+    # If no other question is left, asks whether they'd like to order it, or what they are looking for when no item is known.
+    def without_early_ask(reply_text, asked:, language:, has_item:)
       detail_words = Regexp.union(Workflow::FactsCheck::ASKED_WORDS.fetch_values("phone", "address"))
       kept = reply_text.split(/(?<=[.!?؟])\s+/).reject do |sentence|
         asked == "confirm" ? sentence.match?(SAVED_DETAILS_WORDS) : sentence.match?(detail_words) && sentence.match?(/[?؟]\z/)
       end
       return kept.join(" ") if kept.any? { |sentence| sentence.match?(/[?؟]\z/) }
 
-      [ *kept, ORDER_QUESTION.fetch(language.to_s, ORDER_QUESTION["english"]) ].join(" ")
+      questions = has_item ? ORDER_QUESTION : LOOKING_FOR_QUESTION
+      [ *kept, questions.fetch(language.to_s, questions["english"]) ].join(" ")
+    end
+
+    def bot_replied_before?
+      conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.exists?
     end
 
     def business_content

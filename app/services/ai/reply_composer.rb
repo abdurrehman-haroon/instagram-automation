@@ -59,6 +59,7 @@ module Ai
         them, so don't say either. Just answer anything they asked in a few words, or thank them. Ask no question. This is
         only when an item is wanted (in wanted, or by number in these messages); if you can't tell which item, ask.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
+      - You can't send pictures, and you only know the items in items and our posts: never promise either.
 
       Never
       - Shorten a business_context answer so that it loses a condition or limit, such as who it applies to or which account
@@ -71,6 +72,14 @@ module Ai
 
       Report about the new messages, in the same object
       - language: roman_urdu means Urdu written in English letters; urdu means Urdu script.
+      - topic: what the new messages are about, one of:
+        frustrated: they are annoyed or angry with you or our service, complain that you don't help or repeat yourself,
+          or swear at you ("still the same answer", "you're useless", "wtf"). This wins over every other topic.
+        pictures: they ask for pictures, photos or videos of an item ("send pics", "more pictures of this").
+        browsing: they ask what we sell, our best sellers or new arrivals, or to see options, without one item in mind.
+        off_topic: not about shopping or an order at all: maths ("what's 2+2"), general knowledge, jokes, other services,
+          or questions about you as a bot.
+        shop: anything else, including greetings, thanks and questions about an item, delivery or payment.
       - new_item: when they describe an item in words that is not in items, such as "a black leather wallet", name it in a few
         words, even if they also ask whether we can get it. Otherwise null. A link, post or photo is already listed.
       - wants_items: the numbers of the items they want to order, from items or earlier items; [] if none or unclear.

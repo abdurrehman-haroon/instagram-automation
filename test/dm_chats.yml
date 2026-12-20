@@ -226,3 +226,21 @@
   saved: { city: "Lahore" }
   messages: [{ post: "Red leather bag", text: "how many days for delivery?" }]
   expect: { not_in_reply: 'Lahore' }
+- name: asks what we sell
+  messages: ["What are your best selling products", "Show me options in wallets"]
+  expect: { lead: none, handoff: false, in_reply: 'posts and highlights', not_in_reply: 'range of|best.?sell|we have' }
+- name: asks for pictures with no item
+  messages: ["I want images"]
+  expect: { handoff: false, in_reply: 'posts and highlights' }
+- name: asks for pictures of a shared post
+  messages: [{ post: "Red leather bag", text: "can you send more pictures of this?" }]
+  expect: { handoff: true, in_reply: 'pictures' }
+- name: off-topic question
+  messages: ["hi", "What's 1-1 ?"]
+  expect: { handoff: false, in_reply: 'Faradini orders', not_in_reply: 'equals|zero' }
+- name: frustrated customer
+  messages: ["do you have wallets?", "Still the same bullshit answer, you never help me"]
+  expect: { handoff: true, in_reply: 'team' }
+- name: asks about an order with one word
+  messages: ["update?"]
+  expect: { lead: none, handoff: true, in_reply: 'order' }

@@ -9,6 +9,7 @@ module Ai
     WANTS_TO_BUY = %w[yes no unclear].freeze
     REFUSED = %w[none phone city address purchase].freeze
     ASKED = %w[none product more_items phone city address confirm other].freeze
+    TOPICS = %w[shop browsing pictures off_topic frustrated].freeze
 
     TEXT = { type: "string" }.freeze
     OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze
@@ -28,6 +29,7 @@ module Ai
       inappropriate: { type: "boolean" },
       other_page: { type: "boolean" },
       existing_order: { type: "boolean" },
+      topic: { type: "string", enum: TOPICS },
       city: OPTIONAL_TEXT,
       address: OPTIONAL_TEXT,
       size: OPTIONAL_TEXT,
@@ -51,7 +53,7 @@ module Ai
       {
         "language" => language, "new_item" => nil, "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
         "asked" => "none", "use_saved_details" => false, "wants_human" => false, "inappropriate" => false, "other_page" => false,
-        "existing_order" => false, "city" => nil, "address" => nil, "size" => nil, "image_description" => nil,
+        "existing_order" => false, "topic" => "shop", "city" => nil, "address" => nil, "size" => nil, "image_description" => nil,
         "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
     end
@@ -78,6 +80,7 @@ module Ai
           "inappropriate" => payload["inappropriate"] == true,
           "other_page" => payload["other_page"] == true,
           "existing_order" => payload["existing_order"] == true,
+          "topic" => TOPICS.include?(payload["topic"]) ? payload["topic"] : "shop",
           "city" => payload["city"].to_s.squish.presence,
           "address" => payload["address"].to_s.squish.truncate(300).presence,
           "size" => payload["size"].to_s.squish.presence,

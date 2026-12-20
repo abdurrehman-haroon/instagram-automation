@@ -338,13 +338,15 @@ module Dms
       end
 
       reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
-      assert_equal "The team will confirm the price. Would you like to order it?", reply.split("\n\n").first
+      assert_equal "The team will confirm the price. #{ProcessAiTurn::LOOKING_FOR_QUESTION["english"]}", reply.split("\n\n").first
       assert_nil conversation.reload.last_asked
       assert_empty conversation.ask_counts
     end
 
     test "asking for the number after a question, before any item is wanted, is dropped" do
       conversation = create_conversation!
+      conversation.open_lead!.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation,
+        number: 1, source: "description", name: "red bag", status: "asked")
       inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "do you have this in blue?")
       composer = Object.new
       composer.define_singleton_method(:call) do
@@ -530,6 +532,95 @@ module Dms
       assert_nil conversation.open_lead
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
       assert_match "Existing customer asking about their order", ActionMailer::Base.deliveries.last.text_part.body.to_s
+    end
+
+    test "a bare update? is an order question, answered without the AI" do
+      conversation = create_conversation!
+      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "update?")
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { flunk "the AI was asked" }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert_equal Dms::OrderStatusReply::REPLIES["english"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+    end
+
+    test "a question for a detail before any item asks what they are looking for, not whether to order it" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "I want to buy some products", facts: { "asked" => "phone", "language" => "english" })
+
+      reply = conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_equal "Sure! #{ProcessAiTurn::LOOKING_FOR_QUESTION["english"]}", reply
+    end
+
+    test "asking what we sell gets the fixed browsing reply, with no lead" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "what are your best sellers?", facts: { "topic" => "browsing", "language" => "english" },
+        reply: "Our best sellers are denim jackets and wallets.")
+
+      conversation.reload
+      assert_equal Dms::TopicReply::REPLIES["browsing"]["english"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_nil conversation.open_lead
+      assert_not conversation.handoff_active?
+    end
+
+    test "asking for pictures of an item goes to the team; with no item it gets the browsing reply" do
+      conversation = create_conversation!
+      run_turn(conversation, "I want images", facts: { "topic" => "pictures", "language" => "english" })
+      assert_equal Dms::TopicReply::REPLIES["browsing"]["english"], conversation.reload.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_not conversation.handoff_active?
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "do you have the red bag? send pictures", facts: { "new_item" => "red bag", "topic" => "pictures", "language" => "english" })
+      end
+
+      conversation.reload
+      assert_equal Dms::TopicReply::REPLIES["pictures"]["english"], conversation.instagram_messages.outbound_scope.last.content
+      assert conversation.handoff_active?
+      assert_match "asked for pictures", ActionMailer::Base.deliveries.last.text_part.body.to_s
+    end
+
+    test "an off-topic question is steered back to ordering" do
+      conversation = create_conversation!
+
+      run_turn(conversation, "what's 1-1?", facts: { "topic" => "off_topic", "language" => "english" }, reply: "1 minus 1 equals 0.")
+
+      conversation.reload
+      assert_equal Dms::TopicReply::REPLIES["off_topic"]["english"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert_not conversation.handoff_active?
+    end
+
+    test "a frustrated customer goes to the team" do
+      conversation = create_conversation!
+
+      perform_enqueued_jobs(only: EMAIL_JOBS) do
+        run_turn(conversation, "still the same useless answer", facts: { "topic" => "frustrated", "inappropriate" => true, "language" => "english" })
+      end
+
+      conversation.reload
+      assert_equal Dms::TopicReply::REPLIES["frustrated"]["english"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
+      assert conversation.handoff_active?
+      assert_match "frustrated", ActionMailer::Base.deliveries.last.text_part.body.to_s
+    end
+
+    test "anger at the bot goes to the team even when the AI misses it, but a troll is not handed over" do
+      conversation = create_conversation!
+      run_turn(conversation, "do you have wallets?")
+      run_turn(conversation, "still the same bullshit answer", facts: { "language" => "english" }, reply: "Sorry! What are you looking for?")
+
+      assert conversation.reload.handoff_active?
+      assert_equal Dms::TopicReply::REPLIES["frustrated"]["english"], conversation.instagram_messages.outbound_scope.last.content
+
+      troll = create_conversation!("dm-turn-troll")
+      run_turn(troll, "rude message", facts: { "inappropriate" => true }, reply: "Sorry, I can't help with that.")
+      run_turn(troll, "wtf", facts: { "inappropriate" => true })
+      assert_not troll.reload.handoff_active?
     end
 
     test "Roman Urdu the AI called Urdu is kept as Roman Urdu" do
@@ -780,8 +871,8 @@ module Dms
       lead.update!(stage: "contactable", confirmed_details: Lead::DETAILS.keys - [ missing.to_s ])
     end
 
-    def create_conversation!
-      contact = InstagramContact.create!(ig_scoped_user_id: "dm-turn-user")
+    def create_conversation!(user_id = "dm-turn-user")
+      contact = InstagramContact.create!(ig_scoped_user_id: user_id)
       status = InstagramConversation.status_by_slug!("active")
       InstagramConversation.create!(
         instagram_contact: contact,
