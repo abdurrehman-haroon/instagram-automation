@@ -200,9 +200,19 @@ Add a file path to run one file. See [`docs/code.md`](docs/code.md#tests) for th
 
 ## Production setup
 
-Not used yet. `docker-compose.prod.yml` runs Caddy, the web app, Sidekiq, Postgres and Redis, configured by `.env.production`. Migrations are not run automatically:
+Production runs on one Linux server with Docker. `docker-compose.prod.yml` runs Caddy (HTTPS), the web app, Sidekiq, Postgres and Redis, configured by `.env.production` in the checkout on the server. Caddy serves `APP_DOMAIN` and redirects `www`.
+
+Production uses its own Meta app, set up as in Meta app setup with the production domain: callback `https://<APP_DOMAIN>/webhooks/meta/instagram`, redirect `https://<APP_DOMAIN>/oauth/meta/callback`, and the privacy, terms and data deletion pages. The local app uses a separate Meta app and test account, so local testing never touches the real account.
+
+Compose needs `--env-file .env.production`, or the database password is blank. On the server:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.prod.yml exec web bin/rails db:migrate
+alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml'
+prod up -d --build
+prod exec web bin/rails db:prepare   # first time; then db:migrate after each deploy
+prod exec web bin/rails db:seed      # business content and settings
 ```
+
+Then open `/setup/new` for the admin login and connect Instagram from `/admin/instagram_settings`. If Meta's login page fails, generate a token in the Meta app's API setup and paste it there instead.
+
+To deploy a change: `git pull`, then `prod up -d --build` and `prod exec web bin/rails db:migrate`. Migrations are not run automatically.

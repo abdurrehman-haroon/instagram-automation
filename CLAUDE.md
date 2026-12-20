@@ -30,7 +30,9 @@ Write plainly: short sentences, headings, lists and tables, with code names in b
 
 ## Status
 
-The app is in development and not released. It runs only in local Docker. Don't describe it as live, deployed or in production, and don't treat changes as going live.
+The app runs in production for faradini.pakistan at `https://dmdealer.xyz`, on one server with `docker-compose.prod.yml` (README, Production setup). Local Docker is for development and uses a separate test Instagram account and Meta app.
+
+A change reaches production only when it is pushed and then deployed on the server. Don't deploy, restart production or change its database unless the user asks.
 
 ## Never add personal or sensitive information
 

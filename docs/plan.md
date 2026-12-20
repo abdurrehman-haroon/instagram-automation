@@ -15,7 +15,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 | # | Item | Status |
 |---|---|---|
-| 1 | [Connect the real Instagram account](#1-connect-the-real-instagram-account) | open |
+| 1 | [Connect the real Instagram account](#1-connect-the-real-instagram-account) | in progress |
 | 2 | [Custom order price in rupees](#2-custom-order-price-in-rupees) | blocked |
 | 3 | [Business content answers](#3-business-content-answers) | blocked |
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
@@ -40,7 +40,20 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 
 ## In progress
 
-Nothing right now.
+### 1. Connect the real Instagram account
+
+**Status:** in progress
+
+**Goal:** faradini.pakistan is answered by the bot in production, while local development stays on a test account.
+
+**Done (2026-12-20):** a separate Meta app for production with faradini.pakistan as Instagram Tester, published without App Review. The production server runs at `https://dmdealer.xyz` with its own `.env.production`, seeded with the business content and settings, and connected to faradini.pakistan. Webhooks are verified and subscribed to `messages`, `messaging_postbacks`, `message_reactions` and `comments`. Replies are sent (`INSTAGRAM_SEND_REPLIES=true`), as the owner decided.
+
+**Next steps:**
+
+1. Check that a real DM and a real comment arrive and get the right reply. Comments may need Advanced Access.
+2. Check that `Instagram::OwnPostDetails` reads a real caption.
+3. Stop the request log on the server from writing webhook query strings, which include the verify token.
+
 
 ---
 
@@ -55,18 +68,6 @@ Nothing right now.
 **Goal:** check in real DMs what was so far only checked with tests and eval chats: a post with no price, a saved city in a delivery answer, a damaged item, a full order with "Yes, same", the early number fix, the price fix and the new payment answers.
 
 **Next steps:** once the account is back, run the paths in the detailed plan and report the results.
-
-### 1. Connect the real Instagram account
-
-**Status:** open
-
-**Goal:** the local app is connected to a test Instagram account, not to faradini.pakistan. Until the real account is connected, customers' DMs don't reach the bot and prices can't be read from the business's own posts, because Instagram only returns captions of the connected account's posts.
-
-**Next steps:**
-
-1. Add faradini.pakistan in the Meta app's Instagram API setup, accept the invite on Instagram and connect it in Instagram Settings (README, Meta app setup, steps 3 and 4).
-2. Check that webhooks arrive and that `Instagram::OwnPostDetails` reads a real caption.
-3. Keep sending off at first (`INSTAGRAM_SEND_REPLIES=false`) and read the drafted replies before turning sending on.
 
 ### 2. Custom order price in rupees
 
