@@ -198,6 +198,10 @@ module Dms
       # The model sometimes asks again, in the same reply, for the detail they just refused: that sentence is dropped.
       asked_refused = Workflow::FactsCheck::ASKED_WORDS.key?(facts["refused"])
       facts["asked"] = "none" if asked_refused && facts["asked"] == facts["refused"]
+      # The model sometimes asks again, in the same reply, for a detail they just gave ("the complete address, with the
+      # street"): that question is dropped. The team checks the details with them.
+      asked_given = given.include?(facts["asked"]) && facts["asked"]
+      facts["asked"] = "none" if asked_given
       # The model sometimes asks for the number or address, or to confirm the saved details, after a mere price or
       # payment question, before any item is wanted: that question is dropped. The city may be asked for a delivery question.
       early_ask = facts["asked"].in?(%w[phone address confirm]) && (lead.nil? || lead.customer_items.none?(&:wants?)) && facts["asked"]
@@ -238,8 +242,9 @@ module Dms
         reply_text: draft.reply["reply_text"], approved_text: draft.approved_text, post_price: draft.post_price,
         withheld: withheld_details(draft, facts: facts, lead: lead, contact: contact, state: new_state)
       ).call
-      reply_text = without_question_about(reply_text, refused: facts["refused"]) if asked_refused
-      reply_text = without_question_about(reply_text, refused: over_asked) if over_asked
+      reply_text = without_question_about(reply_text, detail: facts["refused"]) if asked_refused
+      reply_text = without_question_about(reply_text, detail: asked_given) if asked_given
+      reply_text = without_question_about(reply_text, detail: over_asked) if over_asked
       reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
       reply_text = early_ask ? without_early_ask(reply_text, asked: early_ask, language: facts["language"]) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
       # The prices from their links go first, exactly as the websites show them.
@@ -326,8 +331,8 @@ module Dms
     end
 
     # Drops what the reply says about a detail they refused in these messages, such as asking for it after all.
-    def without_question_about(reply_text, refused:)
-      words = refused == "confirm" ? SAVED_DETAILS_WORDS : Workflow::FactsCheck::ASKED_WORDS.fetch(refused)
+    def without_question_about(reply_text, detail:)
+      words = detail == "confirm" ? SAVED_DETAILS_WORDS : Workflow::FactsCheck::ASKED_WORDS.fetch(detail)
       kept = reply_text.split(/(?<=[.!?؟])\s+/).reject { |sentence| sentence.match?(words) }
       kept.join(" ").presence || reply_text
     end

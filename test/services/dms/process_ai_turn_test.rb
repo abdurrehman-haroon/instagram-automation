@@ -423,6 +423,28 @@ module Dms
       assert_match(/\AGot it, we'll keep Lahore and your address.\n\nThank you, your order is confirmed!/, conversation.instagram_messages.outbound_scope.order(:id).last.content)
     end
 
+    test "a question in the same reply for the address they just gave is dropped" do
+      conversation = create_conversation!
+      run_turn(conversation, "I want the red bag, 03000000000", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "address" })
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "House 1 C DHA")
+      composer = Object.new
+      composer.define_singleton_method(:call) do
+        { "reply_text" => "Thanks for the details! Could you please share the complete delivery address (e.g., street and landmark)?",
+          "facts" => { "address" => "House 1 C DHA", "asked" => "address", "language" => "english" }, "llm_metadata" => {} }
+      end
+
+      with_env("INSTAGRAM_SEND_REPLIES" => "false") do
+        Ai::ReplyComposer.stub(:new, ->(**) { composer }) do
+          ProcessAiTurn.new(inbound_message: inbound, account: connected_account).call
+        end
+      end
+
+      conversation.reload
+      assert_equal "Thanks for the details!", conversation.instagram_messages.outbound_scope.order(:id).last.content
+      assert_equal "House 1 C DHA", conversation.instagram_contact.address
+      assert_equal 1, conversation.ask_counts["address"]
+    end
+
     test "a third question about the saved details is dropped, and the lead goes to the team" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")

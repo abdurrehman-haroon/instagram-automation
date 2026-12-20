@@ -58,6 +58,8 @@ Found in the first production test (2026-12-20): a post showing two products was
 
 Also found then: the turn that made the lead ready asked one more question, and the handoff left it unanswered. That turn now always ends with an order confirmation (`Dms::OrderConfirmedReply`).
 
+And: the bot asked for a "complete" address right after getting a short one. Any address now counts, and the code drops a question for a detail given in the same message.
+
 
 ---
 

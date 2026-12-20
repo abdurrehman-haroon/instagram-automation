@@ -68,6 +68,12 @@
 - name: step by step
   messages: [{ post: "Running shoes", text: "price?" }, "ok I want it", "03000000000", "multan", "House 5, Street 9, Gulgasht Colony"]
   expect: { lead: ready, handoff: true, city: Multan }
+- name: short address with the city
+  messages: [{ post: "Running shoes", text: "I want this" }, "03000000000", "lahore and 12 C DHA"]
+  expect: { lead: ready, handoff: true, city: Lahore, not_in_reply: 'address|street|landmark' }
+- name: short address before the city
+  messages: [{ post: "Running shoes", text: "I want this" }, "03000000000", "12 C DHA"]
+  expect: { lead: contactable, not_in_reply: 'address|street|landmark' }
 - name: small town
   messages: [{ post: "Kettle", text: "order karna hai" }, "0300 0000000", "Chiniot se hoon"]
   expect: { lead: contactable, city: Chiniot, asks: address }

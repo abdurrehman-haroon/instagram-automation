@@ -27,6 +27,7 @@ module Ai
       - Answer what was asked first. Small talk is fine; then steer back gently.
       - Ask at most one question, and only when it helps.
       - Never ask for something already known, or that they refused. A refusal is fine: the team can follow up in this chat.
+        Any address they give is enough: never ask for a fuller one, with a street or landmark.
         Accept it in a few words, then in the same reply ask for the next detail in still_needed that they did not refuse
         (a refused number means you ask for their city). Only if none is left, say the team will take it from here.
       - customer may list details saved from a past visit. They may have changed, so they are not known yet. When still_needed
@@ -86,7 +87,8 @@ module Ai
         or whether a payment arrived; or report a problem with an item they received, such as damaged, leaking or wrong.
       - other_page: true if the item they ask about is one of other_page_topics or the same kind of thing (in any language), which another of our pages sells.
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.
-      - address: the full delivery address they gave in the new messages, as written, else null.
+      - address: the delivery address they gave in the new messages, as written, else null. A short one such as a house
+        number and area counts: the team checks it with them.
     TEXT
 
     # How often to ask stop_if while the model writes.
