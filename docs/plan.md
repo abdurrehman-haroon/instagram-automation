@@ -20,6 +20,8 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 3 | [Business content answers](#3-business-content-answers) | blocked |
 | 4 | [Measure the DM funnel](#4-measure-the-dm-funnel) | open |
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
+| 21 | [Made-up products, promised pictures, off-topic and angry chats](#21-made-up-products-promised-pictures-off-topic-and-angry-chats) | open |
+| 22 | [Smaller findings from the local chat review](#22-smaller-findings-from-the-local-chat-review) | open |
 | 20 | [Live DM retest of items 16 and 17](#20-live-dm-retest-of-items-16-and-17) | blocked |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
@@ -127,6 +129,35 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 **Goal:** one app serving several Instagram Professional accounts, each in its own organization with its own login, business content, settings, conversations and leads.
 
 **Approach:** the `acts_as_tenant` gem, an `Organization` model and `organization_id` on every tenant table. The tenant comes from the signed-in admin, the webhook's account ID or the job's arguments. Existing rows move to a first organization, and no data is dropped.
+
+### 21. Made-up products, promised pictures, off-topic and angry chats
+
+**Status:** open, agreed 2026-12-20. We fix them one at a time, in this order.
+
+**Goal:** four problems found in the local chats, all still happening on the current code:
+
+1. The bot makes up products and stock ("our best sellers are…", "we have a range of wallets"), though the prompt forbids it.
+2. It promises to send pictures, which it can't do, again and again.
+3. It answers questions that have nothing to do with the shop ("what's 1-1?").
+4. A frustrated customer is never handed to the team: the bot keeps apologising.
+
+**Next steps:** agree the approach for each, then build it with a test and an eval chat.
+
+---
+
+### 22. Smaller findings from the local chat review
+
+**Status:** open, agreed 2026-12-20 to discuss after item 21.
+
+1. Boots, Selfridges, Harrods, Next and Allbirds links gave no price. Check with real product links.
+2. Link items whose price couldn't be read have no name, so the team sees only a URL.
+3. Text and a photo sent a second apart get two replies.
+4. Code-added lines don't follow the customer's language, and an English question once got a Roman Urdu answer.
+5. The bot asks for two details at once ("your city and full address").
+6. Abuse in Punjabi isn't caught.
+7. A UK link was called "in stock", with in-stock delivery times.
+
+---
 
 ### 12. In-stock products
 
