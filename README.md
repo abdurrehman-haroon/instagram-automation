@@ -209,8 +209,14 @@ Compose needs `--env-file .env.production`, or the database password is blank. O
 ```bash
 alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml'
 prod up -d --build
-prod exec web bin/rails db:prepare   # first time; then db:migrate after each deploy
+prod exec web bin/rails db:prepare   # first time: all three databases; then db:migrate after each deploy
 prod exec web bin/rails db:seed      # business content and settings
+```
+
+`db:prepare` creates the main, cache and cable databases and loads their tables. If the cache or cable database exists but is empty (replies then fail with `relation "solid_cache_entries" does not exist`), load it once. Only do this on an empty database, because it replaces its tables:
+
+```bash
+prod exec -e DISABLE_DATABASE_ENVIRONMENT_CHECK=1 web bin/rails db:schema:load:cache db:schema:load:cable
 ```
 
 Then open `/setup/new` for the admin login and connect Instagram from `/admin/instagram_settings`. If Meta's login page fails, generate a token in the Meta app's API setup and paste it there instead.

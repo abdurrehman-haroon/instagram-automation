@@ -92,7 +92,9 @@ production:
     <<: *primary_production
     database: ig_scheduler_production_cache
     migrations_paths: db/cache_migrate
+    schema_format: ruby
   cable:
     <<: *primary_production
     database: ig_scheduler_production_cable
     migrations_paths: db/cable_migrate
+    schema_format: ruby

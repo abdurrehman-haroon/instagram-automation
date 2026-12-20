@@ -7,7 +7,7 @@ How this repo is built and how we write code in it. Read this before writing or 
 | Part | What we use |
 |---|---|
 | Language and framework | Ruby 3.3.4, Rails 8.1 |
-| Database | PostgreSQL 15, schema in `db/structure.sql` (not `schema.rb`) |
+| Database | PostgreSQL 15, schema in `db/structure.sql` (not `schema.rb`). In production, Solid Cache and Solid Cable use their own databases, loaded from `db/cache_schema.rb` and `db/cable_schema.rb` (`schema_format: ruby` in `config/database.yml`) |
 | Jobs | Sidekiq on Redis. Scheduled jobs use sidekiq-cron (`config/schedule.yml`) |
 | Front end | Server-rendered ERB, Turbo, Stimulus, importmap and Tailwind. No Node build. Styles are Tailwind only: `app/assets/tailwind/application.css` holds the `ui-*` classes, and Puma rebuilds it while developing. Use `button_class`, `badge_class` and the `shared/ui` partials rather than new CSS classes |
 | HTTP | Faraday and HTTParty. Meta calls go through `MetaGraph::Client` |
