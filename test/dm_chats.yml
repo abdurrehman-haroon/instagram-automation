@@ -98,6 +98,12 @@
 - name: adds a second item when asked
   messages: [{ post: "Red leather bag", text: "I want this" }, { post: "Black wallet", text: "yes this one too" }]
   expect: { lead: interested, wanted: 2 }
+- name: picks one item of a post with two, then adds the other
+  messages: [{ post: "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\nZara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800", caption: "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\nZara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800", text: "need this" }, "the first one", "can I get the other one also, add that too"]
+  expect: { lead: interested, items: 2, wanted: 2 }
+- name: price of the second item in a post with two
+  messages: [{ post: "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\nZara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800", caption: "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\nZara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800", text: "price of the grey top?" }]
+  expect: { items: 2, in_reply: '3,?800' }
 - name: keeps helping after a refusal
   messages: [{ post: "Red leather bag", text: "I want this" }, "I won't give my number", "what colours does it come in?"]
   expect: { not_in_reply: '(share|send|provide)[^.?!]*(number|phone)' }

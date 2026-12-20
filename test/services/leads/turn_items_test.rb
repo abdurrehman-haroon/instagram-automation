@@ -25,6 +25,31 @@ module Leads
       assert_equal "browsing", lead.stage
     end
 
+    test "a shared post with two priced items gets a number for each, and both can be wanted" do
+      caption = "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\nZara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800"
+      create_dm!(@conversation, :customer, nil, payload: { "shared_content" => [ { "content_type" => "post", "media_id" => "post-2", "title" => caption } ] })
+      items = turn_items
+
+      assert_equal [ "1. Zara Knit Polo Sweater (Rs 8500, in stock (our post), Burgundy, S, new in these messages)",
+        "2. Zara Soft Touch Top (Rs 3800, in stock (our post), Light Grey, S, new in these messages)",
+        "3. (for an item in a photo or described in these messages, if there is one)" ], items.prompt_lines
+
+      lead = items.record!(facts: facts("wants_to_buy" => "yes", "wants_items" => [ 1, 2 ]), phone_given: false)
+
+      assert_equal [ [ "Zara Knit Polo Sweater", BigDecimal("8500"), "PKR", "Burgundy, S", "wants", "post-2" ],
+        [ "Zara Soft Touch Top", BigDecimal("3800"), "PKR", "Light Grey, S", "wants", "post-2" ] ],
+        lead.customer_items.map { |item| [ item.name, item.price, item.currency, item.variant, item.status, item.media_id ] }
+    end
+
+    test "wanting a post with several items without saying which picks none, so the AI asks" do
+      caption = "Knit Sweater\nPrice Rs8,500\n\nSoft Top\nPrice Rs3,800"
+      create_dm!(@conversation, :customer, "need this", payload: { "shared_content" => [ { "content_type" => "post", "media_id" => "post-3", "title" => caption } ] })
+
+      lead = turn_items.record!(facts: facts("wants_to_buy" => "yes"), phone_given: false)
+
+      assert_equal %w[asked asked], lead.customer_items.map(&:status)
+    end
+
     test "a screenshot adds an item next to the older ones instead of replacing them" do
       create_dm!(@conversation, :customer, nil, payload: { "external_product_links" => [ "https://www.example.co.uk/scarf" ] })
       turn_items.record!(facts: facts, phone_given: false)

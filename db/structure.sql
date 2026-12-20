@@ -1049,13 +1049,6 @@ CREATE INDEX index_customer_items_on_lead_id ON public.customer_items USING btre
 
 
 --
--- Name: index_customer_items_on_lead_id_and_media_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_media_id ON public.customer_items USING btree (lead_id, media_id) WHERE (media_id IS NOT NULL);
-
-
---
 -- Name: index_customer_items_on_lead_id_and_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1067,6 +1060,13 @@ CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_number ON public.custome
 --
 
 CREATE UNIQUE INDEX index_customer_items_on_lead_id_and_url ON public.customer_items USING btree (lead_id, url) WHERE (url IS NOT NULL);
+
+
+--
+-- Name: index_customer_items_on_lead_id_media_id_and_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_customer_items_on_lead_id_media_id_and_name ON public.customer_items USING btree (lead_id, media_id, name) NULLS NOT DISTINCT WHERE (media_id IS NOT NULL);
 
 
 --
@@ -1583,6 +1583,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261220150000'),
 ('20261217120000'),
 ('20261217100000'),
 ('20261216190000'),

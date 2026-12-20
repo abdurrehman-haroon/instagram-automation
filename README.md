@@ -76,7 +76,9 @@ The settings also name another of the business's Instagram pages and its topics,
 
 When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again.
 
-When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI the item, size, colour and price lines, such as `Price: Rs 8,700`. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price. When the shared post gives no price, the guardrails replace any sentence saying the post shows one with "Our team will send you the price."
+When a customer shares one of the business's own posts, `Instagram::OwnPostDetails` reads its caption from Instagram and gives the AI one line per item with its colour, size and price, such as `Price: Rs 8,700`.
+
+A post can show several items. `Instagram::PostCaption` splits the caption into items: a name line followed by `Color`, `Size` and `Price` lines, with or without a colon. Each priced item becomes its own numbered item in the lead, with its price and colour and size, so the customer can want one of them or all. If they say "I want this" without saying which, no item is picked and the bot asks. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price. When the shared post gives no price, the guardrails replace any sentence saying the post shows one with "Our team will send you the price."
 
 Any other price ("the price is…", "priced at…", "it costs…" with an amount the business didn't write) is replaced with "Our team will confirm the final price."
 

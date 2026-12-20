@@ -2,11 +2,13 @@ module Leads
   # The items of the chat's open lead, plus the new ones in the messages being answered.
   #
   # Links and shared posts in these messages are numbered before the AI is called, so it can say which item each
-  # message is about. One more number is kept for an item the AI finds in a photo or a description, and the items
+  # message is about. A shared post of ours that lists several priced items (Instagram::PostCaption) gets one number
+  # per item, so the customer can want one of them or all. One more number is kept for an item the AI finds in a photo or a description, and the items
   # from earlier visits come after it, so the customer can order one again. After the AI has answered, record!
   # saves the new items and what the customer wants or declined.
   class TurnItems
-    Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :description, :message, keyword_init: true)
+    Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :variant, :description, :message,
+      keyword_init: true)
 
     # Our own posts and stories are in stock; "reply" is only the message being replied to.
     SHARED_TYPES = %w[post story ad].freeze
@@ -58,7 +60,7 @@ module Leads
       lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, item.variant, item.status) }
       pending.each do |item|
         label = item.name || item.url || "our post"
-        lines << line(item.number, label, money(item.price, item.currency), item.order_type, nil, "new in these messages")
+        lines << line(item.number, label, money(item.price, item.currency), item.order_type, item.variant, "new in these messages")
       end
       lines << "#{spare_number}. (for an item in a photo or described in these messages, if there is one)"
       lines
@@ -95,9 +97,9 @@ module Leads
       declined = facts["declined_items"].to_a.filter_map { |number| items[number] }
       # Wanting nothing at all turns down every item.
       declined = items.values if facts["refused"] == "purchase"
-      # "I want this" or a phone number without saying which: the newest item.
+      # "I want this" or a phone number without saying which: the newest item, unless it shares a post with others.
       if wants.empty? && (facts["wants_to_buy"] == "yes" || phone_given) && items.values.none?(&:wants?)
-        wants = [ (created.presence || items.values).max_by(&:number) ].compact
+        wants = [ newest_unless_ambiguous(created.presence || items.values) ].compact
       end
       (wants - declined).each { |item| item.update!(status: "wants") unless item.status == "ordered" }
       declined.each { |item| item.update!(status: "declined") unless item.status == "ordered" }
@@ -141,16 +143,29 @@ module Leads
 
     def pending_posts
       known = existing.filter_map(&:media_id)
-      Array(batch.shared_content).filter_map do |shared|
+      Array(batch.shared_content).flat_map do |shared|
         shared = shared.to_h.stringify_keys
         media_id = shared["media_id"].presence
-        next if media_id.nil? || known.include?(media_id) || SHARED_TYPES.exclude?(shared["content_type"].to_s)
+        next [] if media_id.nil? || known.include?(media_id) || SHARED_TYPES.exclude?(shared["content_type"].to_s)
 
         known << media_id
         message = message_with do |candidate|
           Array(candidate.payload["shared_content"]).any? { |content| content.is_a?(Hash) && content["media_id"] == media_id }
         end
-        Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: shared["title"].presence, message: message)
+        post_items(shared, media_id, message)
+      end
+    end
+
+    # The title Instagram sends is the post's caption: one item per priced product in it, or the whole post as one.
+    def post_items(shared, media_id, message)
+      products = Instagram::PostCaption.products(shared["title"])
+      if products.empty?
+        return [ Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: shared["title"].presence, message: message) ]
+      end
+
+      products.map do |product|
+        Pending.new(source: "our_post", order_type: "in_stock", media_id: media_id, name: product.name || shared["title"].presence,
+          price: product.amount, currency: product.currency, variant: product.variant, message: message)
       end
     end
 
@@ -169,11 +184,19 @@ module Leads
       items
     end
 
+    # One post with several items doesn't say which one "this" is, so the AI has to ask.
+    def newest_unless_ambiguous(candidates)
+      newest = candidates.max_by(&:number)
+      return newest if newest.nil? || newest.media_id.blank?
+
+      newest unless candidates.count { |item| item.media_id == newest.media_id } > 1
+    end
+
     def create_item(item)
       lead.customer_items.create!(
         instagram_contact: contact, instagram_conversation: conversation, first_message: item.message || batch.latest_message,
         number: item.number, source: item.source, order_type: item.order_type, name: item.name, url: item.url,
-        media_id: item.media_id, price: decimal(item.price), currency: item.currency,
+        media_id: item.media_id, price: decimal(item.price), currency: item.currency, variant: item.variant,
         description: item.description
       )
     end
@@ -187,7 +210,8 @@ module Leads
 
     def existing_copy(item)
       existing.find do |own|
-        (item.url.present? && own.url == item.url) || (item.media_id.present? && own.media_id == item.media_id) ||
+        (item.url.present? && own.url == item.url) ||
+          (item.media_id.present? && own.media_id == item.media_id && own.name.to_s.casecmp?(item.name.to_s)) ||
           (item.url.blank? && item.media_id.blank? && item.name.present? && own.name.to_s.casecmp?(item.name))
       end
     end

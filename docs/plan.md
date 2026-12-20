@@ -54,6 +54,8 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 2. Check that `Instagram::OwnPostDetails` reads a real caption.
 3. Stop the request log on the server from writing webhook query strings, which include the verify token.
 
+Found in the first production test (2026-12-20): a post showing two products was saved as one item, so a customer asking for both got one. Fixed: each priced product in a post's caption is now its own item (`Instagram::PostCaption`, `Leads::TurnItems`).
+
 
 ---
 

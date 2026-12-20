@@ -12,6 +12,14 @@ module Instagram
       assert_equal [ "ZARA - Ribbed knit sweater | Color: black | Size: M | Price: Rs 8,700" ], details([ post("m1") ])
     end
 
+    test "gives one line per item when a post shows several" do
+      TestPostCaptions::CAPTIONS["m2"] = "Zara Knit Polo Sweater\nColor Burgundy\nSize S\nPrice Rs8,500\n\n" \
+        "Zara Soft Touch Top\nColor Light Grey\nSize S\nPrice Rs3,800"
+
+      assert_equal [ "Zara Knit Polo Sweater | Color Burgundy | Size S | Price Rs8,500",
+        "Zara Soft Touch Top | Color Light Grey | Size S | Price Rs3,800" ], details([ post("m2") ])
+    end
+
     test "skips captions without a price, posts Instagram will not show us, stories and ads" do
       TestPostCaptions::CAPTIONS["no-price"] = "The doors are open\n#shop"
       TestPostCaptions::CAPTIONS["not-ours"] = MetaGraph::Error.new("Unsupported get request")
