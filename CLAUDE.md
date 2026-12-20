@@ -32,6 +32,8 @@ Write plainly: short sentences, headings, lists and tables, with code names in b
 
 The app runs in production for faradini.pakistan at `https://dmdealer.xyz`, on one server with `docker-compose.prod.yml` (README, Production setup). Local Docker is for development and uses a separate test Instagram account and Meta app.
 
+Server access, URLs, Meta app IDs, env file locations and deploy steps are in `~/Desktop/p/ops/instagram-automation.md`. It is private and outside this repository: read it before working on either environment, update it when the setup changes, and never copy its contents here.
+
 A change reaches production only when it is pushed and then deployed on the server. Don't deploy, restart production or change its database unless the user asks.
 
 ## Never add personal or sensitive information
