@@ -34,7 +34,7 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Team quoted Rs 9,000.", conversation.reload.summary
   end
 
-  test "show lists latest message first" do
+  test "show lists the newest message at the bottom" do
     contact = InstagramContact.create!(ig_scoped_user_id: "ordered-conversation-contact")
     conversation = InstagramConversation.create!(instagram_contact: contact, last_message_at: Time.current)
     old_message = create_message!(
@@ -51,7 +51,7 @@ class InstagramConversationsControllerTest < ActionDispatch::IntegrationTest
     get admin_instagram_conversation_path(conversation)
 
     assert_response :success
-    assert response.body.index(new_message.content) < response.body.index(old_message.content)
+    assert response.body.index(new_message.content) > response.body.index(old_message.content)
   end
 
   test "show labels replies that were not sent" do

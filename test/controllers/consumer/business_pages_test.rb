@@ -24,6 +24,15 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a chat shows its newest message at the bottom" do
+    create_dm!(@conversation, "customer", "The first message", at: 2.hours.ago)
+    create_dm!(@conversation, "human", "The newest message", at: 1.hour.ago)
+
+    get conversation_path(@conversation)
+
+    assert_operator response.body.index("The first message"), :<, response.body.index("The newest message")
+  end
+
   test "home counts the chats waiting on the team and warns when replies are drafts" do
     create_dm!(@conversation, "customer", "Can someone call me?")
     @conversation.activate_handoff!
