@@ -10,7 +10,6 @@ module Instagram
       reset_count = 0
 
       InstagramConversation.where(handoff_active: true).find_each do |conversation|
-        unanswered = []
         person_needed = false
 
         # Lock and reload, so a human reply arriving right now still extends the pause.
@@ -19,7 +18,6 @@ module Instagram
             conversation.reset_handoff_state!
             true
           else
-            unanswered = conversation.unanswered_customer_messages
             person_needed = conversation.awaiting_requested_person? && recent?(conversation, business_content)
             conversation.clear_handoff_if_expired!(business_content: business_content)
           end
@@ -27,10 +25,8 @@ module Instagram
         next unless did_reset
 
         reset_count += 1
-        # The webhook job of their last message answers everything they sent while paused.
-        last_message = unanswered.last
-        ProcessIncomingMessageJob.perform_later(last_message.incoming_webhook_id) if last_message&.incoming_webhook_id
-        Alerts::Team.new.customer_waiting(conversation: conversation) if unanswered.any? || person_needed
+        # Nothing is sent to the customer: what they wrote during the pause was for the team.
+        Alerts::Team.new.customer_waiting(conversation: conversation) if person_needed
       end
 
       Rails.logger.info("instagram.reset_expired_handoffs completed force=#{force} reset_count=#{reset_count}")

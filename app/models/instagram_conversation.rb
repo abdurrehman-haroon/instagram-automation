@@ -24,6 +24,7 @@ class InstagramConversation < ApplicationRecord
 
   # Meta only allows free-form replies for 24 hours after the customer's last message.
   REPLY_WINDOW = 23.hours
+  TEAM_CHAT_WINDOW = 14.days
   CLOSING_WORDS = %w[
     ok okay oki oky k thanks thank you so much a lot alot thx shukriya shukria theek hai thik acha bye allah hafiz
     jazakallah شکریہ ٹھیک ہے اچھا
@@ -84,12 +85,19 @@ end
   def handoff_cooldown_active?(business_content:)
     return false unless handoff_active?
 
+    pause_ends_at = handoff_ends_at(business_content: business_content)
+    pause_ends_at.present? && pause_ends_at > Time.current
+  end
+
+  def handoff_ends_at(business_content:)
     # A human reply from before this handoff must not expire it early.
     anchor_time = [ last_human_message_at, handoff_at ].compact.max
-    return false if anchor_time.blank?
+    anchor_time + business_content.cool_off_period_hours.hours if anchor_time
+  end
 
-    expires_at = anchor_time + business_content.cool_off_period_hours.hours
-    expires_at > Time.current
+  # Whether a person on the team wrote here lately, so what the customer says is probably about that.
+  def team_wrote_recently?
+    instagram_messages.where(role: :human).where("COALESCE(sent_at, created_at) > ?", TEAM_CHAT_WINDOW.ago).exists?
   end
 
   def clear_handoff_if_expired!(business_content:)
@@ -97,7 +105,7 @@ end
     return false if handoff_cooldown_active?(business_content: business_content)
 
     if unanswered_customer_messages.any?
-      resume_unanswered!
+      resume_without_answering!(handoff_ends_at(business_content: business_content) || Time.current)
     else
       reset_handoff_state!
     end
@@ -115,11 +123,15 @@ end
     waiting
   end
 
-  # Ends the pause but keeps what is known about the customer, and leaves their messages for the bot to answer.
-  def resume_unanswered!
+  # Ends the pause but keeps what is known about the customer. Messages sent during the pause were for the team,
+  # so the bot never answers them. One sent after it ended is answered as usual.
+  def resume_without_answering!(pause_ended_at)
+    sent_during_pause = instagram_messages.where(
+      "COALESCE(instagram_messages.received_at, instagram_messages.sent_at, instagram_messages.created_at) <= ?", pause_ended_at
+    )
     attributes = {
       handoff_active: false, handoff_at: nil, last_human_message_at: nil,
-      last_ai_processed_message_id: unanswered_customer_messages.first.id - 1
+      last_ai_processed_message_id: [ last_ai_processed_message_id, sent_during_pause.maximum(:id) ].compact.max
     }
     update!(attributes.merge(status_and_disposition("active", "general")))
   end

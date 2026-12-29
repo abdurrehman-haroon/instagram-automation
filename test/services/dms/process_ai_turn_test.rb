@@ -549,6 +549,29 @@ module Dms
       assert_equal Dms::OrderStatusReply::REPLIES["english"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
     end
 
+    test "questions about a parcel on its way are order questions, but not ones from someone still deciding" do
+      [
+        "I'm waiting for an update", "still waiting for my package since last week", "Have you shipped the bag?",
+        "where is my order", "when will my order reach me?", "haven't received my order", "mera parcel kab aayega?"
+      ].each { |text| assert Dms::OrderStatusReply.asked?(text), text }
+
+      [
+        "how long does delivery take?", "if I order today when will my parcel arrive?", "I want this", "waiting for your reply",
+        "when will you have new items?", "can you ship to Lahore?", "ok"
+      ].each { |text| assert_not Dms::OrderStatusReply.asked?(text), text }
+    end
+
+    test "with no item, a chat the team wrote in lately goes to the team instead of asking what they are looking for" do
+      conversation = create_conversation!
+      create_dm!(conversation, :human, "Yours arrives next week", at: 2.days.ago)
+
+      run_turn(conversation, "great, go ahead", facts: { "asked" => "phone", "language" => "english" })
+
+      conversation.reload
+      assert conversation.handoff_active?
+      assert_equal Dms::OrderStatusReply::REPLIES["english"], conversation.instagram_messages.outbound_scope.assistant_scope.last.content.split("\n\n").first
+    end
+
     test "a question for a detail before any item asks what they are looking for, not whether to order it" do
       conversation = create_conversation!
 

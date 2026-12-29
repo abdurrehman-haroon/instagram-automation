@@ -13,8 +13,24 @@ module Dms
     ASKED = /\A(?:any|koi|kya|order|my\s+order|mera\s+order|meray\s+order\s+ka)?\s*(?:update|updates|status|tracking)
       (?:\s+(?:please|plz|pls|hai|hy|he|hain|do|dein|batain|batayen|bata\s+dein|kab\s+tak|on\s+my\s+order))?\z/ix
 
+    # Longer questions about a parcel on its way, such as "still waiting for my order" or "have you shipped the bag?".
+    PARCEL = /(?:order|parcel|package|delivery|shipment|items?|saman)/
+    ABOUT_A_PARCEL = /
+      \bwaiting\s+(?:for|on)\s+(?:(?:my|the|an|any|your)\s+)?(?:update|#{PARCEL})\b|
+      \bwhere\s+(?:is|are|s)\s+my\s+#{PARCEL}\b|
+      \b(?:when|what\s+time)\b.*\bmy\s+#{PARCEL}\b|
+      \b(?:did|have|has)\s+(?:you|u|it|they|my\s+#{PARCEL})\b.*\b(?:dispatch|dispatched|ship|shipped|sent)\b|
+      \b(?:not|havent|haven\s+t|didnt|didn\s+t)\s+(?:yet\s+)?(?:received?|got|get|gotten)\s+my\s+#{PARCEL}\b|
+      \b(?:mera|meri|mere|meray)\s+#{PARCEL}\b.*\b(?:kab|kahan|kidhar|nahi|nahin|abhi\s+tak)\b
+    /x
+    # Someone still deciding, who asks how long an order would take.
+    NOT_ORDERED_YET = /\b(?:if|agar|want|chahiye|chahta|chahti|price|cost)\b/
+
     def self.asked?(text)
-      text.to_s.downcase.gsub(/[^\p{L}\p{N}\s]/, " ").squish.match?(ASKED)
+      words = text.to_s.downcase.gsub(/[^\p{L}\p{N}\s]/, " ").squish
+      return true if words.match?(ASKED)
+
+      words.match?(ABOUT_A_PARCEL) && !words.match?(NOT_ORDERED_YET)
     end
 
     def call(language:)

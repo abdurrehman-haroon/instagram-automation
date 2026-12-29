@@ -22,6 +22,7 @@ Status: `open`, `in progress`, `blocked` (waiting on someone), `done` or `droppe
 | 5 | [Multi-tenant: several accounts](#5-multi-tenant-several-accounts) | open |
 | 21 | [Made-up products, promised pictures, off-topic and angry chats](#21-made-up-products-promised-pictures-off-topic-and-angry-chats) | done |
 | 22 | [Smaller findings from the local chat review](#22-smaller-findings-from-the-local-chat-review) | open |
+| 23 | [Fixes from the production chat review](#23-fixes-from-the-production-chat-review) | in progress |
 | 20 | [Live DM retest of items 16 and 17](#20-live-dm-retest-of-items-16-and-17) | blocked |
 | 12 | [In-stock products](#12-in-stock-products) | blocked |
 | 13 | [Admin and business pages](#13-admin-and-business-pages) | done |
@@ -129,6 +130,25 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 **Goal:** one app serving several Instagram Professional accounts, each in its own organization with its own login, business content, settings, conversations and leads.
 
 **Approach:** the `acts_as_tenant` gem, an `Organization` model and `organization_id` on every tenant table. The tenant comes from the signed-in admin, the webhook's account ID or the job's arguments. Existing rows move to a first organization, and no data is dropped.
+
+### 23. Fixes from the production chat review
+
+**Status:** in progress
+
+**Goal:** fix what the production chats of 2026-12-20 to 2026-12-29 showed.
+
+**Done (2026-12-29), not deployed yet:**
+
+- Phone numbers from any country are saved (`Workflow::Contacts::DetailExtractor`). Before, only Pakistani mobiles were, so a buyer with a foreign number never became a ready lead.
+- Messages sent while the team has a chat are never answered by the bot when the pause ends, and nobody is emailed about them, as the owner decided.
+- More wordings of "where is my order" are caught in code. A chat the team wrote in lately goes to the team instead of getting "What are you looking for?".
+
+**To decide with the owner:**
+
+1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.
+2. Answers the team types by hand again and again: bank details, delivery charges, UK shops and the postcode to use.
+
+---
 
 ### 22. Smaller findings from the local chat review
 

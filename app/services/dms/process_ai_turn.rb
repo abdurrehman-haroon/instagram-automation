@@ -231,6 +231,10 @@ module Dms
       # payment question, before any item is wanted: that question is dropped. The city may be asked for a delivery question.
       early_ask = facts["asked"].in?(%w[phone address confirm]) && (lead.nil? || lead.customer_items.none?(&:wants?)) && facts["asked"]
       facts["asked"] = "none" if early_ask
+      # With no item, that question would become "What are you looking for?". When the team wrote here lately, the customer
+      # is most likely talking about an order the team knows, so the team gets the chat instead.
+      team_knows_order = early_ask && !draft.items.any? && conversation.team_wrote_recently?
+      facts["existing_order"] = true if team_knows_order
       # Details given in this visit count for it; saved ones only once they say "same as last time".
       if lead
         facts["use_saved_details"] = true if said_same?(draft)
@@ -274,6 +278,7 @@ module Dms
       reply_text = without_question_about(reply_text, detail: over_asked) if over_asked
       reply_text = ask_to_confirm_rest(reply_text, language: facts["language"], some_given: lead.confirmed_details.any?) if confirm_rest
       reply_text = early_ask ? without_early_ask(reply_text, asked: early_ask, language: facts["language"], has_item: draft.items.any?) : with_saved_details(reply_text, facts: facts, lead: lead, state: new_state, contact: contact)
+      reply_text = Dms::OrderStatusReply.new.call(language: facts["language"])["reply_text"] if team_knows_order
       # The prices from their links go first, exactly as the websites show them.
       price_reply = draft.not_a_lead ? nil : CustomOrders::PriceReply.new(prices: draft.prices, language: facts["language"]).call
       if price_reply

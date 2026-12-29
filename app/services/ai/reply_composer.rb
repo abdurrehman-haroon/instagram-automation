@@ -92,7 +92,7 @@ module Ai
         also when they keep some and refuse or change others ("same city and address, but not my number").
       - wants_human: true only if they ask for a person.
       - inappropriate: true if the new messages are abusive or sexual.
-      - existing_order: true if they ask about an order they already placed or paid for: where it is, when it arrives, their balance,
+      - existing_order: true if they ask about an order they already placed or paid for: where it is, when it arrives, that they are still waiting for it or for an update, their balance,
         or whether a payment arrived; or report a problem with an item they received, such as damaged, leaking or wrong.
       - other_page: true if the item they ask about is one of other_page_topics or the same kind of thing (in any language), which another of our pages sells.
       - city: only a city they gave as their own, in English, else null. Asking whether you deliver somewhere is not their city.

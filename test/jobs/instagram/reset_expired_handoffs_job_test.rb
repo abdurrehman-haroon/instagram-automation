@@ -6,20 +6,28 @@ module Instagram
 
     setup { connected_account }
 
-    test "messages missed during a pause are answered and the team is told" do
+    test "messages sent during a pause are never answered, and nobody is emailed" do
       conversation = paused_conversation(ask_counts: { "phone" => 1 })
       create_dm!(conversation, :human, "we can do that", at: 6.hours.ago)
       webhook = create_webhook!({ "message" => { "mid" => "m1" } }, id: "m1")
-      missed = create_dm!(conversation, :customer, "what about delivery?", at: 5.hours.ago, webhook: webhook)
+      create_dm!(conversation, :customer, "what about delivery?", at: 5.hours.ago, webhook: webhook)
 
-      assert_enqueued_with(job: ProcessIncomingMessageJob, args: [ webhook.id ]) { ResetExpiredHandoffsJob.perform_now }
+      assert_no_enqueued_jobs { ResetExpiredHandoffsJob.perform_now }
 
       conversation.reload
       assert_not conversation.handoff_active?
-      assert_equal({ "phone" => 1 }, conversation.ask_counts, "a missed message keeps the chat's state")
-      batch = Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call
-      assert_equal [ missed.id ], batch.message_ids
-      assert_enqueued_email_with TeamAlertMailer, :customer_waiting, params: { conversation: conversation, recipient: "owner@example.com" }
+      assert_equal({ "phone" => 1 }, conversation.ask_counts, "an unanswered message keeps the chat's state")
+      assert_empty Messaging::Batching::InboundBatchBuilder.new(conversation: conversation).call.messages
+    end
+
+    test "only the message written after the pause ended is answered" do
+      conversation = paused_conversation
+      create_dm!(conversation, :customer, "what about delivery?", at: 4.hours.ago)
+      new_message = create_dm!(conversation, :customer, "and do you have this in red?", at: 1.minute.ago)
+
+      result = Workflow::Turns::Preflight.new(conversation: conversation, business_content: InstagramAccountBusinessContent.new).call
+
+      assert_equal [ new_message.id ], result.batch.message_ids
     end
 
     test "nothing is sent when the team already replied or the customer just said thanks" do

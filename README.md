@@ -18,7 +18,7 @@ More docs: [`docs/code.md`](docs/code.md) (stack and coding rules), [`docs/plan.
 1. Meta posts to `POST /webhooks/meta/instagram`. The signature is checked and the event is stored in `incoming_webhooks`.
 2. `Instagram::ProcessIncomingMessageJob` (Sidekiq) calls `Dms::ProcessInbound`, which records the message.
 3. `Dms::ProcessAiTurn` groups messages sent close together and works under a lock on the conversation:
-   - Code reads phone numbers, links and tapped buttons itself
+   - Code reads phone numbers (from any country, `Workflow::Contacts::DetailExtractor`), links and tapped buttons itself
    - `Ai::ReplyComposer` makes one AI call that understands the messages and words the reply, with all the business content from Knowledge. `Ai::OutputValidator` holds its strict JSON schema
    - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
@@ -76,7 +76,7 @@ Every setting lives in the single `dm_settings` row, edited on the dashboard's D
 
 The settings also name another of the business's Instagram pages and its topics, such as furniture. A question about one of those topics, in the text, a voice note or the title of the post or ad replied to, gets a fixed reply with that page's link and no AI call (`Dms::OtherPageRedirect`). The AI also reports `other_page` when the customer describes such an item in other words. These chats are not leads and get no follow-up. The feature is off while the username is blank.
 
-When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again. A message that is only "update?", "any update?" or "order status" is caught without the AI and gets the same reply.
+When an existing customer asks about an order they already placed (where it is, when it arrives, their balance), the AI reports `existing_order`. They get a fixed reply (`Dms::OrderStatusReply`) and the chat goes to the team, who know the order. They are never asked for their number again. A message that is only "update?", "any update?" or "order status" is caught without the AI and gets the same reply, and so are clear questions about a parcel on its way ("still waiting for my order", "have you shipped the bag?"). When the bot would ask what they are looking for but the team wrote in the chat in the last 14 days, the chat goes to the team with this reply instead.
 
 The AI also reports the message's `topic`. Four topics get a fixed reply in the customer's language instead of the AI's (`Dms::TopicReply`), because the AI handled them badly:
 
@@ -119,7 +119,7 @@ The bot stops replying to a conversation when:
 
 It resumes `cool_off_period_hours` after the last human reply (default 4, set in the business content profile), or when an admin resolves the handoff. `Instagram::ResetExpiredHandoffsJob` checks every 10 minutes, scheduled by sidekiq-cron in `config/schedule.yml`.
 
-If the customer wrote during the pause and nobody answered, the bot answers when it resumes and the team is emailed. The same email goes out if a customer asked for a person and nobody replied. Meta blocks replies more than 24 hours after the customer's last message.
+The bot never answers messages sent during the pause, and nobody is emailed about them: they were for the team. It answers again when the customer next writes. The team is emailed only if a customer asked for a person and nobody replied. Meta blocks replies more than 24 hours after the customer's last message.
 
 A customer who asks for a person gets one fixed reply in their language (`Dms::PersonRequest`). Clear phrases such as "real person" or "kisi bande se baat" are caught without the AI, so this works even at the AI reply limit; the AI reports `wants_human` for other wordings. Single words such as "support" or "admin" don't count, because they turn up in ordinary questions. Comments asking for a person are not answered, and the team is emailed.
 
