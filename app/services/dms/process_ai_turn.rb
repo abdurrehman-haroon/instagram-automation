@@ -195,7 +195,7 @@ module Dms
       return Dms::OrderStatusReply.new.call(language: language) if facts["existing_order"]
       return Dms::PersonRequest.new.call(language: language) if facts["wants_human"]
       if Dms::TopicReply::REPLIES.key?(facts["topic"])
-        return Dms::TopicReply.new.call(topic: facts["topic"], language: language, has_item: has_item || facts["new_item"].present?)
+        return Dms::TopicReply.new.call(topic: facts["topic"], language: language, has_item: has_item || facts["new_items"].present?)
       end
 
       reply
@@ -284,9 +284,13 @@ module Dms
       if price_reply
         reply_text = [ price_reply, without_price_talk(reply_text) ].compact_blank.join("\n\n")
       end
+      # The confirmation drops the AI's own questions, so whether it asks for the link is checked without them.
+      reply_text = answer_only(reply_text) if order_confirmed
+      link_request = Dms::UkLinkRequest.new(facts: facts, batch: batch, items: draft.items).call(reply_text: reply_text) unless draft.not_a_lead
+      reply_text = [ reply_text, link_request ].compact_blank.join("\n\n") if link_request && !order_confirmed
       if order_confirmed
         confirmation = Dms::OrderConfirmedReply.new.call(language: facts["language"], items: lead.customer_items.select(&:wants?))
-        reply_text = [ answer_only(reply_text), confirmation ].compact_blank.join("\n\n")
+        reply_text = [ reply_text, confirmation, link_request ].compact_blank.join("\n\n")
       end
       first_ai_reply = !bot_replied_before?
       reply_text = [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n") if first_ai_reply

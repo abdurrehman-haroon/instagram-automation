@@ -44,7 +44,7 @@ module Dms
     test "a wanted item opens an interested lead, and the team is not emailed yet" do
       conversation = create_conversation!
 
-      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes" }) }
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes" }) }
 
       lead = conversation.reload.open_lead
       assert_equal "interested", lead.stage
@@ -57,8 +57,8 @@ module Dms
       conversation = create_conversation!
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "do you have red bags?", facts: { "new_item" => "red bag" })
-        run_turn(conversation, "and black wallets?", facts: { "new_item" => "black wallet" })
+        run_turn(conversation, "do you have red bags?", facts: { "new_items" => [ { "name" => "red bag" } ] })
+        run_turn(conversation, "and black wallets?", facts: { "new_items" => [ { "name" => "black wallet" } ] })
         run_turn(conversation, "I'll take both", facts: { "wants_to_buy" => "yes", "wants_items" => [ 1, 2 ] })
         run_turn(conversation, "03000000000", facts: { "wants_to_buy" => "yes" })
       end
@@ -73,7 +73,7 @@ module Dms
       conversation = create_conversation!
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "red bag please, Lahore, 03000000000", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "city" => "Lahore" })
+        run_turn(conversation, "red bag please, Lahore, 03000000000", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "city" => "Lahore" })
       end
       assert_equal "needs_address", conversation.reload.stage
       assert_not conversation.handoff_active?
@@ -100,7 +100,7 @@ module Dms
       conversation = create_conversation!
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes" })
+        run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes" })
         run_turn(conversation, "no, I won't share my number", facts: { "refused" => "phone" })
         assert_equal "needs_city", conversation.reload.stage
         run_turn(conversation, "Lahore", facts: { "city" => "Lahore" })
@@ -255,7 +255,7 @@ module Dms
       transcriber.define_singleton_method(:call) { |message| message.update!(voice_transcript: "thanks, mera number 03000000000 hai") }
       composer = Object.new
       composer.define_singleton_method(:call) do
-        { "reply_text" => "Sure!", "facts" => { "new_item" => "red bag", "wants_to_buy" => "yes" }, "llm_metadata" => {} }
+        { "reply_text" => "Sure!", "facts" => { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes" }, "llm_metadata" => {} }
       end
 
       with_env("INSTAGRAM_SEND_REPLIES" => "false") do
@@ -316,7 +316,7 @@ module Dms
       conversation = create_conversation!
       conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
 
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
 
       reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
       assert_includes reply, "City: Lahore\nAddress: House 1, Street 2"
@@ -370,7 +370,7 @@ module Dms
       load Rails.root.join("db/seeds/dm_quick_replies.rb")
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "new address: House 9, Street 4")
       composer = Object.new
       composer.define_singleton_method(:call) do
@@ -395,7 +395,7 @@ module Dms
       conversation = create_conversation!
       conversation.instagram_contact.update!(city: "Lahore", address: "House 1, Street 2")
 
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "language" => "english" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "language" => "english" })
 
       reply = conversation.instagram_messages.outbound_scope.order(:id).last.content
       assert_includes reply, "Sure! Should we use your details from last time?\nCity: Lahore\nAddress: House 1, Street 2"
@@ -404,7 +404,7 @@ module Dms
     test "keeping the saved city and address but refusing the number makes the lead ready, even if the model misses the yes" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer",
         content: "city and address are same, but don't use my number")
       composer = Object.new
@@ -427,7 +427,7 @@ module Dms
 
     test "a question in the same reply for the address they just gave is dropped" do
       conversation = create_conversation!
-      run_turn(conversation, "I want the red bag, 03000000000", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "address" })
+      run_turn(conversation, "I want the red bag, 03000000000", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "address" })
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "House 1 C DHA")
       composer = Object.new
       composer.define_singleton_method(:call) do
@@ -450,7 +450,7 @@ module Dms
     test "a third question about the saved details is dropped, and the lead goes to the team" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "confirm" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
       run_turn(conversation, "how long is delivery?", facts: { "asked" => "confirm" })
       inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "cash on delivery?")
       composer = Object.new
@@ -474,7 +474,7 @@ module Dms
     test "asking for the phone books one follow-up, and a refusal books none" do
       conversation = create_conversation!
 
-      run_turn(conversation, "I want the red bag", facts: { "new_item" => "red bag", "wants_to_buy" => "yes", "asked" => "phone" })
+      run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "phone" })
       assert_enqueued_with(job: Instagram::FollowUpJob, args: [ conversation.id, conversation.instagram_messages.maximum(:id) ])
       assert_equal 1, conversation.reload.ask_counts["phone"]
 
@@ -600,7 +600,7 @@ module Dms
       assert_not conversation.handoff_active?
 
       perform_enqueued_jobs(only: EMAIL_JOBS) do
-        run_turn(conversation, "do you have the red bag? send pictures", facts: { "new_item" => "red bag", "topic" => "pictures", "language" => "english" })
+        run_turn(conversation, "do you have the red bag? send pictures", facts: { "new_items" => [ { "name" => "red bag" } ], "topic" => "pictures", "language" => "english" })
       end
 
       conversation.reload
@@ -740,6 +740,57 @@ module Dms
       assert_equal "Sure!", conversation.instagram_messages.outbound_scope.last.content
       wallet = conversation.reload.open_lead.customer_items.find_by!(name: "Wallet")
       assert_equal [ BigDecimal("37000"), "PKR", "Rs 37,000" ], [ wallet.price, wallet.currency, wallet.price_text ]
+    end
+
+    test "a picture of a product gets a request for its UK link, in the customer's language" do
+      photo = { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example/a.jpg" } } ] } }
+      reply_to = lambda do |facts, user:, text: "do you have this?", payload: photo, reply: nil|
+        conversation = create_conversation!(user)
+        run_turn(conversation, text, facts: { "language" => "english" }.merge(facts), payload: payload, reply: reply)
+        conversation.instagram_messages.outbound_scope.last.content
+      end
+      request = UkLinkRequest::TEXTS
+
+      assert_includes reply_to.({ "photo_product" => true }, user: "plain"), request["english"]
+      assert_includes reply_to.({ "photo_item" => "Tote", "photo_price" => "45", "photo_currency" => "GBP" }, user: "screenshot"), request["english"]
+      assert_includes reply_to.({ "photo_product" => true }, user: "roman", text: "yeh chahiye mujhe"), request["roman_urdu"]
+
+      assert_includes reply_to.({ "photo_product" => nil }, user: "unread-wanted"), request["english"]
+
+      assert_not_includes reply_to.({ "photo_product" => nil }, user: "unread", text: "hello"), request["english"]
+      assert_not_includes reply_to.({ "photo_product" => false, "wants_to_buy" => "yes" }, user: "receipt"), request["english"]
+      assert_not_includes reply_to.({ "photo_item" => "Wallet", "photo_price" => "3700", "photo_currency" => "PKR" }, user: "our-post"), request["english"]
+      with_link = photo.merge("external_product_links" => [ "https://www.example.co.uk/tote" ])
+      assert_not_includes reply_to.({ "photo_product" => true }, user: "with-link", payload: with_link), request["english"]
+      assert_not_includes reply_to.({ "photo_product" => true }, user: "asked", reply: "Nice! Please send the UK link."), request["english"]
+    end
+
+    test "the screenshot we asked for, after a link with no price, gets no request for a link" do
+      conversation = create_conversation!
+      link = "https://www.blocked.example.co.uk/item"
+      run_turn(conversation, "I want this #{link}", facts: { "language" => "english" }, payload: { "external_product_links" => [ link ] })
+      run_turn(conversation, "here", facts: { "language" => "english", "photo_product" => true, "photo_item" => "Tote", "photo_price" => "45", "photo_currency" => "GBP" },
+        payload: { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example/a.jpg" } } ] } })
+
+      assert_not_includes conversation.instagram_messages.outbound_scope.last.content, UkLinkRequest::TEXTS["english"]
+      # A picture of another item is asked for its link as usual.
+      run_turn(conversation, "and this", facts: { "language" => "english", "photo_product" => true },
+        payload: { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example/b.jpg" } } ] } })
+      assert_includes conversation.instagram_messages.outbound_scope.last.content, UkLinkRequest::TEXTS["english"]
+    end
+
+    test "a picture in the turn that completes the order still gets the link request, after the confirmation" do
+      conversation = create_conversation!
+      ready_but_for!(conversation, :city)
+      conversation.open_lead.customer_items.sole.update!(name: "Scarf", price: 10, currency: "GBP")
+
+      run_turn(conversation, "Karachi, and this too", facts: { "language" => "english", "city" => "Karachi", "photo_product" => true },
+        payload: { "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example/a.jpg" } } ] } },
+        reply: "Nice! Could you send the UK link?")
+
+      reply = conversation.instagram_messages.outbound_scope.last.content
+      assert_match(/order is confirmed.*#{Regexp.escape(UkLinkRequest::TEXTS["english"])}/m, reply)
+      assert_not_includes reply, "Could you send"
     end
 
     test "a link whose price can't be read asks for a screenshot" do

@@ -244,3 +244,47 @@
 - name: asks about an order with one word
   messages: ["update?"]
   expect: { lead: none, handoff: true, in_reply: 'order' }
+- name: two described items keep their own shades
+  messages: ["I want the Velvet foundation in shade 22N light neutral and the Velvet concealer in 12B fair beige", "that's all"]
+  expect: { sizes: '22N(.|\n)*12B' }
+- name: shades of two linked items
+  messages:
+    - text: "I need these two"
+      links: ["https://shop.example.co.uk/foundation", "https://shop.example.co.uk/concealer"]
+      pages:
+        "https://shop.example.co.uk/foundation": '<script type="application/ld+json">{"@type": "Product", "name": "Velvet Foundation", "offers": {"price": "35.00", "priceCurrency": "GBP"}}</script>'
+        "https://shop.example.co.uk/concealer": '<script type="application/ld+json">{"@type": "Product", "name": "Velvet Concealer", "offers": {"price": "25.00", "priceCurrency": "GBP"}}</script>'
+    - "foundation in 22N light neutral, concealer in 12B fair"
+  expect: { items: 2, sizes: '22N.*\|.*12B' }
+- name: size and then colour of one item
+  messages: [{ link: "https://shop.example.co.uk/coat", text: "I want this in size M" }, "in black please"]
+  expect: { items: 1, sizes: 'M.*black|black.*M' }
+- name: screenshot of a shop page is asked for its UK link
+  messages: [{ photo: shop_page.png, text: "I want this" }]
+  expect: { items: 1, in_reply: 'UK website link' }
+- name: the link for a screenshot goes on the same item
+  messages:
+    - { photo: shop_page.png, text: "I want this" }
+    - text: "here is the link"
+      link: "https://shop.example.co.uk/red-handbag"
+      pages: { "https://shop.example.co.uk/red-handbag": '<script type="application/ld+json">{"@type": "Product", "name": "Red Leather Handbag", "offers": {"price": "85.00", "priceCurrency": "GBP"}}</script>' }
+  expect: { items: 1, not_in_reply: 'UK website link' }
+- name: the link of another item is a new item
+  messages:
+    - { photo: shop_page.png, text: "I want this" }
+    - text: "I also want this scarf"
+      link: "https://shop.example.co.uk/scarf"
+      pages: { "https://shop.example.co.uk/scarf": '<script type="application/ld+json">{"@type": "Product", "name": "Silk Scarf", "offers": {"price": "40.00", "priceCurrency": "GBP"}}</script>' }
+  expect: { items: 2 }
+- name: plain picture of an item is asked for its UK link
+  messages: [{ photo: bag.png, text: "mujhe yeh chahiye" }]
+  expect: { language: roman_urdu, in_reply: 'UK website link bhi bhej' }
+- name: payment receipt is not asked for a UK link
+  messages: [{ photo: receipt.png, text: "payment done" }]
+  expect: { not_in_reply: 'UK website link' }
+- name: screenshot for a link that can't be read stays one item
+  messages: [{ link: "https://blocked.example.co.uk/red-handbag", text: "I want this" }, { photo: shop_page.png, text: "here" }]
+  expect: { items: 1, in_reply: '£85\.00', not_in_reply: 'UK website link' }
+- name: picture with an Urdu question is asked for its UK link in Urdu
+  messages: [{ photo: bag.png, text: "یہ مل جائے گا؟" }]
+  expect: { language: urdu, in_reply: 'UK ویب سائٹ لنک' }

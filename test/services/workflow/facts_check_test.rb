@@ -53,9 +53,9 @@ module Workflow
     end
 
     test "the word null is no value" do
-      facts = check("hi", { "size" => "null", "photo_currency" => "NULL", "city" => "Lahore", "refused" => "none" })
+      facts = check("hi", { "address" => "null", "photo_currency" => "NULL", "city" => "Lahore", "refused" => "none" })
 
-      assert_nil facts["size"]
+      assert_nil facts["address"]
       assert_nil facts["photo_currency"]
       assert_equal "none", facts["refused"], "none is a real answer here"
     end

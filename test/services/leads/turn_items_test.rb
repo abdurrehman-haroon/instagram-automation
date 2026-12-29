@@ -93,13 +93,102 @@ module Leads
 
     test "a described item is added once, and a size goes on the wanted item" do
       create_dm!(@conversation, :customer, "do you have black leather wallets? I want one in brown")
-      lead = turn_items.record!(facts: facts("new_item" => "leather wallet", "wants_to_buy" => "yes", "size" => "brown"), phone_given: false)
+      lead = turn_items.record!(facts: facts("new_items" => [ { "name" => "leather wallet" } ], "wants_to_buy" => "yes", "sizes" => [ { "item" => 1, "size" => "brown" } ]), phone_given: false)
       mark_answered
       create_dm!(@conversation, :customer, "the leather wallet please")
-      turn_items.record!(facts: facts("new_item" => "Leather Wallet"), phone_given: false)
+      turn_items.record!(facts: facts("new_items" => [ { "name" => "Leather Wallet" } ]), phone_given: false)
 
       item = lead.customer_items.reload.sole
       assert_equal [ "description", "unknown", "wants", "brown" ], [ item.source, item.order_type, item.status, item.variant ]
+    end
+
+    test "two items described in one message are two items, each with its shade, and both are wanted" do
+      create_dm!(@conversation, :customer, "I want the Velvet foundation in 22N and the concealer in 12B")
+      described = [ { "name" => "Velvet foundation", "size" => "22N" }, { "name" => "Velvet concealer", "size" => "12B" } ]
+
+      lead = turn_items.record!(facts: facts("new_items" => described, "wants_to_buy" => "yes", "wants_items" => [ 1 ]), phone_given: false)
+
+      assert_equal [ [ 1, "Velvet foundation", "22N", "wants" ], [ 2, "Velvet concealer", "12B", "wants" ] ],
+        lead.customer_items.order(:number).map { |item| [ item.number, item.name, item.variant, item.status ] }
+
+      mark_answered
+      create_dm!(@conversation, :customer, "actually the foundation in 24W")
+      turn_items.record!(facts: facts("new_items" => [ { "name" => "velvet foundation", "size" => "24W" } ]), phone_given: false)
+
+      assert_equal %w[24W 12B], lead.customer_items.reload.order(:number).map(&:variant)
+    end
+
+    test "a link that names the photo's item goes on it even if the AI missed it, also when the page can't be read" do
+      lead = lead_with_items("Red Leather Handbag")
+      lead.customer_items.sole.update!(source: "screenshot", url: nil)
+      create_dm!(@conversation, :customer, "here", payload: { "external_product_links" => [ "https://www.example.co.uk/red-leather-handbag/p1" ] })
+
+      turn_items.record!(facts: facts, phone_given: false)
+
+      assert_equal "https://www.example.co.uk/red-leather-handbag/p1", lead.customer_items.reload.sole.url
+    end
+
+    test "a link that names another product is a new item even if the AI says it is the photo's" do
+      lead = lead_with_items("Red Leather Handbag")
+      lead.customer_items.sole.update!(source: "screenshot", url: nil)
+      create_dm!(@conversation, :customer, "this too", payload: { "external_product_links" => [ "https://www.example.co.uk/p2" ] })
+      prices = [ { "link" => "https://www.example.co.uk/p2", "found" => true, "name" => "Silk Scarf", "amount" => "40", "currency" => "GBP" } ]
+
+      turn_items(link_prices: prices).record!(facts: facts("link_for_item" => 1), phone_given: false)
+
+      assert_equal [ "Red Leather Handbag", "Silk Scarf" ], lead.customer_items.reload.order(:number).map(&:name)
+    end
+
+    test "the screenshot asked for after an unreadable link fills in that link's item, unless it is another product" do
+      photo = { "photo_item" => "Wool Coat", "photo_price" => "85.00", "photo_currency" => "GBP" }
+      create_dm!(@conversation, :customer, nil, payload: { "external_product_links" => [ "https://www.example.co.uk/wool-coat/p1" ] })
+      lead = turn_items.record!(facts: facts, phone_given: false)
+      mark_answered
+      create_dm!(@conversation, :customer, "here")
+
+      turn_items.record!(facts: facts(photo.merge("wants_items" => [ 2 ])), phone_given: false)
+
+      coat = lead.customer_items.reload.sole
+      assert_equal [ "Wool Coat", BigDecimal("85"), "GBP", "wants", "https://www.example.co.uk/wool-coat/p1" ],
+        coat.values_at(:name, :price, :currency, :status, :url)
+
+      create_dm!(@conversation, :customer, nil, payload: { "external_product_links" => [ "https://www.example.co.uk/silk-scarf/p2" ] })
+      turn_items.record!(facts: facts, phone_given: false)
+      mark_answered
+      create_dm!(@conversation, :customer, "and this")
+      turn_items.record!(facts: facts(photo.merge("photo_item" => "Leather Tote")), phone_given: false)
+
+      assert_equal [ "Wool Coat", nil, "Leather Tote" ], lead.customer_items.reload.order(:number).map(&:name)
+    end
+
+    test "each item keeps its own shade, and a part of a saved colour and size doesn't replace it" do
+      lead = lead_with_items("Foundation", "Concealer", "Polo Sweater")
+      lead.customer_items.last.update!(variant: "Burgundy, S")
+      create_dm!(@conversation, :customer, "foundation in 22N and concealer in 12B, sweater in S")
+
+      turn_items.record!(facts: facts("sizes" => [ { "item" => 1, "size" => "22N" }, { "item" => 2, "size" => "12B" }, { "item" => 3, "size" => "S" },
+        { "item" => 40, "size" => "XL" } ]), phone_given: false)
+
+      assert_equal [ "22N", "12B", "Burgundy, S" ], lead.customer_items.reload.map(&:variant)
+    end
+
+    test "the link of a photo's item goes on that item, and the link of another item is a new one" do
+      lead = lead_with_items("Leather Tote")
+      tote = lead.customer_items.sole
+      tote.update!(source: "screenshot", url: nil, order_type: "unknown", description: "Brown bag")
+      create_dm!(@conversation, :customer, "here", payload: { "external_product_links" => [ "https://www.example.co.uk/tote" ] })
+      prices = [ { "link" => "https://www.example.co.uk/tote", "found" => true, "name" => "Leather Tote Bag", "amount" => "45.00", "currency" => "GBP" } ]
+
+      turn_items(link_prices: prices).record!(facts: facts("link_for_item" => 1, "wants_items" => [ 2 ]), phone_given: false)
+
+      assert_equal [ "https://www.example.co.uk/tote", "Leather Tote Bag", BigDecimal("45"), "GBP", "custom", "wants", "Brown bag" ],
+        lead.customer_items.reload.sole.values_at(:url, :name, :price, :currency, :order_type, :status, :description)
+
+      mark_answered
+      create_dm!(@conversation, :customer, "and this", payload: { "external_product_links" => [ "https://www.example.co.uk/scarf" ] })
+      turn_items.record!(facts: facts, phone_given: false)
+
+      assert_equal 2, lead.customer_items.reload.count
     end
 
     test "no lead is opened for a chat with no item and no number" do

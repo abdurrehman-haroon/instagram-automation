@@ -154,6 +154,16 @@ module Ai
       assert_equal [ "Leather Tote", "45.00", "GBP" ], result["facts"].values_at("photo_item", "photo_price", "photo_currency")
     end
 
+    test "a photo's prompt ends with the language to reply in" do
+      create_dm!(@conversation, :customer, "یہ مل جائے گا؟", payload: {
+        "message" => { "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn.example/a.jpg" } } ] }
+      })
+      requests, = compose_all { reply({}) }
+
+      text = requests.first.dig(:messages, 1, :content).first[:text]
+      assert text.end_with?(ReplyComposer::PHOTO_LANGUAGE["urdu"]), text.last(200)
+    end
+
     test "still answers when the photo cannot be read" do
       photo!
       requests, result = compose_all do |request|

@@ -25,6 +25,10 @@ More docs: [`docs/code.md`](docs/code.md) (stack and coding rules), [`docs/plan.
 
 A UK link whose page can't be read gets a request for a screenshot of the price. This covers any `.co.uk` site and the big UK shops on `.com` addresses listed in `Workflow::LinkQualityEvaluator`, such as Boots, John Lewis, Selfridges, Harrods and Marks & Spencer, which refuse automated readers. Links from other sites are left to the AI.
 
+Every picture of a product is answered with a request for its UK website link too, so the team doesn't have to search for it (`Dms::UkLinkRequest`). It is added in code, in the customer's language. It is left out for receipts and other pictures that aren't a product, for a price in rupees (one of our own posts), when a link came with the picture, and for the screenshot the bot asked for itself. The link then goes on the picture's item, matched by name or by the AI (`Leads::TurnItems`), so the item isn't listed twice.
+
+Sizes, colours and shades are saved per item. Several items described in one message ("the foundation in 22N and the concealer in 12B") become separate items, each with its own shade.
+
 Photos go to a separate vision model (`vision_models` in DM settings), which describes them for the team. The bot never identifies a product from a photo. If the vision model fails, the bot answers from the text alone. Instagram's links to photos and voice notes expire, so `Instagram::SaveMediaJob` saves a copy of each one a customer or the team sends (Active Storage, on the server's disk). The same goes for shared posts, videos, GIFs, PDFs, ads and stories of ours a customer replies to; a customer's own story is only linked, because Meta doesn't allow keeping it. A reel comes as a link, so its caption is shown with Instagram's own player (`Instagram::SharedMedia`). Both chat pages show all of this, and `ChatMediaController` serves them only to someone signed in, and deleting the customer deletes them. Tapped buttons are treated like typed messages. Reactions are shown on the message and never get a reply.
 
 ### When something fails

@@ -2,7 +2,7 @@
 # It uses your Groq quota, sends nothing to Instagram and keeps nothing in the database.
 #
 #   RAILS_ENV=test INSTAGRAM_SEND_REPLIES=false bin/rails runner script/dm_eval.rb [chat name]
-# Set EVAL_SHOW=1 to print every chat, not just the failing ones.
+# Set EVAL_SHOW=1 to print every chat, not just the failing ones, and EVAL_FACTS=1 to print what the AI reported.
 #
 # To try one model only, set EVAL_MODEL, such as EVAL_MODEL=groq:openai/gpt-oss-20b.
 # The business content is the real one from db/seeds, so the chats check real answers.
@@ -18,6 +18,7 @@ module RecordUsage
   def call
     reply = super
     USAGE << reply["llm_metadata"] if reply
+    puts "  facts (#{reply.dig("llm_metadata", "model")}): #{reply["facts"].compact_blank}" if reply && ENV["EVAL_FACTS"].present?
     reply
   end
 end
@@ -41,6 +42,17 @@ module EvalPages
 end
 CustomOrders::LinkPrice.prepend(EvalPages)
 
+# A chat's "photo" is a made-up picture in test/fixtures/files/dm_photos, given to the vision model as it is.
+module EvalPhotos
+  def image_urls
+    return super if payload["eval_photo"].blank?
+
+    picture = Rails.root.join("test/fixtures/files/dm_photos", payload["eval_photo"]).binread
+    [ "data:image/png;base64,#{Base64.strict_encode64(picture)}" ]
+  end
+end
+InstagramMessage.prepend(EvalPhotos)
+
 def customer_message(conversation, turn)
   turn = { "text" => turn } if turn.is_a?(String)
   payload = {}
@@ -49,6 +61,7 @@ def customer_message(conversation, turn)
     CAPTIONS[media_id] = turn["caption"]
     payload["shared_content"] = [ { "content_type" => "post", "media_id" => media_id, "title" => turn["post"] } ]
   end
+  payload["eval_photo"] = turn["photo"] if turn["photo"]
   links = Array(turn["links"] || turn["link"])
   payload["external_product_links"] = links if links.any?
   PAGES.merge!(turn["pages"].to_h)
@@ -91,6 +104,7 @@ def failures(expect, conversation, replies)
     when "city" then conversation.instagram_contact.reload.city || "none"
     when "items" then conversation.customer_items.count
     when "wanted" then conversation.customer_items.where(status: "wants").count
+    when "sizes" then conversation.customer_items.order(:number).map(&:variant).join(" | ").match?(/#{wanted}/i) ? wanted : conversation.customer_items.order(:number).map { |item| "#{item.name}: #{item.variant}" }
     when "language" then conversation.instagram_contact.reload.language || "unknown"
     # Sent to the other page: the last reply was that page's fixed redirect.
     when "kind"
@@ -115,6 +129,8 @@ chats.each do |chat|
   ActiveRecord::Base.transaction(joinable: false) do
     Status.ensure_conversation_defaults_for!
     Status.ensure_message_defaults_for!
+    # The same models and rules as in production.
+    load Rails.root.join("db/seeds/dm_settings.rb")
     # EVAL_MODEL is one "provider:model", such as groq:openai/gpt-oss-20b.
     DmSetting.current.update!(ai_models: [ ENV["EVAL_MODEL"] ]) if ENV["EVAL_MODEL"].present?
     DmSetting.current.update!(other_page_username: "home.example")

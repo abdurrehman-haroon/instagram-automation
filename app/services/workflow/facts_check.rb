@@ -10,7 +10,7 @@ module Workflow
     DELIVERY = /\bdeliver\w*\b|ڈیلیوری/i
     # Fields that may be empty, which models sometimes fill with the word "null" instead.
     EMPTY_WORDS = /\A(?:null|none|n\/a)?\z/i
-    NULLABLE = %w[city address size photo_item photo_price photo_currency new_item image_description].freeze
+    NULLABLE = %w[city address photo_item photo_price photo_currency image_description].freeze
     # How a reply names the detail it asks for. The model sometimes reports asking for one its reply never mentions.
     ASKED_WORDS = {
       "phone" => /\b(?:number|whatsapp|nambar|phone)\b|نمبر|واٹس/i,

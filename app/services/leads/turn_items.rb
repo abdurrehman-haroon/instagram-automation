@@ -19,6 +19,9 @@ module Leads
     # Words in a label or link that never name an item.
     NOT_A_NAME = %w[www com http https html the and for with our post item].freeze
 
+    # Words in a shop's address that say nothing about the item.
+    PAGE_WORDS = %w[item items product products shop store html prod].freeze
+
     attr_reader :lead
 
     def initialize(conversation:, batch:, link_prices: [])
@@ -80,9 +83,29 @@ module Leads
       end
     end
 
+    # The newest item, when it is a link whose page gave no price: the bot then asks for a screenshot, and this photo is it.
+    # Not when the link's address names a different product.
+    def link_awaiting_screenshot(facts)
+      # Kept, because record! fills the item in.
+      return @link_awaiting_screenshot if defined?(@link_awaiting_screenshot)
+
+      item = existing.max_by(&:number)
+      waiting = item && item.source == "link" && item.price.nil? && item.name.blank? && pending.empty?
+      words = waiting ? page_words(item.url).to_s.scan(/[[:alpha:]]{4,}/) - PAGE_WORDS : []
+      other_product = words.any? && facts["photo_item"].present? && shared_words(words.join(" "), facts["photo_item"]).empty?
+      @link_awaiting_screenshot = (item if waiting && !other_product)
+    end
+
     # Saves the new items and the customer's choices. Opens a lead once there is an item or a number to follow up.
     def record!(facts:, phone_given:)
-      found = found_items(facts)
+      linked, link = item_given_link(facts)
+      found = found_items(facts) - [ link ]
+      screenshot = found.find { |item| item.source == "screenshot" }
+      if screenshot && (awaiting = link_awaiting_screenshot(facts))
+        price = decimal(screenshot.price)
+        awaiting.update!({ name: screenshot.name, price: price, currency: (screenshot.currency if price), description: screenshot.description }.compact)
+        found -= [ screenshot ]
+      end
       # The model sometimes picks a past item the customer never mentioned, so their words must point to it.
       again = facts["wants_items"].to_a.filter_map { |number| earlier[number] }.select { |item| asked_again?(item) }
       return lead if found.empty? && again.empty? && existing.empty? && !phone_given
@@ -90,23 +113,26 @@ module Leads
       @lead ||= conversation.open_lead!
       created = found.map { |item| create_item(item) }
       items = (existing + created).index_by(&:number)
+      items[screenshot.number] = awaiting if awaiting
+      if linked
+        add_link!(linked, link)
+        items[link.number] = linked
+      end
       # An item from a past visit they want again joins this visit, under the number the AI used for it.
       again.each { |item| items[earlier.key(item)] = existing_copy(item) || copy_item(item) }
 
-      wants = facts["wants_items"].to_a.filter_map { |number| items[number] }
-      declined = facts["declined_items"].to_a.filter_map { |number| items[number] }
+      wants = chosen(facts["wants_items"], items, described: created)
+      declined = chosen(facts["declined_items"], items, described: created)
       # Wanting nothing at all turns down every item.
       declined = items.values if facts["refused"] == "purchase"
       # "I want this" or a phone number without saying which: the newest item, unless it shares a post with others.
       if wants.empty? && (facts["wants_to_buy"] == "yes" || phone_given) && items.values.none?(&:wants?)
-        wants = [ newest_unless_ambiguous(created.presence || items.values) ].compact
+        described = created.select { |item| item.source == "description" }
+        wants = described.many? ? described : [ linked || newest_unless_ambiguous(created.presence || items.values) ].compact
       end
       (wants - declined).each { |item| item.update!(status: "wants") unless item.status == "ordered" }
       declined.each { |item| item.update!(status: "declined") unless item.status == "ordered" }
-      if facts["size"].present?
-        target = wants.last || created.last
-        target&.update!(variant: facts["size"])
-      end
+      save_sizes!(facts, items, created)
       lead.customer_items.reset
       lead
     end
@@ -117,6 +143,72 @@ module Leads
 
     def contact
       conversation.instagram_contact
+    end
+
+    # The AI has one spare number for everything described in words, so that number means all of them.
+    def chosen(numbers, items, described:)
+      described = described.select { |item| item.source == "description" }
+      numbers.to_a.flat_map { |number| number == spare_number && described.any? ? described : [ items[number] ] }.compact.uniq
+    end
+
+    # The item from a photo or description that the one new link in these messages is for, and that link.
+    # The model sometimes misses that the link is for it, or takes another item's link for it, so the names are compared.
+    def item_given_link(facts)
+      links = pending.select { |item| item.source == "link" }
+      return unless links.one?
+
+      link = links.first
+      without_link = existing.select { |item| item.url.blank? && item.media_id.blank? && item.status != "ordered" }
+      item = without_link.reverse.find { |own| same_product?(own.name, link.name || page_words(link.url)) }
+      item ||= without_link.find { |own| own.number == facts["link_for_item"] && (link.name.blank? || shared_words(own.name, link.name).any?) }
+      [ item, link ] if item
+    end
+
+    # Every word of the shorter name is in the longer one: "Leather Tote" and "Leather Tote Bag".
+    def same_product?(name, other)
+      shorter = [ name_words(name), name_words(other) ].min_by(&:size)
+      shorter.many? && shared_words(name, other).size == shorter.size
+    end
+
+    def shared_words(name, other)
+      name_words(name) & name_words(other)
+    end
+
+    def name_words(name)
+      name.to_s.downcase.scan(/[[:alnum:]]{2,}/).uniq - NOT_A_NAME
+    end
+
+    # A page that can't be read still often names the item in its address: "/velvet-matte-foundation/p/123".
+    def page_words(url)
+      URI.parse(url.to_s).path
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    def add_link!(item, link)
+      price = decimal(link.price)
+      item.update!({ url: link.url, order_type: "custom", name: link.name, price: price, currency: (link.currency if price) }.compact)
+    end
+
+    def save_sizes!(facts, items, created)
+      facts["sizes"].to_a.each do |entry|
+        # Several described items share the spare number, and already have their own sizes.
+        next if entry["item"] == spare_number && created.many?
+
+        save_size!(items[entry["item"]], entry["size"])
+      end
+      # An item described again, now with its size, is already saved under its name.
+      facts["new_items"].to_a.each do |described|
+        own = existing.find { |item| item.name.to_s.casecmp?(described["name"]) }
+        save_size!(own, described["size"]) if own && described["size"]
+      end
+    end
+
+    # "M" alone doesn't replace "Black, M".
+    def save_size!(item, size)
+      return if item.nil? || item.variant.to_s.downcase.split(/,\s*/).include?(size.downcase)
+
+      item.update!(variant: size)
     end
 
     def line(number, label, price, order_type, variant, status)
@@ -178,8 +270,12 @@ module Leads
         items << Pending.new(number: spare_number, source: "screenshot", order_type: "custom", name: facts["photo_item"],
           price: (facts["photo_price"] if currency), currency: currency, description: facts["image_description"],
           message: message_with { |candidate| candidate.image_urls.any? })
-      elsif facts["new_item"].present? && pending.empty? && names.exclude?(facts["new_item"].downcase)
-        items << Pending.new(number: spare_number, source: "description", order_type: "unknown", name: facts["new_item"], message: batch.latest_message)
+      elsif pending.empty?
+        described = facts["new_items"].to_a.uniq { |item| item["name"].downcase }.reject { |item| names.include?(item["name"].downcase) }
+        described.each_with_index do |item, index|
+          items << Pending.new(number: spare_number + index, source: "description", order_type: "unknown", name: item["name"],
+            variant: item["size"], message: batch.latest_message)
+        end
       end
       items
     end

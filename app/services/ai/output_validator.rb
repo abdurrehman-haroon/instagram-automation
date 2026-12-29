@@ -15,10 +15,22 @@ module Ai
     OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze
     ITEM_NUMBERS = { type: "array", items: { type: "integer" } }.freeze
 
+    NEW_ITEMS = {
+      type: "array",
+      items: { type: "object", properties: { name: TEXT, size: OPTIONAL_TEXT }, required: %w[name size], additionalProperties: false }
+    }.freeze
+    # The name isn't used, but models that write it next to the number fill this in far more reliably.
+    ITEM_SIZES = {
+      type: "array",
+      items: { type: "object", properties: { item: { type: "integer" }, name: TEXT, size: TEXT }, required: %w[item name size], additionalProperties: false }
+    }.freeze
+
     PROPERTIES = {
       reply_text: TEXT,
+      # Early in the answer: further down, models often left them empty while their reply repeated the shade.
+      new_items: NEW_ITEMS,
+      sizes: ITEM_SIZES,
       language: { type: "string", enum: LANGUAGES },
-      new_item: OPTIONAL_TEXT,
       wants_to_buy: { type: "string", enum: WANTS_TO_BUY },
       wants_items: ITEM_NUMBERS,
       declined_items: ITEM_NUMBERS,
@@ -32,8 +44,9 @@ module Ai
       topic: { type: "string", enum: TOPICS },
       city: OPTIONAL_TEXT,
       address: OPTIONAL_TEXT,
-      size: OPTIONAL_TEXT,
+      link_for_item: { type: [ "integer", "null" ] },
       image_description: OPTIONAL_TEXT,
+      photo_product: { type: "boolean" },
       photo_item: OPTIONAL_TEXT,
       photo_price: OPTIONAL_TEXT,
       photo_currency: OPTIONAL_TEXT
@@ -51,10 +64,10 @@ module Ai
     # Facts for a fixed reply sent without the AI: nothing learned about the customer.
     def self.neutral_facts(language)
       {
-        "language" => language, "new_item" => nil, "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
+        "language" => language, "new_items" => [], "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
         "asked" => "none", "use_saved_details" => false, "wants_human" => false, "inappropriate" => false, "other_page" => false,
-        "existing_order" => false, "topic" => "shop", "city" => nil, "address" => nil, "size" => nil, "image_description" => nil,
-        "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
+        "existing_order" => false, "topic" => "shop", "city" => nil, "address" => nil, "sizes" => [], "link_for_item" => nil,
+        "image_description" => nil, "photo_product" => false, "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
     end
 
@@ -68,7 +81,7 @@ module Ai
         "reply_text" => reply_text,
         "facts" => {
           "language" => LANGUAGES.include?(payload["language"]) ? payload["language"] : "other",
-          "new_item" => payload["new_item"].to_s.squish.truncate(80).presence,
+          "new_items" => new_items(payload["new_items"]),
           "wants_to_buy" => WANTS_TO_BUY.include?(payload["wants_to_buy"]) ? payload["wants_to_buy"] : "unclear",
           "wants_items" => item_numbers(payload["wants_items"]),
           "declined_items" => item_numbers(payload["declined_items"]),
@@ -83,8 +96,10 @@ module Ai
           "topic" => TOPICS.include?(payload["topic"]) ? payload["topic"] : "shop",
           "city" => payload["city"].to_s.squish.presence,
           "address" => payload["address"].to_s.squish.truncate(300).presence,
-          "size" => payload["size"].to_s.squish.presence,
+          "sizes" => item_sizes(payload["sizes"]),
+          "link_for_item" => item_numbers(payload["link_for_item"]).first,
           "image_description" => payload["image_description"].to_s.squish.truncate(200).presence,
+          "photo_product" => payload["photo_product"] == true,
           "photo_item" => payload["photo_item"].to_s.squish.truncate(80).presence,
           "photo_price" => payload["photo_price"].to_s.squish.presence,
           "photo_currency" => payload["photo_currency"].to_s.squish.upcase.presence
@@ -92,6 +107,26 @@ module Ai
       }
     rescue JSON::ParserError => e
       raise InvalidOutputError, "AI output is not JSON: #{e.message}"
+    end
+
+    def self.item_sizes(value)
+      Array(value).grep(Hash).filter_map do |entry|
+        number = item_numbers(entry["item"]).first
+        size = text(entry["size"])
+        { "item" => number, "size" => size } if number && size
+      end.first(10)
+    end
+
+    def self.new_items(value)
+      Array(value).grep(Hash).filter_map do |entry|
+        name = text(entry["name"])
+        { "name" => name, "size" => text(entry["size"]) } if name
+      end.first(5)
+    end
+
+    def self.text(value)
+      value = value.to_s.squish.truncate(80)
+      value unless value.match?(Workflow::FactsCheck::EMPTY_WORDS)
     end
 
     def self.item_numbers(value)
