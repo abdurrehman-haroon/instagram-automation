@@ -30,6 +30,20 @@ module Instagram
       assert_equal "audio/mp4", message.reload.recording.content_type
     end
 
+    test "saves a shared post's picture and the story a customer replied to, but not a customer's own story" do
+      post = { "attachments" => [ { "type" => "ig_post", "payload" => { "url" => "https://example.com/post.png", "title" => "Red bag" } } ] }
+      story = { "reply_to" => { "story" => { "id" => "1", "url" => "https://example.com/story.png" } } }
+      mention = { "attachments" => [ { "type" => "story_mention", "payload" => { "url" => "https://example.com/theirs.png" } } ] }
+
+      saved = [ post, story, mention ].map do |content|
+        message = create_dm!(@conversation, :customer, nil, payload: { "message" => content })
+        with_download(PNG) { SaveMediaJob.perform_now(message.id) }
+        message.reload.shared_files.count
+      end
+
+      assert_equal [ 1, 1, 0 ], saved
+    end
+
     test "a file that is not a photo is not saved" do
       with_download("<html><script>alert(1)</script></html>") { SaveMediaJob.perform_now(@message.id) }
 

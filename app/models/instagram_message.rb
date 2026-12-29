@@ -5,9 +5,10 @@ class InstagramMessage < ApplicationRecord
   belongs_to :instagram_contact
   belongs_to :instagram_conversation
   belongs_to :incoming_webhook, optional: true
-  # Our copies of image_urls and audio_url (Instagram::SaveMediaJob). Deleted with the message.
+  # Our copies of image_urls, audio_url and shared_media's files (Instagram::SaveMediaJob). Deleted with the message.
   has_many_attached :photos
   has_one_attached :recording
+  has_many_attached :shared_files
 
   enum :direction, {
     inbound: "inbound",
@@ -81,6 +82,7 @@ class InstagramMessage < ApplicationRecord
     return "shared post #{shared_item['media_id']}" if shared_item["media_id"].present?
     return "sent a photo" if image_urls.any?
     return payload.dig("message", "text") if payload.dig("message", "text").present?
+    return "something Instagram only shows in its own app" if payload.dig("message", "is_unsupported")
 
     "message"
   end
@@ -93,6 +95,15 @@ class InstagramMessage < ApplicationRecord
       url = attachment.dig("payload", "url").to_s
       url if url.start_with?("https://")
     end
+  end
+
+  def shared_media
+    Instagram::SharedMedia.new(payload["message"])
+  end
+
+  # Whether the chat pages have something to show besides the text.
+  def media?
+    image_urls.any? || shared_media.any?
   end
 
   def audio_url

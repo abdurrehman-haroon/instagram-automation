@@ -112,7 +112,7 @@ module Dms
     end
 
     def save_media_later(message)
-      return if message.image_urls.empty? && message.audio_url.blank?
+      return if message.image_urls.empty? && message.audio_url.blank? && message.shared_media.file_urls.empty?
 
       ActiveRecord.after_all_transactions_commit { Instagram::SaveMediaJob.perform_later(message.id) }
     end

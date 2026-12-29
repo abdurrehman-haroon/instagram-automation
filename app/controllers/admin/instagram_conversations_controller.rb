@@ -15,7 +15,7 @@ module Admin
       @lead = @instagram_conversation.open_lead || @instagram_conversation.leads.newest_first.first
       @past_leads = @instagram_conversation.leads.closed.where.not(id: @lead&.id).includes(:customer_items).order(created_at: :desc).limit(10)
       @comments = InstagramComment.where(instagram_contact: @instagram_conversation.instagram_contact).recent_first.limit(10)
-      @messages = @instagram_conversation.instagram_messages.includes(:status, :disposition, :external_logs).with_attached_photos.with_attached_recording.recent_first.limit(300).reverse
+      @messages = @instagram_conversation.instagram_messages.includes(:status, :disposition, :external_logs).with_attached_photos.with_attached_recording.with_attached_shared_files.recent_first.limit(300).reverse
       @status_transitions = @instagram_conversation.status_transitions.includes(:from_status, :to_status, :from_disposition, :to_disposition).order(created_at: :desc).limit(100)
       @statuses = InstagramConversation.all_statuses
       @dispositions = InstagramConversation.all_dispositions.where(status_id: @instagram_conversation.status_id)

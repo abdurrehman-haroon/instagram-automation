@@ -1,0 +1,32 @@
+<% shared = message.shared_media %>
+<% if shared.any? %>
+  <div class="my-2 space-y-2">
+    <p class="text-xs font-medium opacity-70"><%= shared.label %></p>
+    <% if message.shared_files.attached? %>
+      <% message.shared_files.each do |file| %>
+        <% if file.content_type.start_with?("video/") %>
+          <video controls preload="none" src="<%= chat_media_path(file) %>" class="max-h-72 max-w-full rounded-xl bg-ink-900"></video>
+        <% elsif !file.content_type.start_with?("image/") %>
+          <p><%= link_to "Download file", chat_media_path(file), class: "underline" %></p>
+        <% else %>
+          <%= link_to chat_media_path(file), target: "_blank", rel: "noopener", class: "block" do %>
+            <%= image_tag chat_media_path(file), alt: shared.label, loading: "lazy", class: "max-h-72 max-w-full rounded-xl" %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% else %>
+      <% shared.temporary_urls.each do |url| %>
+        <p><%= link_to "Open it", url, target: "_blank", rel: "noopener noreferrer", class: "underline" %> <small>(Instagram's link expires after a while)</small></p>
+      <% end %>
+    <% end %>
+    <% if shared.caption %><p class="whitespace-pre-line text-xs"><%= shared.caption.truncate(300) %></p><% end %>
+    <% if shared.embed_url %>
+      <p><%= link_to "Open on Instagram", shared.page_url, target: "_blank", rel: "noopener noreferrer", class: "underline" %></p>
+      <%# Loaded only once it is opened. %>
+      <details>
+        <summary class="cursor-pointer">Show it here</summary>
+        <iframe src="<%= shared.embed_url %>" loading="lazy" title="<%= shared.label %> on Instagram" class="mt-2 h-[32rem] w-80 max-w-full rounded-xl border-0 bg-white" allowfullscreen></iframe>
+      </details>
+    <% end %>
+  </div>
+<% end %>

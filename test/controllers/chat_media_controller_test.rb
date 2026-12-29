@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../services/instagram/shared_media_test"
 
 class ChatMediaControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -58,6 +59,47 @@ class ChatMediaControllerTest < ActionDispatch::IntegrationTest
     assert_equal "2345", response.body
     assert_equal "bytes 2-5/10", response.headers["Content-Range"]
     assert_equal "audio/mp4", response.media_type
+  end
+
+  test "both chat pages show a shared post, and a reel with its link and Instagram's player" do
+    post = create_dm!(@conversation, :customer, nil, payload: { "message" => { "attachments" => [
+      { "type" => "ig_post", "payload" => { "url" => "https://example.com/post.png", "title" => "Red leather bag" } } ] } })
+    post.shared_files.attach(io: StringIO.new("post bytes"), filename: "shared", content_type: "image/png", identify: false)
+    create_dm!(@conversation, :human, nil, payload: { "message" => { "attachments" => [
+      { "type" => "ig_reel", "payload" => { "url" => "https://www.instagram.com/reel/AbC-123_x/", "title" => "New arrivals" } } ] } })
+
+    { admin_user => admin_instagram_conversation_path(@conversation), owner_user => conversation_path(@conversation) }.each do |user, page|
+      sign_in_account(user)
+      get page
+      assert_select "img[src=?]", chat_media_path(post.shared_files.first)
+      assert_includes response.body, "Red leather bag"
+      assert_select "a[href=?]", "https://www.instagram.com/reel/AbC-123_x/"
+      assert_select "iframe[src=?]", "https://www.instagram.com/reel/AbC-123_x/embed/"
+    end
+  end
+
+  test "both chat pages open with every kind of message in the chat, saved or not" do
+    attachments = Instagram::SharedMediaTest::KINDS.values.map(&:first)
+    messages = attachments.map { |attachment| { "attachments" => [ attachment ] } }
+    messages << { "is_unsupported" => true } << { "reply_to" => { "story" => { "url" => "https://example.com/story" } } }
+    messages.each { |message| create_dm!(@conversation, :customer, nil, payload: { "message" => message }) }
+
+    { admin_user => admin_instagram_conversation_path(@conversation), owner_user => conversation_path(@conversation) }.each do |user, page|
+      sign_in_account(user)
+      get page
+      assert_response :success
+      labels = Instagram::SharedMediaTest::KINDS.values.filter_map(&:second)
+      [ *labels, "Replied to a story", "something Instagram only shows in its own app" ].each { |label| assert_includes response.body, label }
+    end
+  end
+
+  test "a file is downloaded, never opened in the site" do
+    @message.shared_files.attach(io: StringIO.new("%PDF-1.4"), filename: "shared", content_type: "application/pdf", identify: false)
+    sign_in_account(owner_user)
+
+    get chat_media_path(@message.shared_files.first)
+
+    assert_match(/\Aattachment/, response.headers["Content-Disposition"])
   end
 
   private

@@ -161,7 +161,8 @@
         <% if message.content.present? %><p><%= message.content %></p><% end %>
       <% else %>
         <%= render "shared/message_photos", message: message %>
-        <% if message.content.present? || message.image_urls.empty? %><p><%= message.content.presence || message.summary %></p><% end %>
+        <%= render "shared/message_shared_media", message: message %>
+        <% if message.content.present? || !message.media? %><p><%= message.content.presence || message.summary %></p><% end %>
       <% end %>
       <% if message.reaction.present? %>
         <p class="text-sm text-ink-600">Customer reacted <%= message.reaction %></p>

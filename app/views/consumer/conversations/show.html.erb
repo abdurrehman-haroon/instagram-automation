@@ -25,7 +25,8 @@
                   <%= message.voice_transcript %> <span class="opacity-70">(voice note)</span>
                 <% else %>
                   <%= render "shared/message_photos", message: message %>
-                  <% if message.content.present? || message.image_urls.empty? %><%= message.content.presence || message.summary %><% end %>
+                  <%= render "shared/message_shared_media", message: message %>
+                  <% if message.content.present? || !message.media? %><%= message.content.presence || message.summary %><% end %>
                 <% end %>
               </div>
               <p class="mt-1 px-1 text-xs text-ink-400 <%= "text-right" if mine %>">

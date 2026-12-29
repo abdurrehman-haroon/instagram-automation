@@ -12,7 +12,9 @@ class ChatMediaController < ApplicationController
       send_blob_byte_range_data(attachment.blob, request.headers["Range"])
     else
       response.headers["Accept-Ranges"] = "bytes"
-      send_data attachment.download, type: attachment.content_type, disposition: "inline", filename: attachment.filename.to_s
+      # A file, such as a PDF from a stranger, is downloaded, never opened as part of our site.
+      disposition = attachment.content_type.start_with?("image/", "audio/", "video/") ? "inline" : "attachment"
+      send_data attachment.download, type: attachment.content_type, disposition: disposition, filename: attachment.filename.to_s
     end
   end
 end

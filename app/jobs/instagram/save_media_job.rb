@@ -1,8 +1,10 @@
 module Instagram
-  # Keeps our own copy of the photos and voice note in a message, because Instagram's links to them expire.
+  # Keeps our own copy of the photos, voice note and shared post, story or video in a message, because Instagram's links to them expire.
   class SaveMediaJob < ApplicationJob
-    MAX_BYTES = 15.megabytes
+    MAX_BYTES = 30.megabytes
     PHOTO_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
+    VIDEO_TYPES = %w[video/mp4 video/quicktime].freeze
+    FILE_TYPES = %w[application/pdf].freeze
     AUDIO_TYPES = %w[audio/mp4 audio/x-m4a audio/mpeg audio/aac audio/ogg audio/vnd.wave audio/x-wav].freeze
 
     class NotUsable < StandardError; end
@@ -21,19 +23,27 @@ module Instagram
 
       save_photos(message) if message.image_urls.any? && !message.photos.attached?
       save_recording(message) if message.audio_url.present? && !message.recording.attached?
+      save_shared_files(message) if message.shared_media.file_urls.any? && !message.shared_files.attached?
     end
 
     private
 
-    # All are downloaded before any is saved, so a retry never saves one twice.
     def save_photos(message)
-      photos = message.image_urls.map do |url|
-        body, content_type = download(url)
-        raise NotUsable, content_type unless PHOTO_TYPES.include?(content_type)
+      message.photos.attach(files_from(message.image_urls, allowed: PHOTO_TYPES, name: "photo"))
+    end
 
-        file(body, content_type, name: "photo")
+    def save_shared_files(message)
+      message.shared_files.attach(files_from(message.shared_media.file_urls, allowed: PHOTO_TYPES + VIDEO_TYPES + FILE_TYPES, name: "shared"))
+    end
+
+    # All are downloaded before any is saved, so a retry never saves one twice.
+    def files_from(urls, allowed:, name:)
+      urls.map do |url|
+        body, content_type = download(url)
+        raise NotUsable, content_type unless allowed.include?(content_type)
+
+        file(body, content_type, name: name)
       end
-      message.photos.attach(photos)
     end
 
     def save_recording(message)

@@ -15,7 +15,7 @@ module Consumer
     end
 
     def show
-      @messages = @conversation.instagram_messages.with_attached_photos.with_attached_recording.recent_first.limit(200).reverse
+      @messages = @conversation.instagram_messages.with_attached_photos.with_attached_recording.with_attached_shared_files.recent_first.limit(200).reverse
       @lead = @conversation.open_lead
       @past_leads = @conversation.leads.closed.includes(:customer_items).order(created_at: :desc).limit(10)
     end
