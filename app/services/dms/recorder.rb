@@ -41,6 +41,7 @@ module Dms
         payload: stored_payload
       )
       message.save!
+      save_media_later(message)
 
       # A new message from the customer means the follow-up for the last one is no longer needed.
       conversation_changes = { last_message_at: timestamp || Time.current }
@@ -78,6 +79,7 @@ module Dms
         llm_metadata: { "echo_message" => true }
       )
       message.save!
+      save_media_later(message)
 
       conversation.update!(last_message_at: sent_at, last_human_message_at: sent_at)
       contact.update!(last_seen_at: sent_at)
@@ -107,6 +109,12 @@ module Dms
       conversation.payload = payload if conversation.payload.blank?
       conversation.save!
       conversation
+    end
+
+    def save_media_later(message)
+      return if message.image_urls.empty? && message.audio_url.blank?
+
+      ActiveRecord.after_all_transactions_commit { Instagram::SaveMediaJob.perform_later(message.id) }
     end
 
     def find_or_build_message(platform_message_id:)

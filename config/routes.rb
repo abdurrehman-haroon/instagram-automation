@@ -18,6 +18,9 @@ Rails.application.routes.draw do
   post "meta/data_deletion", to: "meta/data_deletion#create"
 
 
+  # Photos and voice notes from chats, for both dashboards.
+  get "chat_media/:id", to: "chat_media#show", as: :chat_media
+
   namespace :oauth do
     get "meta/start", to: "meta#start", as: :meta_start
     get "meta/callback", to: "meta#callback", as: :meta_callback

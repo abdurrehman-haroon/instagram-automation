@@ -1,0 +1,13 @@
+<% if message.photos.attached? %>
+  <div class="my-2 flex flex-wrap gap-2">
+    <% message.photos.each do |photo| %>
+      <%= link_to chat_media_path(photo), target: "_blank", rel: "noopener" do %>
+        <%= image_tag chat_media_path(photo), alt: "Photo in this message", loading: "lazy", class: "max-h-72 max-w-full rounded-xl" %>
+      <% end %>
+    <% end %>
+  </div>
+<% else %>
+  <% message.image_urls.each do |url| %>
+    <p><%= link_to "Open photo", url, target: "_blank", rel: "noopener noreferrer", class: "underline" %> <small>(Instagram's link expires after a while)</small></p>
+  <% end %>
+<% end %>

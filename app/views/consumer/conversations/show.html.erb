@@ -20,10 +20,12 @@
           <div class="flex <%= mine ? "justify-end" : "justify-start" %>">
             <div class="max-w-[80%]">
               <div class="rounded-2xl px-4 py-2.5 text-sm leading-relaxed <%= mine ? (message.human? ? "rounded-br-sm bg-ink-900 text-white" : "rounded-br-sm bg-brand-600 text-white") : "rounded-bl-sm bg-ink-100 text-ink-900" %>">
+                <%= render "shared/message_recording", message: message %>
                 <% if message.voice_transcript.present? %>
                   <%= message.voice_transcript %> <span class="opacity-70">(voice note)</span>
                 <% else %>
-                  <%= message.content.presence || message.summary %>
+                  <%= render "shared/message_photos", message: message %>
+                  <% if message.content.present? || message.image_urls.empty? %><%= message.content.presence || message.summary %><% end %>
                 <% end %>
               </div>
               <p class="mt-1 px-1 text-xs text-ink-400 <%= "text-right" if mine %>">

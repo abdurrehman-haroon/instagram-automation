@@ -156,11 +156,12 @@
           <% else %>
             <p class="text-sm text-ink-600">Not transcribed<%= ": #{voice["status"].humanize.downcase}" if voice["status"].present? %>. The bot asked the customer to type it.</p>
           <% end %>
-          <p><%= link_to "Play recording", message.audio_url, target: "_blank", rel: "noopener" %> <small class="text-sm text-ink-600">(Instagram's link expires after a while)</small></p>
+          <%= render "shared/message_recording", message: message %>
         </div>
         <% if message.content.present? %><p><%= message.content %></p><% end %>
       <% else %>
-        <p><%= message.content.presence || message.summary %></p>
+        <%= render "shared/message_photos", message: message %>
+        <% if message.content.present? || message.image_urls.empty? %><p><%= message.content.presence || message.summary %></p><% end %>
       <% end %>
       <% if message.reaction.present? %>
         <p class="text-sm text-ink-600">Customer reacted <%= message.reaction %></p>

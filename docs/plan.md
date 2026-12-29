@@ -143,10 +143,13 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - Messages sent while the team has a chat are never answered by the bot when the pause ends, and nobody is emailed about them, as the owner decided.
 - More wordings of "where is my order" are caught in code. A chat the team wrote in lately goes to the team instead of getting "What are you looking for?".
 
+**Done, not deployed yet (2026-12-29):** both chat pages show photos and play voice notes, from copies the server keeps (`Instagram::SaveMediaJob`, `ChatMediaController`). After the deploy, run the migration and then the job once for each earlier message with a photo or voice note, while Instagram's links still work.
+
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.
 2. Answers the team types by hand again and again: bank details, delivery charges, UK shops and the postcode to use.
+3. An item the customer only describes in words is saved with the order type "unknown", and a shade is not saved as its size or colour, because the AI is never told that a shade counts.
 
 ---
 

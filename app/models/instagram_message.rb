@@ -5,6 +5,9 @@ class InstagramMessage < ApplicationRecord
   belongs_to :instagram_contact
   belongs_to :instagram_conversation
   belongs_to :incoming_webhook, optional: true
+  # Our copies of image_urls and audio_url (Instagram::SaveMediaJob). Deleted with the message.
+  has_many_attached :photos
+  has_one_attached :recording
 
   enum :direction, {
     inbound: "inbound",

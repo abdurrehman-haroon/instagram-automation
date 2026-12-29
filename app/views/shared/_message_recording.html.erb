@@ -1,0 +1,5 @@
+<% if message.recording.attached? %>
+  <audio controls preload="none" src="<%= chat_media_path(message.recording.attachment) %>" class="my-1 h-10 w-72 max-w-full" aria-label="Voice note"></audio>
+<% elsif message.audio_url.present? %>
+  <p><%= link_to "Play recording", message.audio_url, target: "_blank", rel: "noopener noreferrer", class: "underline" %> <small>(Instagram's link expires after a while)</small></p>
+<% end %>
