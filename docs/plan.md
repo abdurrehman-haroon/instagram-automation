@@ -137,7 +137,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 **Goal:** fix what the production chats of 2026-12-20 to 2026-12-29 showed.
 
-**Done (2026-12-29), not deployed yet:**
+**Done and deployed (2026-12-29, commit `f6f458b`):**
 
 - Phone numbers from any country are saved (`Workflow::Contacts::DetailExtractor`). Before, only Pakistani mobiles were, so a buyer with a foreign number never became a ready lead.
 - Messages sent while the team has a chat are never answered by the bot when the pause ends, and nobody is emailed about them, as the owner decided.
