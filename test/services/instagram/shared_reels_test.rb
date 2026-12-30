@@ -27,6 +27,12 @@ module Instagram
       assert_equal %w[reel unknown], reel(other).values_at("content_type", "owner")
     end
 
+    test "with more posts than we read, a reel not found may still be an older one of ours" do
+      TestOwnMedia::MEDIA.replace(Array.new(500) { |n| { "id" => n.to_s, "permalink" => "https://www.instagram.com/p/code#{n}/" } })
+
+      assert_equal "unknown", reel("https://www.instagram.com/reel/Older1/")["owner"]
+    end
+
     test "Instagram isn't asked when no reel was shared" do
       TestOwnMedia::MEDIA.replace([ RuntimeError.new("asked") ])
       post = { "content_type" => "post", "media_id" => "1" }

@@ -3,6 +3,7 @@ module Instagram
   # and is then treated like any post of ours. Another page's reel stays a "reel", so it never counts as in stock.
   class SharedReels
     MAX_PAGES = 5
+    PER_PAGE = 100
     # Short, because customers share new reels most.
     CACHE_TTL = 10.minutes
     CODE = %r{instagram\.com/(?:reels?|p|tv)/([\w-]+)}
@@ -19,8 +20,9 @@ module Instagram
         own_id = own_media[code] if code && own_media
         next item.merge("content_type" => "post", "media_id" => own_id) if own_id
 
-        # "unknown" when Instagram couldn't be asked.
-        item.merge("owner" => own_media && code ? "other" : "unknown")
+        # "unknown" when Instagram couldn't be asked, or when it may be an older reel of ours than the ones we read.
+        all_read = own_media && own_media.size < MAX_PAGES * PER_PAGE
+        item.merge("owner" => all_read && code ? "other" : "unknown")
       end
     end
 
@@ -48,7 +50,7 @@ module Instagram
       media = []
       after = nil
       MAX_PAGES.times do
-        page = client.get("/#{account.ig_user_id}/media", query: { fields: "id,permalink", limit: 100, after: after }.compact)
+        page = client.get("/#{account.ig_user_id}/media", query: { fields: "id,permalink", limit: PER_PAGE, after: after }.compact)
         media.concat(Array(page["data"]))
         after = page.dig("paging", "cursors", "after")
         break if after.nil? || page.dig("paging", "next").nil?

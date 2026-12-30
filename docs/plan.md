@@ -154,12 +154,16 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - Every bot DM is signed "– Faradini Assistant 🤖" (`Dms::Sender`), as the owner asked. Public comment replies are not.
 - The quantity of each item is saved and shown in the order, the emails and the dashboards.
 
+**Done and deployed (2026-12-30, commit `7f3fae8`):**
+
+- A described item is always saved, and its UK link is asked for with the order (`Ai::DescribedItems`, `CustomerItem#needs_link?`).
+- The bot knows which reel was shared and whether it is ours (`Instagram::SharedReels`).
+- "I can't find the link" gets Amazon UK and our postcode (`Dms::CantFindLink`).
+- "Where customers stop" on both home pages (`Leads::Funnel`), from item 4.
+
 **Done, not deployed yet (2026-12-30):**
 
-- A described item is always saved, and its UK link is asked for with the order (`Ai::DescribedItems`, `CustomerItem#needs_link?`). Needs the migration.
-- The bot knows which reel was shared and whether it is ours (`Instagram::SharedReels`).
-- "I can't find the link" gets Amazon UK and our postcode (`Dms::CantFindLink`). The FAQ with the real postcode must be added in production.
-- "Where customers stop" on both home pages (`Leads::Funnel`), from item 4.
+- A shared reel older than our newest 500 posts is "maybe ours" instead of "another page's" (`Instagram::SharedReels`).
 
 **To decide with the owner:**
 
