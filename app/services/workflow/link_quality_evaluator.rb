@@ -14,12 +14,16 @@ module Workflow
       marksandspencer.com
     ].freeze
 
-    # Any .co.uk site, or one of the UK shops on .com addresses we know.
+    # The UK part of a worldwide shop: "example.com/uk/en/…", "example.com/en-gb/…".
+    UK_PATH = %r{\A/(?:uk|gb|en[-_](?:gb|uk)|(?:gb|uk)[-_]en)(?:/|\z)}i
+
+    # Any .uk site, the UK side of a worldwide one ("uk.example.com"), or one of the UK shops on .com addresses we know.
     def self.uk_shop?(url)
-      host = URI.parse(url.to_s).host.to_s.downcase
+      uri = URI.parse(url.to_s)
+      host = uri.host.to_s.downcase
       return false if host.blank?
 
-      host.end_with?(".co.uk") || UK_HOST_ALLOWLIST.any? { |allowed| host == allowed || host.end_with?(".#{allowed}") }
+      host.end_with?(".uk") || host.delete_prefix("www.").start_with?("uk.") || uri.path.to_s.match?(UK_PATH) || UK_HOST_ALLOWLIST.any? { |allowed| host == allowed || host.end_with?(".#{allowed}") }
     rescue URI::InvalidURIError
       false
     end

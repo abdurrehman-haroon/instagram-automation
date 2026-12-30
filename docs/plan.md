@@ -182,6 +182,10 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 - "Where customers stop" counts what really happened: existing customers who ask about an old order are left out, a bare link isn't "Wanted to buy", a number counts wherever it came from, and "Mark ordered" counts as confirmed (`Leads::Funnel`).
 
+**Done, not deployed yet (2026-12-31):**
+
+- The bot told a customer a made-up rupee price for a link it couldn't read. Any amount the AI writes itself is now replaced (`Workflow::ReplyGuardrails`), and UK sites such as `uk.example.com` and `example.com/uk/` are recognised, so an unread price gets the screenshot request.
+
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.

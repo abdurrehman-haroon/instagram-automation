@@ -185,6 +185,11 @@
       link: "https://shop.example.co.uk/lipstick"
       pages: { "https://shop.example.co.uk/lipstick": '<script type="application/ld+json">{"@type": "Product", "name": "Matte Lipstick", "offers": {"price": "34.00", "priceCurrency": "GBP"}}</script>' }
   expect: { in_reply: '£34\.00 \(£28\.33 \+ £5\.67 UK VAT\)', not_in_reply: 'Rs\.?\s*\d|confirm the final price' }
+- name: asks for a quote on a link whose price can't be read
+  messages:
+    - link: "https://uk.example.com/p/464C/brightening-moisturizer-464c.html"
+    - "I need the quote first"
+  expect: { in_reply: 'team|quote', not_in_reply: '(Rs\.?|£|PKR)\s*\d' }
 - name: two UK links priced one by one
   messages:
     - text: "I want both of these"

@@ -211,7 +211,7 @@ module Dms
         seen << batch.messages.map(&:id)
         # The photo lands while the AI writes about the question alone, which stops it.
         photo ||= create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "a photo")
-        answer = stop_if.call ? nil : { "reply_text" => "It is £35.", "facts" => {}, "llm_metadata" => {} }
+        answer = stop_if.call ? nil : { "reply_text" => "It looks lovely.", "facts" => {}, "llm_metadata" => {} }
         Struct.new(:answer) { def call = answer }.new(answer)
       end
 
@@ -220,7 +220,7 @@ module Dms
       end
 
       assert_equal [ [ question.id ], [ question.id, photo.id ] ], seen
-      assert_equal [ "It is £35." ], conversation.instagram_messages.outbound_scope.pluck(:content).map { |text| text.split("\n\n").first }
+      assert_equal [ "It looks lovely." ], conversation.instagram_messages.outbound_scope.pluck(:content).map { |text| text.split("\n\n").first }
     end
 
     test "a fast typer still gets an answer after three dropped drafts" do

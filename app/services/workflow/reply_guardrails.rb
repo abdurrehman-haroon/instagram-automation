@@ -6,6 +6,17 @@ module Workflow
     GUARANTEED_AUTHENTIC = /\b(?:100%|guaranteed)\s+(authentic|original|genuine)\b/i
     # "The price is Rs 4,200", "it is priced at Rs 4,200", "it costs Rs 4,200".
     PRICE_CLAIM = /\b(?:price|rate)\s+(?:is|will be|=)\s*[^.?!]+|\b(?:priced|costs?)\b[^.?!]*\d[^.?!]*/i
+    # Any amount of money: "Rs 6,200", "£45.00", "6200 rupees". Only the team gives prices, so an amount the business
+    # never wrote is made up, however the sentence puts it.
+    MONEY = /(?:£|₨|\b(?:rs|pkr|gbp)\b\.?)\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:k|hazaa?r|thousand)?\s*(?:pounds?|rupees?|rup[ae]y\w*|pkr|gbp|روپے|پاؤنڈ)/i
+    # Working out an advance ("60% of Rs 25,000 is Rs 15,000") or repeating a budget isn't giving a price.
+    NOT_A_PRICE = /\b(?:advance|deliver\w*|charges?|budget|percent)\b|%/i
+    PRICE_WORD = /\b(?:price|quote|qeemat|keemat)\b|قیمت/i
+    PRICE_REPLACEMENTS = {
+      "english" => "Our team will confirm the final price and send it to you.",
+      "roman_urdu" => "Hamari team final price confirm kar ke aap ko bhej degi.",
+      "urdu" => "ہماری ٹیم حتمی قیمت کی تصدیق کر کے آپ کو بھیج دے گی۔"
+    }.freeze
     # "We have a range of wallets", "our best sellers are…", "we don't have wool gloves": only our posts show stock.
     # Things done ("we have noted your order", "we have delivered over 1,500 orders") are not stock.
     STOCK_CLAIM = /
@@ -26,8 +37,7 @@ module Workflow
       [ PICTURE_PROMISE, PICTURE_REPLACEMENT ],
       [ /\b(?:it'?s|it is|this is|item is|product is)\s+(?:available|in stock|instock)\b/i, AVAILABILITY_REPLACEMENT ],
       [ /\b(?:available|in stock|instock)\s+(?:now|hai|he)\b/i, AVAILABILITY_REPLACEMENT ],
-      [ GUARANTEED_AUTHENTIC, "Our team can share the sourcing details.".freeze ],
-      [ PRICE_CLAIM, "Our team will confirm the final price.".freeze ]
+      [ GUARANTEED_AUTHENTIC, "Our team can share the sourcing details.".freeze ]
     ].freeze
 
     # "3-5 business days", "a few weeks", "24 hours", "2 se 3 din", "next day".
@@ -56,16 +66,19 @@ module Workflow
     # approved_text is what the business wrote about itself. Only times and payment methods found there may be
     # promised. post_price is false when our post gives no price. withheld holds saved details the customer hasn't
     # confirmed in this visit, by name ("city" => "Lahore"): the reply must not use them.
-    def initialize(reply_text:, approved_text: "", post_price: true, withheld: {})
+    def initialize(reply_text:, approved_text: "", post_price: true, withheld: {}, language: nil)
       @reply_text = reply_text.to_s
       @approved_text = approved_text.to_s
       @post_price = post_price
       @withheld = withheld.compact_blank
+      @price_replacement = PRICE_REPLACEMENTS.fetch(language.to_s, PRICE_REPLACEMENTS["english"])
     end
 
     def call
       text = reply_text.strip
       raise BlankReplyError, "Reply text is blank" if text.blank?
+      # The dot of "Rs. 6,200" isn't the end of a sentence.
+      text = text.gsub(/\b(Rs)\.\s*(?=\d)/i, '\1 ')
       text = limit_questions(text)
       text = remove_withheld_details(text)
       text = remove_unsafe_claims(text)
@@ -76,7 +89,7 @@ module Workflow
 
     private
 
-    attr_reader :approved_text, :post_price, :reply_text, :withheld
+    attr_reader :approved_text, :post_price, :price_replacement, :reply_text, :withheld
 
     # More than one question: the reply ends after the first one.
     def limit_questions(text)
@@ -109,8 +122,8 @@ module Workflow
       text = text.gsub(GUARANTEED_AUTHENTIC, '\1') if approved_text.match?(/\bauthentic\b/i)
       kept = []
       sentences(text).each do |sentence|
-        unsafe = UNSAFE_CLAIMS.find { |pattern, _| sentence.match?(pattern) && !(pattern == PRICE_CLAIM && approved_amount?(sentence[pattern])) }
-        replacement = claim_replacement(sentence) || unsafe&.last
+        unsafe = UNSAFE_CLAIMS.find { |pattern, _| sentence.match?(pattern) }
+        replacement = claim_replacement(sentence) || unsafe&.last || (price_replacement if made_up_price?(sentence))
 
         if replacement.nil?
           kept << sentence
@@ -148,13 +161,26 @@ module Workflow
       text.split(/(?<=[.?!؟۔])\s+/)
     end
 
-    def approved_amount?(claim)
-      amounts = amounts_in(claim)
-      amounts.any? && (amounts - amounts_in(approved_text)).empty?
+    def made_up_price?(sentence)
+      claim = sentence[PRICE_CLAIM]
+      return true if claim && !approved_amount?(amounts_in(claim) | money_in(claim))
+
+      money = money_in(sentence)
+      return false if money.empty? || (sentence.match?(NOT_A_PRICE) && !sentence.match?(PRICE_WORD))
+
+      !approved_amount?(money)
+    end
+
+    def approved_amount?(amounts)
+      amounts.any? && (amounts - amounts_in(approved_text) - money_in(approved_text)).empty?
     end
 
     def amounts_in(text)
-      text.scan(/\d[\d,]{2,}/).map { |amount| amount.delete(",") }
+      text.scan(/\d[\d,]{2,}/).map { |amount| amount.delete(",").to_f }
+    end
+
+    def money_in(text)
+      text.scan(MONEY).map { |amount| amount[/\d[\d,]*(?:\.\d+)?/].delete(",").to_f }
     end
 
     # Replaces the whole sentence, because cutting out only the number leaves broken text.

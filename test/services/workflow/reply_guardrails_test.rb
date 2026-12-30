@@ -2,6 +2,7 @@ require "test_helper"
 
 module Workflow
   class ReplyGuardrailsTest < ActiveSupport::TestCase
+    PRICE = ReplyGuardrails::PRICE_REPLACEMENTS["english"]
     TIMING = ReplyGuardrails::TIMING_REPLACEMENT
 
     test "replaces delivery times the business never gave" do
@@ -32,14 +33,28 @@ module Workflow
       reply = "The price is Rs 8,700 for size M."
 
       assert_equal reply, guard(reply, approved_text: "ZARA - Ribbed knit sweater | Size: M | Price: Rs 8,700")
-      assert_equal "Our team will confirm the final price.", guard(reply, approved_text: "Price: Rs 9,500")
+      assert_equal "#{PRICE}", guard(reply, approved_text: "Price: Rs 9,500")
     end
 
     test "replaces a made-up price however it is worded" do
-      assert_equal "Our team will confirm the final price. Would you like to order it?",
+      assert_equal "#{PRICE} Would you like to order it?",
         guard("The ribbed knit sweater is priced at Rs 4,200. Would you like to order it?")
-      assert_equal "Our team will confirm the final price.", guard("It costs Rs 4,200.")
+      assert_equal "#{PRICE}", guard("It costs Rs 4,200.")
       assert_equal "It costs Rs 8,700.", guard("It costs Rs 8,700.", approved_text: "Price: Rs 8,700")
+    end
+
+    test "replaces every amount the business never wrote, whatever words are around it" do
+      [
+        "Sure! The price for the Brightening Moisturizer (UK link) is Rs 6,200.", "Sure! It will be around Rs. 6,200.", "Sure! That's £38.00 on the website.",
+        "Sure! You can have it for 6200 rupees.", "Sure! Total: PKR 6,200 with delivery, a good price.", "Sure! It's 38 pounds."
+      ].each { |reply| assert_equal "Sure! #{PRICE} Shall we go on?", guard("#{reply} Shall we go on?"), reply }
+
+      assert_equal "Hamari team final price confirm kar ke aap ko bhej degi.", guard("Yeh Rs 6,200 ka hai.", language: "roman_urdu")
+    end
+
+    test "keeps amounts that aren't a price, and those the business wrote" do
+      [ "The advance on a Rs 25,000 order is 60%, so Rs 15,000.", "Noted, your budget is Rs 5,000.", "I noted 2 of them in size 38." ].each { |reply| assert_equal reply, guard(reply) }
+      assert_equal "It's Rs. 8,700.".sub("Rs. ", "Rs "), guard("It's Rs. 8,700.", approved_text: "Rs 8,700")
     end
 
     test "replaces a whole sentence with an unsafe claim, once" do
@@ -62,7 +77,7 @@ module Workflow
     end
 
     test "a reply with two questions ends after the first" do
-      assert_equal "It is £55. Would you like to order it?", guard("It is £55. Would you like to order it? What is your number?")
+      assert_equal "It is black. Would you like to order it?", guard("It is black. Would you like to order it? What is your number?")
     end
 
     test "drops whole sentences from a long reply" do
@@ -127,8 +142,8 @@ module Workflow
 
     private
 
-    def guard(text, approved_text: "", post_price: true, withheld: {})
-      ReplyGuardrails.new(reply_text: text, approved_text: approved_text, post_price: post_price, withheld: withheld).call
+    def guard(text, approved_text: "", post_price: true, withheld: {}, language: nil)
+      ReplyGuardrails.new(reply_text: text, approved_text: approved_text, post_price: post_price, withheld: withheld, language: language).call
     end
   end
 end

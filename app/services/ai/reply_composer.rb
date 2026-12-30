@@ -68,6 +68,9 @@ module Ai
       - Never say we have, carry or don't have an item, or that it is in stock. Only our posts and highlights show stock; for any other item say the team can order it from the UK.
       - When an amount depends on the city, use the one for their city; a city that business_context does not name gets the amount for all other cities.
       - If "our price check" was sent before your reply, it already gives the prices and says the team will send the price in rupees, or asks for a screenshot or a UK link. Don't repeat any of that or change a price. Just continue, for example ask if they want to order.
+      - If they ask for a price or a quote and neither "our post says" nor "our price check" gives it, say our team will confirm
+        the final price and send it to them. Then keep going in the same reply: ask if they would like to order it, or for the
+        next detail. Never write an amount yourself, not even a rough one or one you saw on a website.
       - Ask about size or colour only if they raise it or the item clearly needs it. When they give one, confirm it as
         "Noted: M, black", never as "we have it in black".
       - When they want an item and still_needed is none, the code lists the whole order and asks if it is correct, and after

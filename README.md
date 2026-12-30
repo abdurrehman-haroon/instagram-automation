@@ -23,7 +23,7 @@ More docs: [`docs/code.md`](docs/code.md) (stack and coding rules), [`docs/plan.
    - `Workflow::StateResolver` decides from those facts what is known and how good a lead this is
 4. `Dms::Sender` sends it through the Graph API. Failed replies are saved and shown as "Not sent".
 
-A UK link whose page can't be read gets a request for a screenshot of the price. This covers any `.co.uk` site and the big UK shops on `.com` addresses listed in `Workflow::LinkQualityEvaluator`, such as Boots, John Lewis, Selfridges, Harrods and Marks & Spencer, which refuse automated readers. Links from other sites are left to the AI.
+A UK link whose page can't be read gets a request for a screenshot of the price. This covers any `.uk` site, the UK side of a worldwide shop (`uk.example.com`, `example.com/uk/`) and the big UK shops on `.com` addresses listed in `Workflow::LinkQualityEvaluator`, such as Boots, John Lewis, Selfridges, Harrods and Marks & Spencer, which refuse automated readers. Links from other sites are left to the AI.
 
 Every picture of a product is answered with a request for its UK website link too, so the team doesn't have to search for it (`Dms::UkLinkRequest`). It is added in code, in the customer's language. It is left out for receipts and other pictures that aren't a product, for a price in rupees (one of our own posts), when a link came with the picture, and for the screenshot the bot asked for itself. The link then goes on the picture's item, matched by name or by the AI (`Leads::TurnItems`), so the item isn't listed twice.
 
@@ -144,7 +144,7 @@ When a customer shares one of the business's own posts, `Instagram::OwnPostDetai
 
 A post can show several items. `Instagram::PostCaption` splits the caption into items: a name line followed by `Color`, `Size` and `Price` lines, with or without a colon. Each priced item becomes its own numbered item in the lead, with its price and colour and size, so the customer can want one of them or all. If they say "I want this" without saying which, no item is picked and the bot asks. The bot can then answer "price?" straight away, and the reply guardrails let that amount through. Instagram only returns captions of the account's own posts, so another shop's post never gives a price. When the shared post gives no price, the guardrails replace any sentence saying the post shows one with "Our team will send you the price."
 
-Any other price ("the price is…", "priced at…", "it costs…" with an amount the business didn't write) is replaced with "Our team will confirm the final price."
+The AI never gives a price of its own: only the team does. A sentence with any other amount of money, in rupees or pounds and in any wording, is replaced with "Our team will confirm the final price and send it to you." in the customer's language. Kept are amounts from the business notes, our posts and rupee prices the team saved, and working out an advance. The website's price in pounds comes only from code (`CustomOrders::PriceReply`), always as the website's price, with the final one from the team.
 
 `Workflow::ReplyGuardrails` also replaces a sentence claiming stock ("we have a range of wallets", "our best sellers", "we don't have…") with a pointer to our posts, and a promise to send pictures, which the bot can't do. "We have delivered…" and other things done are kept. It also replaces a sentence naming a way to pay (cash on delivery, JazzCash, Easypaisa, card or instalments) that the business notes for this reply don't mention, with "Our team will confirm the payment options."
 

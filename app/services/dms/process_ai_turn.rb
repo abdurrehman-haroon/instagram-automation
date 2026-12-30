@@ -322,7 +322,8 @@ module Dms
       reply_text = draft.reply["reply_text"].to_s
       if reply_text.present?
         reply_text = Workflow::ReplyGuardrails.new(
-          reply_text: reply_text, approved_text: draft.approved_text, post_price: draft.post_price,
+          reply_text: reply_text, approved_text: [ draft.approved_text, *known_prices(lead) ].join("\n"), post_price: draft.post_price,
+          language: facts["language"],
           withheld: withheld_details(draft, facts: facts, lead: lead, contact: contact, state: new_state)
         ).call
       end
@@ -628,6 +629,12 @@ module Dms
     end
 
     # The price check covers prices, so the AI's own sentences about them would only repeat or contradict it.
+    # Rupee prices come from our own posts or the team, so the bot may repeat them. A price in pounds is only what a
+    # website asks, and CustomOrders::PriceReply is the one that tells it.
+    def known_prices(lead)
+      lead ? lead.customer_items.select { |item| item.currency == "PKR" }.filter_map(&:price_text) : []
+    end
+
     def without_price_talk(reply_text)
       sentences = reply_text.split(/(?<=[.?!؟۔])\s+/)
       kept = sentences.reject { |sentence| sentence.match?(PRICE_TALK) && !sentence.match?(DELIVERY_TIME) }
