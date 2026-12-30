@@ -60,7 +60,7 @@ module Admin
 
     def update_contact
       contact = @instagram_conversation.instagram_contact
-      if contact.update(contact_params)
+      if contact.save_from_team(contact_params)
         redirect_to admin_instagram_conversation_path(@instagram_conversation), notice: "Customer details updated."
       else
         redirect_to admin_instagram_conversation_path(@instagram_conversation), alert: contact.errors.full_messages.to_sentence

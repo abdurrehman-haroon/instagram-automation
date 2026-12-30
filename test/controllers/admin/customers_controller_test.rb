@@ -46,6 +46,14 @@ class CustomersControllerTest < ActionDispatch::IntegrationTest
     @contact.reload
     assert_equal [ "03000000000", "House 1, Street 2", "roman_urdu" ], [ @contact.phone_number, @contact.address, @contact.language ]
     assert @contact.details_updated_at
+    assert_equal({ "city" => "bot", "phone_number" => "team", "address" => "team", "language" => "team" }, @contact.details_by)
+
+    # The form on the chat page sends every field. The untouched ones stay as they were.
+    @contact.update!(address: "House 2\nLahore")
+    patch update_contact_admin_instagram_conversation_path(@conversation), params: { instagram_contact: { phone_number: "", city: "Karachi", address: "House 2\r\nLahore" } }
+    assert_equal({ "city" => "bot", "address" => "bot", "language" => "team" }, @contact.reload.details_by)
+    get admin_instagram_conversation_path(@conversation)
+    assert_select "label .ui-source", text: "Bot"
 
     patch admin_customer_path(@contact), params: { instagram_contact: { language: "french" } }
     assert_response :unprocessable_entity

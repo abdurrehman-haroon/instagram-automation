@@ -16,7 +16,7 @@ module Admin
     end
 
     def update
-      if @customer.update(customer_params.merge(details_updated_at: Time.current))
+      if @customer.save_from_team(customer_params)
         redirect_to back_path, notice: "Customer saved."
       else
         render :edit, status: :unprocessable_entity
@@ -42,8 +42,7 @@ module Admin
     helper_method :back_path
 
     def customer_params
-      permitted = params.require(:instagram_contact).permit(:name, :phone_number, :city, :address, :language)
-      permitted.transform_values { |value| value.to_s.strip.presence }
+      params.require(:instagram_contact).permit(:name, :phone_number, :city, :address, :language)
     end
   end
 end

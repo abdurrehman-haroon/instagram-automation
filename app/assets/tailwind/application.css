@@ -28,6 +28,7 @@
   .ui-btn-danger { @apply bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50; }
 
   .ui-badge { @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .ui-source { @apply px-1.5 py-0 align-middle text-[10px] leading-4; }
   .ui-badge-success { @apply bg-[#0f6e56] text-[#e1f5ee]; }
   .ui-badge-warning { @apply bg-[#854f0b] text-[#faeeda]; }
   .ui-badge-info { @apply bg-[#185fa5] text-[#e6f1fb]; }

@@ -1,5 +1,8 @@
 class InstagramContact < ApplicationRecord
   include HasExternalLogPayload
+  include DetailSources
+  self.sourced_details = %w[phone_number city address language]
+
   UpsertResult = Struct.new(:contact, :created, :missing_name, keyword_init: true) do
     def sync_profile?
       created || missing_name
@@ -18,6 +21,9 @@ class InstagramContact < ApplicationRecord
   # What the team said this person is. Blank until they say.
   KINDS = %w[customer personal test].freeze
   validates :kind, inclusion: { in: KINDS }, allow_nil: true
+
+  # A form sends line breaks as \r\n, which would make an untouched address look edited.
+  normalizes :address, with: ->(address) { address.gsub("\r\n", "\n").strip }
 
   validates :ig_scoped_user_id, presence: true, uniqueness: true
 
@@ -65,6 +71,20 @@ class InstagramContact < ApplicationRecord
     transaction do
       update!(kind: "customer", maybe_personal_at: nil)
       instagram_conversations.each { |chat| chat.update!(last_ai_processed_message_id: chat.instagram_messages.maximum(:id)) }
+    end
+  end
+
+  # Saves what the team entered on the dashboard, and moves the open lead forward with it. False when it isn't valid.
+  def save_from_team(attributes)
+    self.details_from = "team"
+    assign_attributes(attributes.transform_values { |value| value.to_s.strip.presence })
+    self.details_updated_at = Time.current
+    transaction do
+      next false unless save
+
+      given = Lead::DETAILS.select { |_name, field| saved_change_to_attribute?(field) && self[field].present? }.keys
+      leads.open.each { |lead| lead.take_team_details!(given) }
+      true
     end
   end
 

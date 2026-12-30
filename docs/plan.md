@@ -174,6 +174,10 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 - A "Test" mark for the team's own chats: answered, but not counted.
 
+**Done, not deployed yet (2026-12-30):**
+
+- Every customer and item detail shows who added it, "Bot" or "Team", and a number the team adds moves the open lead to contactable (README, Details added by the team).
+
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.

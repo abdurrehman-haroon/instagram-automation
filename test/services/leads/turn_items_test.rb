@@ -222,6 +222,18 @@ module Leads
       assert_equal [ "Beanie", "wants", 1 ], [ copy.name, copy.status, copy.number ]
     end
 
+    test "a past item keeps the price the team entered as theirs" do
+      past = lead_with_items("Beanie")
+      item = past.customer_items.first
+      item.details_from = "team"
+      item.update!(price: 20, currency: "GBP")
+      past.close!
+      create_dm!(@conversation, :customer, "same one as last time please")
+
+      copy = turn_items.record!(facts: facts("wants_items" => [ 2 ], "wants_to_buy" => "yes"), phone_given: false).customer_items.first
+      assert_equal %w[bot team], [ copy.detail_source(:name), copy.detail_source(:price) ]
+    end
+
     test "a past item comes back only when the customer's words point to it" do
       lead_with_items("Beanie").close!
       create_dm!(@conversation, :customer, "House 1, Street 2, Model Town")

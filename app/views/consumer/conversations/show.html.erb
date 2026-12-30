@@ -67,10 +67,10 @@
       </div>
       <dl class="divide-y divide-ink-100">
         <%= render "shared/ui/detail", label: "Name", value: contact.name %>
-        <%= render "shared/ui/detail", label: "Phone", value: contact.phone_number %>
-        <%= render "shared/ui/detail", label: "City", value: contact.city %>
-        <%= render "shared/ui/detail", label: "Address", value: contact.address %>
-        <%= render "shared/ui/detail", label: "Language", value: contact.language&.humanize %>
+        <%= render "shared/ui/detail", label: "Phone", value: contact.phone_number, source: detail_source_tag(contact, :phone_number) %>
+        <%= render "shared/ui/detail", label: "City", value: contact.city, source: detail_source_tag(contact, :city) %>
+        <%= render "shared/ui/detail", label: "Address", value: contact.address, source: detail_source_tag(contact, :address) %>
+        <%= render "shared/ui/detail", label: "Language", value: contact.language&.humanize, source: detail_source_tag(contact, :language) %>
       </dl>
     </section>
 
@@ -85,7 +85,7 @@
             <% @lead.customer_items.each do |item| %>
               <li class="flex items-start justify-between gap-3 text-sm">
                 <span class="min-w-0"><span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(60) %>
-                  <% if item.price_text %><span class="text-ink-400">· <%= item.price_text %></span><% end %></span>
+                  <% if item.price_text %><span class="text-ink-400">· <%= sourced(item, :price, item.price_text) %></span><% end %></span>
                 <%= item_status_badge(item.status) %>
               </li>
             <% end %>

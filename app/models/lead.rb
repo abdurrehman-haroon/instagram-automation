@@ -67,6 +67,18 @@ class Lead < ApplicationRecord
     update!(confirmed_details: confirmed_details | added) if (added - confirmed_details).any?
   end
 
+  # The team entered these on the dashboard: they count as given in this visit, even if the customer refused them, so the
+  # bot doesn't ask for them. It goes to contactable at most: ready is for an order the customer was shown.
+  def take_team_details!(names)
+    return if names.empty?
+
+    confirm_details!(names)
+    chat = instagram_conversation
+    chat.update!(refused: chat.refused - names) if chat.refused.intersect?(names)
+    now = stage_for(instagram_contact, phone_given: names.include?("phone"))
+    raise_stage!(now == "ready" ? "contactable" : now)
+  end
+
   # Ready needs a wanted item and every detail given, confirmed or settled, so a refusal still reaches the team,
   # who can reply in Instagram DMs. A number counts on its own when the customer gave it in this visit.
   def stage_for(contact, phone_given: false, settled: [])

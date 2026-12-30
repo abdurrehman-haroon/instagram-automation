@@ -30,6 +30,24 @@ module Dms
       assert_equal "Karachi", contact.city
     end
 
+    test "says who added each detail, and the bot shows the order once the team filled in the rest" do
+      conversation = create_conversation!
+      contact = conversation.instagram_contact
+      run_turn(conversation, "I want the red bag, I'm in Lahore", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "city" => "Lahore" })
+      assert_equal "bot", contact.reload.detail_source(:city)
+
+      contact.save_from_team(phone_number: "03000000000", address: "House 1, Street 2", city: "Lahore")
+      assert_equal({ "city" => "bot", "phone_number" => "team", "address" => "team" }, contact.reload.details_by.slice("city", "phone_number", "address"))
+      assert_equal "contactable", conversation.open_lead.stage
+
+      run_turn(conversation, "ok", facts: { "wants_to_buy" => "yes" })
+      assert_includes conversation.instagram_messages.where(role: "assistant").last.content, "House 1, Street 2"
+      assert_not conversation.reload.handoff_active?
+
+      run_turn(conversation, "03001111111", facts: {})
+      assert_equal "bot", contact.reload.detail_source(:phone_number)
+    end
+
     test "keeps the saved contact details when a message has none" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923009999999", city: "Lahore")

@@ -26,8 +26,8 @@
         <tr>
           <td><%= conversation.instagram_contact&.display_name %></td>
           <td><%= conversation.instagram_contact&.username %></td>
-          <td class="max-sm:hidden"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td>
-          <td class="max-sm:hidden"><%= conversation.instagram_contact&.city.presence || "-" %></td>
+          <td class="max-sm:hidden"><%= (sourced(conversation.instagram_contact, :phone_number) if conversation.instagram_contact) || "-" %></td>
+          <td class="max-sm:hidden"><%= (sourced(conversation.instagram_contact, :city) if conversation.instagram_contact) || "-" %></td>
           <td><span class="<%= badge_class(:info) %>"><%= conversation.status&.name %></span></td>
           <td class="max-sm:hidden"><%= conversation.disposition&.name || "-" %></td>
           <td><span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "Active" : "Inactive" %></span></td>

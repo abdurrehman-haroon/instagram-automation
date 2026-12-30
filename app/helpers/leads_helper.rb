@@ -24,6 +24,27 @@ module LeadsHelper
     admin_page? ? mark_ordered_admin_lead_customer_item_path(lead, item) : mark_ordered_lead_item_path(lead, item)
   end
 
+  DETAIL_SOURCES = {
+    "team" => [ :info, "Team", "Your team added this on the dashboard" ],
+    "bot" => [ :muted, "Bot", "The bot got this from the chat" ]
+  }.freeze
+
+  # A small "Team" or "Bot" tag: who added this detail. Nothing when it isn't known.
+  def detail_source_tag(record, field)
+    tone, text, title = DETAIL_SOURCES[record.detail_source(field)]
+    tag.span(text, class: "#{badge_class(tone)} ui-source", title: title) if text
+  end
+
+  # A detail with its tag, or nil when there is no detail. text is for one shown in other words.
+  def sourced(record, field, text = record[field])
+    safe_join([ text, detail_source_tag(record, field) ].compact, " ") if text.present?
+  end
+
+  # "03000000000 [Bot] · Lahore [Team]", or nil when there is nothing.
+  def detail_line(*parts)
+    safe_join(parts.compact_blank, " · ").presence
+  end
+
   def lead_stage_badge(stage)
     tag.span(stage.to_s.humanize, class: badge_class(STAGE_TONES.fetch(stage.to_s, :default)))
   end

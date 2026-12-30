@@ -45,6 +45,30 @@ class LeadTest < ActiveSupport::TestCase
     assert_equal "ready", lead.stage_for(contact)
   end
 
+  test "a number the team adds moves the open lead to contactable, and never lower or further" do
+    conversation = create_conversation!(refused: [ "phone" ])
+    contact = conversation.instagram_contact
+    closed = conversation.open_lead!
+    closed.close!
+    lead = conversation.open_lead!
+    lead.update!(stage: "interested")
+    lead.customer_items.create!(instagram_contact: contact, instagram_conversation: conversation, number: 1, source: "description", name: "Scarf", status: "wants")
+
+    assert contact.save_from_team(city: "Lahore")
+    assert_equal "interested", lead.reload.stage
+
+    contact.save_from_team(phone_number: "03000000000", address: "House 1, Street 2")
+    assert_equal "contactable", lead.reload.stage
+    assert_equal %w[address city phone], lead.confirmed_details.sort
+    assert_empty conversation.reload.refused
+    assert_equal "browsing", closed.reload.stage
+
+    contact.save_from_team(phone_number: "")
+    assert_equal "contactable", lead.reload.stage
+    assert_nil contact.reload.phone_number
+    assert_nil contact.detail_source(:phone_number)
+  end
+
   test "details saved from an earlier visit need confirming, unless asking was settled" do
     conversation = create_conversation!
     contact = conversation.instagram_contact

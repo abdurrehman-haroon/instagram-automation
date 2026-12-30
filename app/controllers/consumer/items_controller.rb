@@ -7,6 +7,7 @@ module Consumer
     end
 
     def update
+      @item.details_from = "team"
       if @item.update(item_params)
         redirect_to lead_path(@lead), notice: "Item saved."
       else

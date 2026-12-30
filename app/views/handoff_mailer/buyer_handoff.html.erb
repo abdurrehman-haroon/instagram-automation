@@ -39,6 +39,7 @@
                   <% if item["description"] %>
                     <div style="color:#4d5f7a;font-size:13px;">Photo (described by AI): <%= item["description"] %></div>
                   <% end %>
+                  <% if item["from_team"] %><div style="color:#53647f;font-size:12px;">Entered by your team: <%= item["from_team"].to_sentence %></div><% end %>
                   <% if item["needs_link"] %><div style="margin-top:6px;color:#993556;font-size:13px;">Link missing: ask the customer</div><% end %>
                   <% if item["url"] %>
                     <div style="margin-top:6px;"><%= link_to "Open product link", item["url"], style: "color:#0b1f3f;font-weight:700;font-size:13px;" %></div>
@@ -71,9 +72,9 @@
             <td valign="top" width="50%" style="padding-right:12px;">
               <div style="font-size:12px;font-weight:700;color:#4d5f7a;text-transform:uppercase;letter-spacing:.7px;">Collected Info</div>
               <div style="margin-top:8px;font-size:14px;line-height:1.7;">
-                <div><strong>Phone:</strong> <%= @summary.dig("collected_info", "phone") || "-" %></div>
-                <div><strong>City:</strong> <%= @summary.dig("collected_info", "city") || "-" %></div>
-                <div><strong>Address:</strong> <%= @summary.dig("collected_info", "address") || "-" %></div>
+                <div><strong>Phone:</strong> <%= @summary.dig("collected_info", "phone") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("phone") %></div>
+                <div><strong>City:</strong> <%= @summary.dig("collected_info", "city") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("city") %></div>
+                <div><strong>Address:</strong> <%= @summary.dig("collected_info", "address") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("address") %></div>
               </div>
             </td>
             <td valign="top" width="50%" style="padding-left:12px;">

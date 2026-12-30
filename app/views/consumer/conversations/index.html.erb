@@ -32,7 +32,7 @@
             <span class="grid size-10 shrink-0 place-items-center rounded-full bg-ink-100 text-sm font-semibold text-ink-800"><%= contact.display_name.delete("@").first.to_s.upcase %></span>
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium"><%= contact.display_name %>
-                <% if (details = [ contact.phone_number, contact.city ].compact_blank).any? %><span class="text-sm font-normal text-ink-400"> · <%= details.join(" · ") %></span><% end %>
+                <% if (details = detail_line(sourced(contact, :phone_number), sourced(contact, :city))) %><span class="text-sm font-normal text-ink-400"> · <%= details %></span><% end %>
               </p>
               <p class="truncate text-sm text-ink-600"><%= conversation.summary.to_s.truncate(110).presence || "No summary yet" %></p>
             </div>
