@@ -13,6 +13,8 @@ module Workflow
       end
 
       def call
+        return Result.new(status: :suppressed) if conversation.instagram_contact.personal?
+
         conversation.clear_handoff_if_expired!(business_content: business_content)
         if conversation.handoff_cooldown_active?(business_content: business_content)
           record_items_for_the_team

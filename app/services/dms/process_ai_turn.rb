@@ -32,7 +32,7 @@ module Dms
 
     Result = Struct.new(:status, :last_message_id, keyword_init: true)
     # What a turn worked out before taking the lock, for save_and_send! to save and send.
-    Draft = Struct.new(:batch, :state, :details, :items, :reply, :approved_text, :post_price, :prices, :not_a_lead, keyword_init: true) do
+    Draft = Struct.new(:batch, :state, :details, :items, :reply, :approved_text, :post_price, :prices, :not_a_lead, :personal, keyword_init: true) do
       def facts
         reply.fetch("facts")
       end
@@ -77,7 +77,7 @@ module Dms
       return Result.new(status: preflight.status) if preflight.terminal?
 
       batch = preflight.batch
-      Instagram::ShowTypingJob.perform_later(conversation.id) if show_typing
+      Instagram::ShowTypingJob.perform_later(conversation.id) if show_typing && !conversation.instagram_contact.maybe_personal?
       transcriber = Ai::VoiceTranscriber.new
       batch.messages.each { |message| transcriber.call(message) }
 
@@ -179,16 +179,17 @@ module Dms
         text = customer_text(batch)
         if Dms::TopicReply.frustrated?(text) && !state["inappropriate_quiet"] && bot_replied_before?
           facts["topic"] = "frustrated"
-        elsif Dms::TopicReply.pictures_asked?(text) && facts["topic"] != "frustrated"
+        elsif Dms::TopicReply.pictures_asked?(text) && !facts["topic"].in?(%w[frustrated personal])
           facts["topic"] = "pictures"
         end
       end
+      personal = route == :ai && Dms::PersonalChat.new(conversation: conversation, batch: batch, facts: reply["facts"], items: items, details: details).call
       answer_missing_link!(reply, batch) if route == :ai
       reply = fixed_reply_for_facts(reply, other_page, route: route, has_item: items.any?)
       facts = reply.fetch("facts")
 
       Draft.new(
-        batch: batch, state: state, details: details, items: items, reply: reply,
+        batch: batch, state: state, details: details, items: items, reply: reply, personal: personal,
         approved_text: [ *business_notes.map(&:content), *post_details ].join("\n"),
         # Only a post with a price gives lines, so with none the reply can't say the post shows a price.
         post_price: post_details.any?,
@@ -239,10 +240,18 @@ module Dms
         Rails.logger.info("process_ai_turn.draft_dropped conversation_id=#{conversation.id} last_message_id=#{batch.last_message_id}")
         return Result.new(status: :superseded, last_message_id: batch.last_message_id)
       end
-      # The team may have replied while the AI was writing.
-      return Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content)
-
       contact = conversation.instagram_contact
+      # The team may have replied, or marked the chat as personal, while the AI was writing.
+      return Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content) || contact.personal?
+
+      # The bot stays quiet, and Home asks the team whether this is a friend.
+      if draft.personal
+        contact.update!(maybe_personal_at: Time.current)
+        mark_processed!(batch)
+        return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
+      end
+      contact.update!(maybe_personal_at: nil) if contact.maybe_personal?
+
       had_order = wanted_items(conversation.open_lead).any?
       phone_given = draft.details["phone_number"].present?
       given = sync_contact_details!(details: draft.details, facts: facts)

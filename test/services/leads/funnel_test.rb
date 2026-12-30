@@ -40,6 +40,14 @@ module Leads
       assert_equal 0, funnel.steps.last.quiet
     end
 
+    test "personal chats, and those that look personal, aren't counted" do
+      customer!
+      customer!(stage: "interested", item: "wants").instagram_contact.mark_personal!
+      customer!.instagram_contact.update!(maybe_personal_at: Time.current)
+
+      assert_equal [ 1, 0, 0, 0, 0, 0 ], Funnel.new.steps.map(&:count)
+    end
+
     test "with no customers there is no drop" do
       assert_not Funnel.new.any?
       assert_nil Funnel.new.biggest_drop

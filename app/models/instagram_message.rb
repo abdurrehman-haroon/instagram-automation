@@ -1,4 +1,5 @@
 class InstagramMessage < ApplicationRecord
+  include FromShoppers
   include ActsAsStatusable
   include HasExternalLogPayload
 

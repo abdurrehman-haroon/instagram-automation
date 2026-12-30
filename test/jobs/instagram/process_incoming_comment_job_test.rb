@@ -24,6 +24,17 @@ module Instagram
       assert_enqueued_with(job: SyncContactProfileJob, args: [ comment.instagram_contact.id ])
     end
 
+    test "a friend's comment gets no reply" do
+      connected_account
+      InstagramContact.create!(ig_scoped_user_id: "commenter-1", kind: "personal")
+
+      Comments::Sender.stub(:new, ->(**) { raise "should not reply" }) do
+        ProcessIncomingCommentJob.perform_now(comment_webhook(text: "price?", comment_id: "comment-friend-1").id)
+      end
+
+      assert_equal "comment_reply_skipped", InstagramComment.find_by!(comment_id: "comment-friend-1").status.slug
+    end
+
     test "short price shorthand comment can send a reply" do
       connected_account
       webhook = comment_webhook(text: "pp", comment_id: "comment-pp-1")

@@ -39,6 +39,31 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     assert_select "#journey a[aria-current=true]", "30 days"
   end
 
+  test "a chat that looks personal is asked about on Home, and leaves the lists once marked" do
+    @contact.update!(maybe_personal_at: Time.current)
+    get root_path
+    assert_select "#maybe-personal li", 1
+
+    patch mark_personal_conversation_path(@conversation), headers: { "HTTP_REFERER" => root_url }
+    assert_redirected_to root_url
+    follow_redirect!
+    assert_select "#maybe-personal", 0
+
+    get conversations_path
+    assert_select "a[href='#{conversation_path(@conversation)}']", 0
+    get leads_path
+    assert_select "a[href='#{lead_path(@lead)}']", 0
+    get conversations_path(personal: 1)
+    assert_select "a[href='#{conversation_path(@conversation)}']", 1
+
+    get conversation_path(@conversation)
+    assert_includes response.body, "never writes here"
+    patch mark_customer_conversation_path(@conversation)
+    assert_equal "customer", @contact.reload.kind
+    get leads_path
+    assert_select "a[href='#{lead_path(@lead)}']"
+  end
+
   test "a chat shows its newest message at the bottom" do
     create_dm!(@conversation, "customer", "The first message", at: 2.hours.ago)
     create_dm!(@conversation, "human", "The newest message", at: 1.hour.ago)

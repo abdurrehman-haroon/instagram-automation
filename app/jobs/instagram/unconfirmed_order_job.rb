@@ -16,6 +16,7 @@ module Instagram
       conversation.with_lock do
         lead.reload
         next if !lead.open? || lead.emailed_at || lead.order_confirmed_at || conversation.handoff_active?
+        next if conversation.instagram_contact.personal?
         next if lead.customer_items.none?(&:wants?)
         next if conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.maximum(:id) != reply_id
 

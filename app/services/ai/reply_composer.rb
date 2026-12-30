@@ -110,6 +110,9 @@ module Ai
         browsing: they ask what we sell, our best sellers or new arrivals, or to see options, without one item in mind.
         off_topic: not about shopping or an order at all: maths ("what's 2+2"), general knowledge, jokes, other services,
           or questions about you as a bot.
+        personal: they talk to the owner as a friend or relative, not as a customer: making plans to meet, family news, gossip,
+          jokes between friends, or reacting to a funny reel ("haha this is so you", "kal ghar aa rahe ho?", "ammi pooch rahi hain").
+          Not when it could be about an item, an order, delivery, payment or the shop. A bare greeting, "how are you" or thanks is shop.
         shop: anything else, including greetings, thanks and questions about an item, delivery or payment.
       - wants_items: the numbers of the items they want to order, from items or earlier items; [] if none or unclear.
       - declined_items: the numbers of the items they say they don't want or ask to remove, cancel or take off the order; [] if
@@ -303,7 +306,7 @@ module Ai
         still_needed: #{still_needed}
         order_check: #{order_check || "not shown yet"}
         other_page_topics: #{other_page_topics}
-        reply_language: #{reply_language}
+        reply_language: #{reply_language}#{"\n        chat: we wrote first and only shared reels, so this is probably a friend of the owner" if contact.maybe_personal?}
 
         items (this visit):
         #{items.prompt_lines.join("\n")}

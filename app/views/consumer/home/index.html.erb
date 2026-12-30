@@ -14,6 +14,8 @@
   <%= render "shared/ui/metric_card", label: "Customer messages today", value: @today[:customer_messages] %>
 </div>
 
+<%= render "shared/maybe_personal", conversations: @maybe_personal if @maybe_personal.any? %>
+
 <%= render "shared/customer_journey", funnel: @funnel %>
 
 <div class="grid gap-6 lg:grid-cols-3">

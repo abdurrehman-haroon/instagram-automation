@@ -1,7 +1,7 @@
 module Admin
   class HandoffsController < BaseController
     def index
-      @handoffs = InstagramConversation.with_customer.handoff_active_scope.recent_first.limit(200)
+      @handoffs = InstagramConversation.from_shoppers.with_customer.handoff_active_scope.recent_first.limit(200)
     end
 
     def show

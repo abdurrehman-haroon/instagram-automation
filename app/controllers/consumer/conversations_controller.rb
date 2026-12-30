@@ -1,10 +1,15 @@
 module Consumer
   # Read a chat, take it over from the bot and hand it back, and correct what the AI remembers.
   class ConversationsController < ApplicationController
-    before_action :set_conversation, only: %i[show take_over hand_back end_visit update_summary]
+    before_action :set_conversation, only: %i[show take_over hand_back end_visit mark_personal mark_customer update_summary]
 
     def index
       @conversations = InstagramConversation.with_customer.order(last_message_at: :desc)
+      @conversations = if params[:personal] == "1"
+        @conversations.where.not(instagram_contact_id: InstagramContact.shoppers.select(:id))
+      else
+        @conversations.from_shoppers
+      end
       @conversations = @conversations.where(handoff_active: true) if params[:handoff] == "1"
       if params[:q].present?
         query = "%#{params[:q].strip}%"
@@ -33,6 +38,17 @@ module Consumer
     def end_visit
       @conversation.reset_handoff_state!
       redirect_to conversation_path(@conversation), notice: "Visit ended. The customer's next message opens a new lead."
+    end
+
+    # Asked from the chat, Home and the admin pages, so each goes back to where it was.
+    def mark_personal
+      @conversation.instagram_contact.mark_personal!
+      redirect_back_or_to conversation_path(@conversation), notice: "Marked as personal. The bot won't write in this chat, and it isn't counted."
+    end
+
+    def mark_customer
+      @conversation.instagram_contact.mark_customer!
+      redirect_back_or_to conversation_path(@conversation), notice: "Marked as a customer. The bot answers their next message."
     end
 
     def update_summary

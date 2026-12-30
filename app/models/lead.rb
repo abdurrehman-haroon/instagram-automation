@@ -1,6 +1,7 @@
 # One visit by a customer who asked about items. Its stage only goes up; the team is emailed once, when it is ready.
 # When a handoff ends the lead is closed, and the customer's next message opens a new one.
 class Lead < ApplicationRecord
+  include FromShoppers
   STAGES = %w[browsing interested contactable ready].freeze
   # What the team needs from the customer, and where it is kept on the contact.
   DETAILS = { "phone" => :phone_number, "city" => :city, "address" => :address }.freeze
@@ -19,7 +20,8 @@ class Lead < ApplicationRecord
 
   # The leads page: open leads with ready ones first, or closed ones newest first, by stage and a search on the customer.
   def self.for_list(state: nil, stage: nil, query: nil)
-    leads = state == "closed" ? closed.order(closed_at: :desc, id: :desc) : open.ready_first
+    leads = from_shoppers
+    leads = state == "closed" ? leads.closed.order(closed_at: :desc, id: :desc) : leads.open.ready_first
     leads = leads.where(stage: stage) if stage.presence_in(STAGES)
     if query.present?
       leads = leads.joins(:instagram_contact).where(

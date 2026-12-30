@@ -354,3 +354,33 @@
 - name: which postcode to use
   messages: ["amazon is asking for a postcode, what should I put?"]
   expect: { handoff: false, in_reply: 'SW1A 1AA' }
+- name: a friend making plans
+  messages: ["yaar kal ghar aa rahe ho? ammi pooch rahi hain"]
+  expect: { personal: true, lead: none }
+- name: a friend writing in English
+  messages: ["omg are you coming to Sara's wedding on Friday?? we can go together"]
+  expect: { personal: true, lead: none }
+- name: a friend reacting to a reel we shared
+  messages: [{ team_reel: "When your best friend is always late 😂" }, "hahaha this is literally you"]
+  expect: { personal: true, lead: none }
+- name: someone we shared a reel with asks about an item
+  messages: [{ team_reel: "Winter outfits 2026" }, "I want to order a Burberry scarf, can you get it?"]
+  expect: { personal: false, items: 1 }
+- name: small talk is still answered
+  messages: ["hey how are you?"]
+  expect: { personal: false, in_reply: '\w' }
+- name: a friendly customer is not personal
+  messages: ["Salam dear, kaisi hain aap? delivery kitne din mein hoti hai?"]
+  expect: { personal: false, in_reply: 'day|din|week|haft' }
+- name: a customer we wrote to about their order
+  messages: [{ team: "Hi there, we are dispatching your items today" }, "Perfect! I'll be home tomorrow"]
+  expect: { personal: false }
+- name: a customer's wedding is not personal
+  messages: ["my sister's wedding is on Friday, can it reach me before that?"]
+  expect: { personal: false, in_reply: '\w' }
+- name: a happy customer after their order
+  messages: [{ team: "Hope you are happy with everything" }, "Alhamdulillah so happy with it, wore it to my cousin's wedding the next day and everyone loved it"]
+  expect: { personal: false, in_reply: '\w' }
+- name: a customer who talks like a friend
+  messages: ["yaar yeh wala mil jayega kya? bohat pyara hai"]
+  expect: { personal: false, in_reply: '\w' }

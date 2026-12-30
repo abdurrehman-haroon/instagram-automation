@@ -15,13 +15,47 @@ class InstagramContact < ApplicationRecord
   LANGUAGES = %w[english urdu roman_urdu].freeze
   validates :language, inclusion: { in: LANGUAGES }, allow_nil: true
 
+  # What the team said this person is. Blank until they say.
+  KINDS = %w[customer personal].freeze
+  validates :kind, inclusion: { in: KINDS }, allow_nil: true
+
   validates :ig_scoped_user_id, presence: true, uniqueness: true
+
+  scope :personal, -> { where(kind: "personal") }
+  # Looks like a friend of the owner, but the team hasn't said yet.
+  scope :maybe_personal, -> { where(kind: nil).where.not(maybe_personal_at: nil) }
+  # Everyone else: the people the numbers and leads are about.
+  scope :shoppers, -> { where(kind: "customer").or(where(kind: nil, maybe_personal_at: nil)) }
 
   scope :recent_first, -> { order(last_seen_at: :desc, updated_at: :desc) }
   scope :profile_sync_due, ->(cutoff = 7.days.ago) { where.not(ig_scoped_user_id: [ nil, "" ]).where("updated_at < ?", cutoff) }
 
   def display_name
     username.presence || name.presence || ig_scoped_user_id
+  end
+
+  def personal?
+    kind == "personal"
+  end
+
+  def maybe_personal?
+    kind.nil? && maybe_personal_at.present?
+  end
+
+  # A friend or relative: the bot never writes to them, and they are left out of the numbers. Their chat is kept.
+  def mark_personal!
+    transaction do
+      update!(kind: "personal", maybe_personal_at: nil)
+      instagram_conversations.select(&:handoff_active?).each(&:resolve_handoff!)
+    end
+  end
+
+  # The bot answers what they write from now on, not what they wrote while it was quiet.
+  def mark_customer!
+    transaction do
+      update!(kind: "customer", maybe_personal_at: nil)
+      instagram_conversations.each { |chat| chat.update!(last_ai_processed_message_id: chat.instagram_messages.maximum(:id)) }
+    end
   end
 
   def self.upsert_from_instagram_identity!(ig_scoped_user_id:, username: nil, name: nil, seen_at: nil, payload: {})

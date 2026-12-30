@@ -50,6 +50,7 @@ module Comments
 
       link_comment_contact!
 
+      return skip!("personal_contact") if reply.instagram_contact&.personal?
       return skip!("comment_reply_thread") if reply.reply_thread?
       return skip!("missing_owned_media_context") unless reply.owned_media_context?
       return skip!("duplicate_comment_reply") if reply.duplicate_replied?

@@ -1,6 +1,7 @@
 module Leads
   # How far customers got in the last days, one count per step. A customer counts once, at the furthest they came, so
   # each step also has everyone from the steps after it.
+  # The owner's personal chats are left out.
   class Funnel
     PERIODS = [ 7, 30, 90 ].freeze
     STEPS = {
@@ -72,9 +73,9 @@ module Leads
 
     # The chats, one per customer, that got to this step.
     def customers_at(step)
-      leads = Lead.where(created_at: since..)
+      leads = Lead.from_shoppers.where(created_at: since..)
       scope = case step
-      when :messaged then InstagramMessage.inbound_scope.customer_scope.since(since)
+      when :messaged then InstagramMessage.from_shoppers.inbound_scope.customer_scope.since(since)
       when :asked then leads.joins(:customer_items)
       when :wanted then leads.where(stage: %w[interested contactable ready]).joins(:customer_items)
       when :number then leads.where(stage: %w[contactable ready])

@@ -1,0 +1,16 @@
+<%# Chats that look like a friend of the owner: the bot stays quiet until the team says. Local: conversations. %>
+<section class="ui-card mb-6" id="maybe-personal">
+  <h2 class="mb-1 text-base font-semibold"><%= conversations.one? ? "Is this chat personal?" : "Are these chats personal?" %></h2>
+  <p class="mb-3 text-sm text-ink-600">They look like friends or family, so the bot isn't replying unless they ask about an item or order. They aren't counted.</p>
+  <ul class="-mx-5 divide-y divide-ink-100">
+    <% conversations.each do |conversation| %>
+      <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <%= link_to conversation.instagram_contact.display_name, conversation_path(conversation), class: "min-w-0 truncate font-medium hover:underline" %>
+        <div class="flex shrink-0 gap-2">
+          <%= button_to "Yes, personal", mark_personal_conversation_path(conversation), method: :patch, class: button_class(:primary) %>
+          <%= button_to "No, a customer", mark_customer_conversation_path(conversation), method: :patch, class: button_class(:secondary) %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+</section>

@@ -9,7 +9,7 @@ module Ai
     WANTS_TO_BUY = %w[yes no unclear].freeze
     REFUSED = %w[none phone city address purchase].freeze
     ASKED = %w[none product more_items phone city address confirm other].freeze
-    TOPICS = %w[shop browsing pictures off_topic frustrated].freeze
+    TOPICS = %w[shop browsing pictures personal off_topic frustrated].freeze
 
     TEXT = { type: "string" }.freeze
     OPTIONAL_TEXT = { type: [ "string", "null" ] }.freeze

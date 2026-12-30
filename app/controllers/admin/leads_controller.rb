@@ -4,9 +4,9 @@ module Admin
 
     def index
       @leads = Lead.for_list(state: params[:state], stage: params[:stage], query: params[:q])
-      @open_count = Lead.open.count
-      @closed_count = Lead.closed.count
-      @stage_counts = Lead.open.group(:stage).count
+      @open_count = Lead.from_shoppers.open.count
+      @closed_count = Lead.from_shoppers.closed.count
+      @stage_counts = Lead.from_shoppers.open.group(:stage).count
     end
 
     def show

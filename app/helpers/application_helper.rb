@@ -28,6 +28,17 @@ module ApplicationHelper
     "ui-badge ui-badge-#{BADGE_TONES.include?(tone) ? tone : :default}"
   end
 
+  # Who has a chat: the bot, the team, or nobody because it is personal.
+  def chat_owner_badge(conversation)
+    contact = conversation.instagram_contact
+    tone, text = if contact.personal? then [ :info, "Personal" ]
+    elsif contact.maybe_personal? then [ :warning, "Personal?" ]
+    elsif conversation.handoff_active? then [ :warning, "With you" ]
+    else [ :muted, "Bot" ]
+    end
+    tag.span(text, class: badge_class(tone))
+  end
+
   # "5 minutes ago", or a dash when there is no time.
   def time_ago(time)
     time ? "#{time_ago_in_words(time)} ago" : "–"

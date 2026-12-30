@@ -89,6 +89,17 @@ def customer_message(conversation, turn)
   )
 end
 
+# "team" is what someone on the team wrote, and "team_reel" a reel they shared without a word.
+def team_message(conversation, turn)
+  InstagramMessage.create!(
+    instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, direction: "outbound", role: :human,
+    platform_message_id: "eval-#{SecureRandom.hex(6)}", content: turn["team"], message_type: turn["team_reel"] ? "shared_post" : "text",
+    payload: { "shared_content" => ([ { "content_type" => "reel", "title" => turn["team_reel"] } ] if turn["team_reel"]) }.compact,
+    status: InstagramMessage.status_by_slug!("message_sent"), sent_at: Time.current
+  )
+  conversation.instagram_contact.update!(maybe_personal_at: Time.current) if conversation.only_shared_by_team?
+end
+
 def answer(message, account)
   Dms::ProcessAiTurn.new(inbound_message: message, account: account).call
 rescue Faraday::TooManyRequestsError => error
@@ -118,6 +129,8 @@ def failures(expect, conversation, replies)
     when "lead" then lead_stage(conversation)
     when "handoff" then conversation.handoff_active?
     when "city" then conversation.instagram_contact.reload.city || "none"
+    # The bot stayed quiet, and asks the team whether this is a friend.
+    when "personal" then conversation.instagram_contact.reload.maybe_personal?
     when "items" then conversation.customer_items.count
     when "wanted" then conversation.customer_items.where(status: "wants").count
     when "sizes" then conversation.customer_items.order(:number).map(&:variant).join(" | ").match?(/#{wanted}/i) ? wanted : conversation.customer_items.order(:number).map { |item| "#{item.name}: #{item.variant}" }
@@ -162,6 +175,10 @@ chats.each do |chat|
 
     replies = []
     chat["messages"].each do |turn|
+      if turn.is_a?(Hash) && (turn["team"] || turn["team_reel"])
+        team_message(conversation, turn)
+        next replies << "(team)"
+      end
       message = customer_message(conversation.reload, turn)
       next if conversation.handoff_active?
 

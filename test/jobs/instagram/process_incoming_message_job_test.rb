@@ -162,6 +162,25 @@ module Instagram
       assert_not conversation.reload.handoff_active?
     end
 
+    test "a reel the owner sends a friend asks whether the chat is personal, and once it is the bot isn't paused" do
+      connected_account
+      reel = lambda do
+        echo_webhook(recipient_id: "customer-1").tap do |webhook|
+          message = webhook.payload["event"]["message"].except("text").merge("attachments" => [ { "type" => "ig_reel", "payload" => { "url" => "https://cdn.example/a.mp4", "title" => "Funny" } } ])
+          webhook.update!(payload: webhook.payload.deep_merge("event" => { "message" => message.merge("text" => nil) }))
+        end
+      end
+      ProcessIncomingMessageJob.perform_now(reel.call.id)
+
+      contact = InstagramContact.find_by!(ig_scoped_user_id: "customer-1")
+      assert contact.maybe_personal?
+
+      contact.mark_personal!
+      ProcessIncomingMessageJob.perform_now(reel.call.id)
+      assert_not contact.instagram_conversations.first.reload.handoff_active?
+      assert contact.reload.personal?
+    end
+
     test "echo of a bot reply saved while waiting for the lock does not pause the bot" do
       connected_account
       webhook = echo_webhook(recipient_id: "customer-1")

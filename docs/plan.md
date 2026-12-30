@@ -166,6 +166,10 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - "Where customers stop" is drawn as a flow from left to right, with who stopped at each step and who has gone quiet.
 - A shared reel older than our newest 500 posts is "maybe ours" instead of "another page's" (`Instagram::SharedReels`).
 
+**Done, not deployed yet (2026-12-30):**
+
+- Personal chats: marked by the team or noticed by the bot, which then stays quiet. They aren't counted (README, Personal chats). Needs the migration.
+
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.

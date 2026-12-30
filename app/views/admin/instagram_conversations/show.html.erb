@@ -11,6 +11,7 @@
       <span class="<%= badge_class(:info) %>"><%= @instagram_conversation.status&.name %></span>
       <span class="<%= badge_class(:default) %>"><%= @instagram_conversation.disposition&.name || "No disposition" %></span>
       <span class="<%= badge_class(@instagram_conversation.handoff_active? ? :warning : :muted) %>"><%= @instagram_conversation.handoff_active? ? "Handoff Active" : "Handoff Inactive" %></span>
+      <% if @instagram_conversation.instagram_contact.personal? || @instagram_conversation.instagram_contact.maybe_personal? %><%= chat_owner_badge(@instagram_conversation) %><% end %>
     </div>
   </div>
 
@@ -20,6 +21,11 @@
     <%= button_to "Activate Handoff", activate_handoff_admin_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
     <%= button_to "Resolve Handoff", resolve_handoff_admin_instagram_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
     <%= button_to "End visit", reset_admin_instagram_conversation_path(@instagram_conversation), method: :post, class: button_class(:danger), form: { data: { turbo_confirm: "Close this visit's lead and start the AI fresh? Items, details and the summary are kept." } } %>
+    <% if @instagram_conversation.instagram_contact.personal? %>
+      <%= button_to "This is a customer", mark_customer_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
+    <% else %>
+      <%= button_to "Personal", mark_personal_conversation_path(@instagram_conversation), method: :patch, class: button_class(:secondary) %>
+    <% end %>
   </div>
 </div>
 

@@ -44,6 +44,14 @@ module Instagram
       assert_nil @conversation.reload.follow_up_sent_at
     end
 
+    test "does nothing in a personal chat" do
+      @conversation.instagram_contact.mark_personal!
+
+      travel_to_daytime { FollowUpJob.perform_now(@conversation.id, @reply.id) }
+
+      assert_nil @conversation.reload.follow_up_sent_at
+    end
+
     test "waits until the quiet hours end" do
       travel_to Time.find_zone("Asia/Karachi").local(2026, 12, 15, 23, 0) do
         @conversation.instagram_messages.update_all(received_at: 1.hour.ago, sent_at: 1.hour.ago)

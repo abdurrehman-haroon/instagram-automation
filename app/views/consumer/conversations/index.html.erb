@@ -1,13 +1,17 @@
 <% content_for :page_title, "Chats" %>
-<% content_for :page_description, "Every customer chat. The bot answers unless you take a chat over." %>
+<% content_for :page_description, params[:personal] == "1" ? "Friends and family. The bot doesn't write to them, and they aren't counted." : "Every customer chat. The bot answers unless you take a chat over." %>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
   <div class="inline-flex rounded-lg bg-white p-1 ring-1 ring-ink-200">
-    <%= link_to "All", conversations_path(q: params[:q]), class: "rounded-md px-3 py-1.5 text-sm font-medium #{params[:handoff] == "1" ? "text-ink-600 hover:text-ink-900" : "bg-ink-900 text-white"}" %>
-    <%= link_to "With you", conversations_path(q: params[:q], handoff: 1), class: "rounded-md px-3 py-1.5 text-sm font-medium #{params[:handoff] == "1" ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" %>
+    <% tab = params[:personal] == "1" ? :personal : (params[:handoff] == "1" ? :handoff : :customers) %>
+    <% [ [ :customers, "Customers", {} ], [ :handoff, "With you", { handoff: 1 } ], [ :personal, "Personal", { personal: 1 } ] ].each do |name, label, filter| %>
+      <%= link_to label, conversations_path(q: params[:q], **filter), "aria-current": ("true" if tab == name),
+        class: "rounded-md px-3 py-1.5 text-sm font-medium #{tab == name ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" %>
+    <% end %>
   </div>
   <%= form_with url: conversations_path, method: :get, local: true, class: "flex min-w-64 flex-1 gap-2 sm:max-w-sm" do %>
     <%= hidden_field_tag :handoff, params[:handoff] if params[:handoff] == "1" %>
+    <%= hidden_field_tag :personal, 1 if params[:personal] == "1" %>
     <%= search_field_tag :q, params[:q], placeholder: "Search name, username, phone or city", class: "ui-input" %>
   <% end %>
 </div>
@@ -27,7 +31,7 @@
               <p class="truncate text-sm text-ink-600"><%= conversation.summary.to_s.truncate(110).presence || "No summary yet" %></p>
             </div>
             <div class="flex shrink-0 flex-col items-end gap-1">
-              <span class="<%= badge_class(conversation.handoff_active? ? :warning : :muted) %>"><%= conversation.handoff_active? ? "With you" : "Bot" %></span>
+              <%= chat_owner_badge(conversation) %>
               <span class="text-xs text-ink-400"><%= conversation.last_message_at ? "#{time_ago_in_words(conversation.last_message_at)} ago" : "–" %></span>
             </div>
           <% end %>
@@ -36,5 +40,5 @@
     </ul>
   </div>
 <% else %>
-  <%= render "shared/ui/empty_state", title: "No chats found" %>
+  <%= render "shared/ui/empty_state", title: (params[:personal] == "1" ? "No personal chats" : "No chats found") %>
 <% end %>

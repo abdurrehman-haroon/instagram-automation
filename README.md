@@ -49,6 +49,16 @@ Instagram gives a reel's caption and link, but not whose it is. `Instagram::Shar
 
 Every bot DM ends with "– Faradini Assistant 🤖", so customers can tell it from the team, who answer in the same chat. `Dms::Sender` adds it as the message goes out; the saved message and the dashboards don't have it. The bot's first message introduces the assistant instead, and public comment replies have no sign-off.
 
+### Personal chats
+
+The owner's friends and family write to the same account. The team marks such a chat as **Personal**, on the chat page or on Home (`InstagramContact#kind`):
+
+- The bot never writes there: no replies, follow-ups or comment replies, and no AI calls. Messages are still saved.
+- It is left out of the leads, the home page counts and "Where customers stop" (`from_shoppers`), and is listed under Chats, Personal.
+- "This is a customer" undoes it. The bot answers from their next message.
+
+A chat nobody marked can look personal (`maybe_personal_at`): the AI says the message is from a friend (`Dms::PersonalChat`), or the account wrote first and only shared reels. The bot then stays quiet, Home asks "Are these chats personal?", and the chat isn't counted meanwhile. Anything about an item, link, order or the team is still answered and clears the mark, and someone with a lead or marked as a customer is never taken for a friend.
+
 ### Leads
 
 A conversation is **interested** (wants a product), **contactable** (gave a phone number) or **ready** (the order is complete and the team can take it). The team is emailed once per lead, when it is ready.

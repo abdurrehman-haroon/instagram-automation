@@ -1,4 +1,5 @@
 class InstagramConversation < ApplicationRecord
+  include FromShoppers
   include ActsAsStatusable
   include HasExternalLogPayload
 
@@ -93,6 +94,14 @@ end
     # A human reply from before this handoff must not expire it early.
     anchor_time = [ last_human_message_at, handoff_at ].compact.max
     anchor_time + business_content.cool_off_period_hours.hours if anchor_time
+  end
+
+  # The team wrote first and only shared reels or posts, without a word: that is how the owner writes to friends.
+  def only_shared_by_team?
+    return false if leads.exists? || instagram_messages.assistant_scope.not_failed.exists?
+
+    messages = instagram_messages.order(:id).limit(50).to_a
+    messages.first&.human? && messages.select(&:human?).all? { |message| message.content.blank? && message.message_type.in?(%w[shared_post other]) }
   end
 
   # Whether a person on the team wrote here lately, so what the customer says is probably about that.

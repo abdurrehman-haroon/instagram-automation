@@ -77,8 +77,16 @@ module Dms
       end
 
       message = recorder.record_echo!(webhook: incoming_webhook)
-      message&.instagram_conversation&.activate_handoff!(reason: "human_replied")
+      pause_for_team!(message.instagram_conversation) if message
       Rails.logger.info("process_incoming_message.echo_recorded conversation_id=#{message&.instagram_conversation_id} message_id=#{message&.id}")
+    end
+
+    def pause_for_team!(conversation)
+      contact = conversation.instagram_contact
+      return if contact.personal?
+
+      contact.update!(maybe_personal_at: Time.current) if contact.kind.nil? && conversation.only_shared_by_team?
+      conversation.activate_handoff!(reason: "human_replied")
     end
 
     def record_processing_failure!(inbound_message:, error:)

@@ -61,6 +61,7 @@ module Instagram
 
     def due?(conversation, reply_id, settings)
       return false unless settings.follow_up_enabled
+      return false if conversation.instagram_contact.personal?
       return false if conversation.handoff_active? || conversation.follow_up_sent_at.present?
       return false if conversation.refused.any? || conversation.stage == "ready_for_human" || conversation.inappropriate_quiet?
       return false if conversation.instagram_messages.not_failed.maximum(:id) != reply_id
