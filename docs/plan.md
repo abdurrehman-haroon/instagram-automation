@@ -174,7 +174,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 - A "Test" mark for the team's own chats: answered, but not counted.
 
-**Done, not deployed yet (2026-12-30):**
+**Done and deployed (2026-12-30, commit `9aaa780`):**
 
 - The Customer box says who added the phone, city and address, the bot or the team, and a number the team adds moves the open lead to contactable (README, Details added by the team).
 
