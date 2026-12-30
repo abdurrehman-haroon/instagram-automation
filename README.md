@@ -37,6 +37,10 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 `Instagram::CheckConnectionJob` checks the Meta connection every 6 hours. If it is broken or expires within a week, the team is emailed at most once a day and every dashboard page shows a warning.
 
+### Sign-off
+
+Every bot DM ends with "– Faradini Assistant 🤖", so customers can tell it from the team, who answer in the same chat. `Dms::Sender` adds it as the message goes out; the saved message and the dashboards don't have it. The bot's first message introduces the assistant instead, and public comment replies have no sign-off.
+
 ### Leads
 
 A conversation is **interested** (wants a product), **contactable** (gave a phone number) or **ready** (the order is complete and the team can take it). The team is emailed once per lead, when it is ready.

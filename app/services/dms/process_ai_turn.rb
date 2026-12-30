@@ -22,7 +22,7 @@ module Dms
       "roman_urdu" => "Aap kya dhoond rahe hain? Koi link ya post bhej dein jo aap ko pasand ho.",
       "urdu" => "آپ کیا ڈھونڈ رہے ہیں؟ کوئی لنک یا پوسٹ بھیج دیں جو آپ کو پسند ہو۔"
     }.freeze
-    FIRST_AI_MESSAGE_DISCLAIMER = "Faradini AI note: I’m an automated assistant and can make mistakes. Our team confirms final price, availability, and order details.".freeze
+    FIRST_AI_MESSAGE_DISCLAIMER = "#{Dms::Sender::BOT_NAME}: I’m automated and can make mistakes. Our team confirms final price, availability, and order details.".freeze
 
     # Newer messages restart the turn this many times; then a reply is sent so a fast typer still gets an answer.
     MAX_DROPPED_DRAFTS = 3

@@ -2,6 +2,12 @@ module Dms
   # Everything the bot sends in a DM goes through here. It sends the reply to Instagram and records it:
   # as sent, as a draft in dry run, or as not sent when Meta refuses it.
   class Sender
+    # Tells the customer it is the bot writing and not the team, who answer in the same chat.
+    BOT_NAME = "Faradini Assistant 🤖".freeze
+    SIGN_OFF = "– #{BOT_NAME}".freeze
+    # What Instagram takes in one message.
+    MAX_BYTES = 1000
+
     def initialize(conversation:, account: InstagramAccount.singleton)
       @conversation = conversation
       @account = account
@@ -26,7 +32,7 @@ module Dms
       recipient = comment_id ? { comment_id: comment_id } : { id: recipient_id }
       response = client.post_json(account.messages_path, body: {
         recipient: recipient,
-        message: { text: reply_text, quick_replies: quick_replies.presence }.compact
+        message: { text: signed(reply_text), quick_replies: quick_replies.presence }.compact
       })
       message = build_message(response["message_id"], content: reply_text, reply_to: reply_to_platform_message_id,
         message_type: message_type, metadata: metadata)
@@ -62,6 +68,15 @@ module Dms
     private
 
     attr_reader :account, :conversation
+
+    # Only the message on Instagram has the sign-off. The saved one doesn't, so the AI never reads or copies it.
+    # The first message already introduces the assistant, and a message at Instagram's limit goes out without it.
+    def signed(text)
+      return text if text.include?(BOT_NAME)
+
+      signed = "#{text}\n\n#{SIGN_OFF}"
+      signed.bytesize > MAX_BYTES ? text : signed
+    end
 
     def build_message(platform_message_id, content:, reply_to:, metadata:, message_type: nil)
       sent_at = Time.current
