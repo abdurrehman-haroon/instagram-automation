@@ -8,7 +8,8 @@ module Leads
       shown: "Saw their order", confirmed: "Confirmed the order"
     }.freeze
 
-    Step = Struct.new(:label, :count, :lost, :percent, keyword_init: true)
+    # stopped: how many came this far and no further.
+    Step = Struct.new(:label, :count, :stopped, :percent, keyword_init: true)
 
     attr_reader :days
 
@@ -21,13 +22,10 @@ module Leads
         reached = []
         # From the last step back: someone who confirmed also counts as having given a number, even if they refused it.
         counts = STEPS.keys.reverse.to_h { |step| [ step, (reached |= customers_at(step)).size ] }
-        previous = nil
-        STEPS.map do |step, label|
+        STEPS.each_with_index.map do |(step, label), index|
           count = counts.fetch(step)
-          row = Step.new(label: label, count: count, lost: previous.to_i - count, percent: percent(count, counts.fetch(:messaged)))
-          row.lost = 0 if previous.nil?
-          previous = count
-          row
+          following = STEPS.keys[index + 1]
+          Step.new(label: label, count: count, stopped: following ? count - counts.fetch(following) : 0, percent: percent(count, counts.fetch(:messaged)))
         end
       end
     end
@@ -38,11 +36,7 @@ module Leads
 
     # The step where most customers stopped, or nil when nobody did.
     def biggest_drop
-      steps.max_by(&:lost).then { |step| step if step.lost.positive? }
-    end
-
-    def step_before(step)
-      steps[steps.index(step) - 1]
+      steps.max_by(&:stopped).then { |step| step if step.stopped.positive? }
     end
 
     private

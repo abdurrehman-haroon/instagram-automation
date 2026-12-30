@@ -16,8 +16,8 @@ module Leads
 
       assert_equal [ 5, 3, 2, 1, 1, 1 ], funnel.steps.map(&:count)
       assert_equal [ 100, 60, 40, 20, 20, 20 ], funnel.steps.map(&:percent)
-      assert_equal [ 0, 2, 1, 1, 0, 0 ], funnel.steps.map(&:lost)
-      assert_equal "Messaged you", funnel.step_before(funnel.biggest_drop).label
+      assert_equal [ 2, 1, 1, 0, 0, 0 ], funnel.steps.map(&:stopped)
+      assert_equal "Messaged you", funnel.biggest_drop.label
       assert_equal 6, Funnel.new(days: 90).steps.first.count
     end
 
