@@ -178,7 +178,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 - The Customer box says who added the phone, city and address, the bot or the team, and a number the team adds moves the open lead to contactable (README, Details added by the team).
 
-**Done, not deployed yet (2026-12-30):**
+**Done and deployed (2026-12-30, commit `cd24c9b`):**
 
 - "Where customers stop" counts what really happened: existing customers who ask about an old order are left out, a bare link isn't "Wanted to buy", a number counts wherever it came from, and "Mark ordered" counts as confirmed (`Leads::Funnel`).
 
