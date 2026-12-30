@@ -1,9 +1,6 @@
 # An item a customer asked about: a link, one of our posts, a screenshot or a description.
 # Its number is how the AI and the team refer to it within the lead.
 class CustomerItem < ApplicationRecord
-  include DetailSources
-  self.sourced_details = %w[name variant quantity price]
-
   SOURCES = %w[link our_post screenshot description].freeze
   ORDER_TYPES = %w[custom in_stock unknown].freeze
   STATUSES = %w[asked wants declined ordered].freeze

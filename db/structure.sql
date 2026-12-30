@@ -149,7 +149,6 @@ CREATE TABLE public.customer_items (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     quantity integer DEFAULT 1 NOT NULL,
-    details_by jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT customer_items_order_type CHECK (((order_type)::text = ANY ((ARRAY['custom'::character varying, 'in_stock'::character varying, 'unknown'::character varying])::text[]))),
     CONSTRAINT customer_items_quantity CHECK ((quantity > 0)),
     CONSTRAINT customer_items_source CHECK (((source)::text = ANY ((ARRAY['link'::character varying, 'our_post'::character varying, 'screenshot'::character varying, 'description'::character varying])::text[]))),

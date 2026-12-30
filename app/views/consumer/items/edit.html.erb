@@ -4,20 +4,20 @@
 <div class="ui-card max-w-2xl">
   <%= render "shared/ui/errors", record: @item %>
   <%= form_with model: @item, url: lead_item_path(@lead, @item), method: :patch, local: true do |f| %>
-    <%= render "shared/ui/field", label: "Name", source: detail_source_tag(@item, :name), id: "customer_item_name" do %>
+    <%= render "shared/ui/field", label: "Name", id: "customer_item_name" do %>
       <%= f.text_field :name, class: "ui-input" %>
     <% end %>
     <div class="grid gap-x-4 sm:grid-cols-2">
       <%= render "shared/ui/field", label: "Status", id: "customer_item_status" do %>
         <%= f.select :status, CustomerItem::STATUSES.map { |status| [ status.humanize, status ] }, {}, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Size or colour", source: detail_source_tag(@item, :variant), id: "customer_item_variant" do %>
+      <%= render "shared/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
         <%= f.text_field :variant, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Quantity", source: detail_source_tag(@item, :quantity), id: "customer_item_quantity" do %>
+      <%= render "shared/ui/field", label: "Quantity", id: "customer_item_quantity" do %>
         <%= f.number_field :quantity, min: 1, class: "ui-input" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Price", source: detail_source_tag(@item, :price), id: "customer_item_price" do %>
+      <%= render "shared/ui/field", label: "Price", id: "customer_item_price" do %>
         <%= f.number_field :price, step: "0.01", min: 0, class: "ui-input" %>
       <% end %>
       <%= render "shared/ui/field", label: "Currency", id: "customer_item_currency" do %>

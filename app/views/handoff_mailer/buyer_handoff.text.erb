@@ -12,8 +12,7 @@ Items
 <% Array(@summary["items"]).each do |item| %>
 - #<%= item["number"] %> <%= item["name"] %> [<%= item["status"] %>]<%= " #{item["price"]}" if item["price"] %><%= " (incl. #{item["vat"]} UK VAT)" if item["vat"] %>
   <%= [item["order_type"] == "in_stock" ? "In stock" : (item["order_type"] == "custom" ? "Custom order" : nil), item["source"]&.humanize, item["variant"], "Quantity: #{item["quantity"] || 1}"].compact.join(" / ") %>
-<% if item["from_team"] %>  Entered by your team: <%= item["from_team"].to_sentence %>
-<% end %><% if item["needs_link"] %>  Link: missing, ask the customer
+<% if item["needs_link"] %>  Link: missing, ask the customer
 <% end %><% if item["url"] %>  Link: <%= item["url"] %>
 <% end %><% if item["media_id"] %>  Our post: <%= item["media_id"] %>
 <% end %><% if item["description"] %>  Photo (described by AI): <%= item["description"] %>
@@ -27,9 +26,9 @@ Latest Customer Message
 <%= @summary["latest_customer_message"] || "No text provided" %>
 
 Collected Info
-- Phone: <%= @summary.dig("collected_info", "phone") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("phone") %>
-- City: <%= @summary.dig("collected_info", "city") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("city") %>
-- Address: <%= @summary.dig("collected_info", "address") || "-" %><%= " (added by your team)" if Array(@summary["added_by_team"]).include?("address") %>
+- Phone: <%= @summary.dig("collected_info", "phone") || "-" %>
+- City: <%= @summary.dig("collected_info", "city") || "-" %>
+- Address: <%= @summary.dig("collected_info", "address") || "-" %>
 <% if @summary["chat_summary"].present? %>
 
 Chat So Far

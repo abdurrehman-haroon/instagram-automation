@@ -6,7 +6,7 @@
   <% if @handoffs.any? %>
     <table class="ui-table"><thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th>City</th><th>Handoff At</th><th>Last Message</th><th>Status</th><th></th></tr></thead><tbody>
       <% @handoffs.each do |conversation| %>
-        <tr><td><%= conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td class="max-sm:hidden"><%= (sourced(conversation.instagram_contact, :phone_number) if conversation.instagram_contact) || "-" %></td><td class="max-sm:hidden"><%= (sourced(conversation.instagram_contact, :city) if conversation.instagram_contact) || "-" %></td><td><%= conversation.handoff_at&.to_fs(:long) || "-" %></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= conversation.status&.name %></td><td><%= link_to "Open", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td></tr>
+        <tr><td><%= conversation.instagram_contact&.display_name %></td><td><%= conversation.instagram_contact&.username %></td><td class="max-sm:hidden"><%= conversation.instagram_contact&.phone_number.presence || "-" %></td><td class="max-sm:hidden"><%= conversation.instagram_contact&.city.presence || "-" %></td><td><%= conversation.handoff_at&.to_fs(:long) || "-" %></td><td><%= conversation.last_message_at&.to_fs(:long) || "-" %></td><td><%= conversation.status&.name %></td><td><%= link_to "Open", admin_instagram_conversation_path(conversation), class: button_class(:secondary) %></td></tr>
       <% end %>
     </tbody></table>
   <% else %>

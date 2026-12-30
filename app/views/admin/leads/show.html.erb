@@ -23,10 +23,10 @@
   <%= render "shared/ui/card" do %>
     <h3>Customer</h3>
     <p><strong>Name:</strong> <%= link_to @contact.display_name, admin_instagram_conversation_path(@conversation) %></p>
-    <p><strong>Phone:</strong> <%= sourced(@contact, :phone_number) || "-" %></p>
-    <p><strong>City:</strong> <%= sourced(@contact, :city) || "-" %></p>
-    <p><strong>Address:</strong> <%= sourced(@contact, :address) || "-" %></p>
-    <p><strong>Language:</strong> <%= sourced(@contact, :language, @contact.language&.humanize) || "-" %></p>
+    <p><strong>Phone:</strong> <%= @contact.phone_number.presence || "-" %> <%= detail_source_note(@contact, :phone_number) %></p>
+    <p><strong>City:</strong> <%= @contact.city.presence || "-" %> <%= detail_source_note(@contact, :city) %></p>
+    <p><strong>Address:</strong> <%= @contact.address.presence || "-" %> <%= detail_source_note(@contact, :address) %></p>
+    <p><strong>Language:</strong> <%= @contact.language&.humanize || "-" %></p>
     <p><%= link_to "Edit customer", edit_admin_customer_path(@contact), class: button_class(:ghost) %></p>
   <% end %>
 </div>

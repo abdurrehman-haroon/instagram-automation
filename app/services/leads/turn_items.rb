@@ -345,7 +345,6 @@ module Leads
     def copy_item(item)
       lead.customer_items.create!(
         item.slice(:source, :order_type, :name, :url, :media_id, :price, :currency, :description, :variant).merge(
-          details_by: item.details_by.except("quantity"),
           instagram_contact: contact, instagram_conversation: conversation, first_message: batch.latest_message,
           number: lead.next_item_number
         )

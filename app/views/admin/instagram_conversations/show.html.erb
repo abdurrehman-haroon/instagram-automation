@@ -61,18 +61,18 @@
       <%= render "shared/ui/field", label: "Name" do %>
         <%= f.text_field :name, class: "ui-input", placeholder: "Customer name" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Phone", source: detail_source_tag(@instagram_conversation.instagram_contact, :phone_number) do %>
+      <%= render "shared/ui/field", label: "Phone" do %>
         <%= f.text_field :phone_number, class: "ui-input", placeholder: "Phone number" %>
       <% end %>
-      <%= render "shared/ui/field", label: "City", source: detail_source_tag(@instagram_conversation.instagram_contact, :city) do %>
+      <%= render "shared/ui/field", label: "City" do %>
         <%= f.text_field :city, class: "ui-input", placeholder: "City" %>
       <% end %>
     </div>
     <div class="mb-6 grid gap-6 *:mb-0 lg:grid-cols-2">
-      <%= render "shared/ui/field", label: "Delivery address", source: detail_source_tag(@instagram_conversation.instagram_contact, :address) do %>
+      <%= render "shared/ui/field", label: "Delivery address" do %>
         <%= f.text_area :address, rows: 2, class: "ui-input min-h-24", placeholder: "Full delivery address" %>
       <% end %>
-      <%= render "shared/ui/field", label: "Language", source: detail_source_tag(@instagram_conversation.instagram_contact, :language) do %>
+      <%= render "shared/ui/field", label: "Language" do %>
         <%= f.select :language, InstagramContact::LANGUAGES.map { |language| [ language.humanize, language ] }, { include_blank: "Unknown" }, class: "ui-input" %>
       <% end %>
     </div>

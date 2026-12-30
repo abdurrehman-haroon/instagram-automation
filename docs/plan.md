@@ -176,7 +176,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 **Done, not deployed yet (2026-12-30):**
 
-- Every customer and item detail shows who added it, "Bot" or "Team", and a number the team adds moves the open lead to contactable (README, Details added by the team).
+- The Customer box says who added the phone, city and address, the bot or the team, and a number the team adds moves the open lead to contactable (README, Details added by the team).
 
 **To decide with the owner:**
 

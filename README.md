@@ -86,17 +86,9 @@ Items from the customer's past visits are listed for the AI after this visit's i
 
 #### Details added by the team
 
-The team can type in a customer's phone, city, address or language, and an item's name, size, quantity or price. Each one is shown with a small tag, wherever it appears (`DetailSources`, `details_by`):
+The team can type in a customer's phone, city and address on the dashboard. The Customer box on the lead and chat pages says in small grey words who added each one: "from chat" (the bot) or "added by team" (`InstagramContact#details_by`). It follows the last change, and is blank for details saved before 2026-12-30.
 
-| Tag | Meaning |
-|---|---|
-| **Bot** | The bot got it from the chat |
-| **Team** | The team typed it in on the dashboard |
-| No tag | It was saved before 2026-12-30, when nobody noted it yet |
-
-The tag follows the last change: when the customer sends a new number, it is the bot's again. The team's order email also says which details the team entered.
-
-Details added by the team count as given (`InstagramContact#save_from_team`): the open lead moves to contactable when it gets a number, a refusal of that detail is forgotten, and the bot doesn't ask for it. The lead isn't ready until the customer has been shown the order. A closed lead stays as it is.
+What the team adds counts as given (`InstagramContact#save_from_team`): the open lead moves to contactable when it gets a number, a refusal of that detail is forgotten, and the bot doesn't ask for it. The lead isn't ready until the customer has been shown the order. A closed lead stays as it is.
 
 ### Follow-ups
 

@@ -9,7 +9,6 @@ module Admin
 
     def create
       @item = @lead.customer_items.new(item_params.merge(instagram_contact: @lead.instagram_contact, instagram_conversation: @lead.instagram_conversation))
-      @item.details_from = "team"
       if @item.save
         redirect_to admin_lead_path(@lead), notice: "Item added."
       else
@@ -21,7 +20,6 @@ module Admin
     end
 
     def update
-      @item.details_from = "team"
       if @item.update(item_params)
         redirect_to admin_lead_path(@lead), notice: "Item saved."
       else

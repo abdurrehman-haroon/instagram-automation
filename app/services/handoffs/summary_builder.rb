@@ -27,7 +27,6 @@ module Handoffs
         "handoff_reason" => conversation_handoff_reason,
         "latest_customer_message" => latest_customer_message,
         "collected_info" => collected_info,
-        "added_by_team" => added_by_team,
         "missing_info" => missing_info,
         "refused_info" => refused_info,
         "recent_messages" => recent_messages
@@ -74,7 +73,7 @@ module Handoffs
         {
           "number" => item.number, "name" => item.label, "status" => item.status, "source" => item.source,
           "order_type" => item.order_type, "price" => item.price_text, "vat" => (format("£%.2f", item.vat) if item.vat),
-          "variant" => item.variant, "quantity" => item.quantity, "url" => item.url, "needs_link" => (true if item.needs_link?), "from_team" => item_details_from_team(item), "media_id" => item.media_id, "description" => item.description
+          "variant" => item.variant, "quantity" => item.quantity, "url" => item.url, "needs_link" => (true if item.needs_link?), "media_id" => item.media_id, "description" => item.description
         }.compact
       end
     end
@@ -111,17 +110,6 @@ module Handoffs
         "city" => contact&.city.presence,
         "address" => contact&.address.presence
       }.compact.except(*conversation&.refused)
-    end
-
-    # Which of the details the team typed in on the dashboard. The bot got the others from the chat.
-    def added_by_team
-      contact = conversation.instagram_contact
-      collected_info.keys.select { |name| contact.detail_source(Lead::DETAILS[name]) == "team" }
-    end
-
-    def item_details_from_team(item)
-      { "name" => :name, "size or colour" => :variant, "quantity" => :quantity, "price" => :price }
-        .select { |_label, field| item.detail_source(field) == "team" }.keys.presence
     end
 
     def missing_info

@@ -13,7 +13,7 @@
             <div class="min-w-0">
               <p class="truncate font-medium"><%= contact.display_name %></p>
               <p class="truncate text-sm text-ink-600"><%= lead.customer_items.select(&:wants?).map(&:label).to_sentence.presence || "No item picked" %></p>
-              <p class="truncate text-xs text-ink-400"><%= detail_line(sourced(contact, :phone_number), sourced(contact, :city)) || "No details saved" %></p>
+              <p class="truncate text-xs text-ink-400"><%= [ contact.phone_number, contact.city ].compact_blank.join(" · ").presence || "No details saved" %></p>
             </div>
             <span class="shrink-0 text-xs text-ink-400"><%= time_ago_in_words(lead.ready_at || lead.updated_at) %> ago</span>
           <% end %>

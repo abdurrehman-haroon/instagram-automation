@@ -1,8 +1,5 @@
 class InstagramContact < ApplicationRecord
   include HasExternalLogPayload
-  include DetailSources
-  self.sourced_details = %w[phone_number city address language]
-
   UpsertResult = Struct.new(:contact, :created, :missing_name, keyword_init: true) do
     def sync_profile?
       created || missing_name
@@ -24,6 +21,8 @@ class InstagramContact < ApplicationRecord
 
   # A form sends line breaks as \r\n, which would make an untouched address look edited.
   normalizes :address, with: ->(address) { address.gsub("\r\n", "\n").strip }
+
+  before_save :note_who_added_details
 
   validates :ig_scoped_user_id, presence: true, uniqueness: true
 
@@ -74,9 +73,14 @@ class InstagramContact < ApplicationRecord
     end
   end
 
+  # "team" when they typed this detail in on the dashboard, "bot" when it came from the chat, nil when it isn't known.
+  def detail_source(field)
+    details_by[field.to_s]
+  end
+
   # Saves what the team entered on the dashboard, and moves the open lead forward with it. False when it isn't valid.
   def save_from_team(attributes)
-    self.details_from = "team"
+    @saved_by_team = true
     assign_attributes(attributes.transform_values { |value| value.to_s.strip.presence })
     self.details_updated_at = Time.current
     transaction do
@@ -86,6 +90,8 @@ class InstagramContact < ApplicationRecord
       leads.open.each { |lead| lead.take_team_details!(given) }
       true
     end
+  ensure
+    @saved_by_team = false
   end
 
   def self.upsert_from_instagram_identity!(ig_scoped_user_id:, username: nil, name: nil, seen_at: nil, payload: {})
@@ -101,5 +107,16 @@ class InstagramContact < ApplicationRecord
     contact.save!
 
     UpsertResult.new(contact: contact, created: created, missing_name: contact.name.blank?)
+  end
+
+  private
+
+  # Only the ones that really changed: a form sends every field, also the untouched ones.
+  def note_who_added_details
+    changed = Lead::DETAILS.values.map(&:to_s).select { |field| will_save_change_to_attribute?(field) }
+    return if changed.empty?
+
+    given = changed.select { |field| self[field].present? }
+    self.details_by = details_by.except(*changed).merge(given.index_with(@saved_by_team ? "team" : "bot"))
   end
 end

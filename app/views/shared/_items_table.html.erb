@@ -9,20 +9,20 @@
           <tr>
             <td class="text-ink-400"><%= item.number %></td>
             <td class="min-w-48">
-              <p class="font-medium"><%= item.name.present? ? sourced(item, :name, item.label.truncate(90)) : item.label.truncate(90) %></p>
+              <p class="font-medium"><%= item.label.truncate(90) %></p>
               <% if item.url.present? %><%= link_to "Open link ↗", item.url, target: "_blank", rel: "noopener", class: "text-xs font-medium text-brand-600 hover:underline" %><% end %>
               <% if item.needs_link? %><p class="text-xs font-medium text-brand-600">Link missing</p><% end %>
               <% if item.description.present? %><p class="text-xs text-ink-600">Photo: <%= item.description %></p><% end %>
             </td>
             <td><%= item_status_badge(item.status) %></td>
             <td class="whitespace-nowrap">
-              <%= sourced(item, :price, item.price_text) || "–" %>
+              <%= item.price_text || "–" %>
               <% if item.vat %><p class="text-xs text-ink-600">incl. £<%= format("%.2f", item.vat) %> UK VAT</p><% end %>
             </td>
             <td class="whitespace-nowrap text-ink-600"><%= order_type_label(item.order_type) %></td>
             <td class="text-ink-600 max-sm:hidden"><%= item.source.humanize %></td>
-            <td class="text-ink-600"><%= sourced(item, :variant) || "–" %></td>
-            <td class="whitespace-nowrap tabular-nums"><%= sourced(item, :quantity) %></td>
+            <td class="text-ink-600"><%= item.variant.presence || "–" %></td>
+            <td class="tabular-nums"><%= item.quantity %></td>
             <% if actions %><td><div class="flex justify-end gap-2"><%= yield item %></div></td><% end %>
           </tr>
         <% end %>

@@ -111,13 +111,6 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
 
     patch lead_item_path(@lead, @item), params: { customer_item: { variant: "grey", price: "40" } }
     assert_equal [ "grey", BigDecimal("40") ], [ @item.reload.variant, @item.price ]
-    assert_equal %w[bot team team], %i[name variant price].map { |field| @item.detail_source(field) }
-
-    [ lead_path(@lead), leads_path, admin_lead_path(@lead) ].each do |path|
-      sign_in_account if path.start_with?("/admin")
-      get path
-      assert_select ".ui-source", { text: "Team", minimum: 2 }, path
-    end
   end
 
   test "the team can take a chat over, hand it back and end the visit" do
@@ -169,12 +162,9 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
 
     get conversation_path(@conversation)
     assert_includes response.body, "03000000000"
-    assert_select "dd .ui-source", text: "Team", count: 2
-    assert_select "dd .ui-source", text: "Bot", count: 1
+    assert_select "dd span", text: "added by team", count: 2
+    assert_select "dd span", text: "from chat", count: 1
     assert_includes response.body, "Wool Scarf"
-
-    get conversations_path
-    assert_select ".ui-source", text: "Team"
   end
 
   test "leads list what to order, ready first, and items are marked ordered from it" do

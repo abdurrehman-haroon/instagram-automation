@@ -48,9 +48,9 @@
       </div>
       <dl class="divide-y divide-ink-100">
         <%= render "shared/ui/detail", label: "Name", value: @contact.display_name %>
-        <%= render "shared/ui/detail", label: "Phone", value: @contact.phone_number, source: detail_source_tag(@contact, :phone_number) %>
-        <%= render "shared/ui/detail", label: "City", value: @contact.city, source: detail_source_tag(@contact, :city) %>
-        <%= render "shared/ui/detail", label: "Address", value: @contact.address, source: detail_source_tag(@contact, :address) %>
+        <%= render "shared/ui/detail", label: "Phone", value: @contact.phone_number, note: detail_source_note(@contact, :phone_number) %>
+        <%= render "shared/ui/detail", label: "City", value: @contact.city, note: detail_source_note(@contact, :city) %>
+        <%= render "shared/ui/detail", label: "Address", value: @contact.address, note: detail_source_note(@contact, :address) %>
       </dl>
     </section>
   </div>
