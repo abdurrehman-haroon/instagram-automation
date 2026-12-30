@@ -540,7 +540,7 @@ CREATE TABLE public.instagram_contacts (
     details_updated_at timestamp(6) without time zone,
     kind character varying,
     maybe_personal_at timestamp(6) without time zone,
-    CONSTRAINT instagram_contacts_kind CHECK (((kind)::text = ANY ((ARRAY['customer'::character varying, 'personal'::character varying])::text[])))
+    CONSTRAINT instagram_contacts_kind CHECK (((kind)::text = ANY ((ARRAY['customer'::character varying, 'personal'::character varying, 'test'::character varying])::text[])))
 );
 
 
@@ -1778,6 +1778,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261230180000'),
 ('20261230160000'),
 ('20261230120000'),
 ('20261229160000'),

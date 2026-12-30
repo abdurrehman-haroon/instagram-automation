@@ -52,6 +52,15 @@ module Dms
       assert_not personal?("hello", { "topic" => "personal" })
     end
 
+    test "a test chat is answered like a customer's" do
+      @contact.mark_test!
+
+      turn("kal ghar aa rahe ho?", "topic" => "personal")
+
+      assert_equal 1, bot_replies.count
+      assert @contact.reload.test?
+    end
+
     test "the bot never calls the AI or writes in a chat marked personal" do
       @contact.mark_personal!
       message = create_dm!(@conversation, :customer, "price?")

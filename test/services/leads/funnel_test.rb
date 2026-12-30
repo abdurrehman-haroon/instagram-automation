@@ -40,8 +40,9 @@ module Leads
       assert_equal 0, funnel.steps.last.quiet
     end
 
-    test "personal chats, and those that look personal, aren't counted" do
+    test "personal and test chats, and those that look personal, aren't counted" do
       customer!
+      customer!(stage: "ready", item: "wants", order_confirmed_at: Time.current).instagram_contact.mark_test!
       customer!(stage: "interested", item: "wants").instagram_contact.mark_personal!
       customer!.instagram_contact.update!(maybe_personal_at: Time.current)
 

@@ -1,7 +1,7 @@
 module Leads
   # How far customers got in the last days, one count per step. A customer counts once, at the furthest they came, so
   # each step also has everyone from the steps after it.
-  # The owner's personal chats are left out.
+  # Personal and test chats are left out.
   class Funnel
     PERIODS = [ 7, 30, 90 ].freeze
     STEPS = {

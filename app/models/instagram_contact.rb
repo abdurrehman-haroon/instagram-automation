@@ -16,12 +16,13 @@ class InstagramContact < ApplicationRecord
   validates :language, inclusion: { in: LANGUAGES }, allow_nil: true
 
   # What the team said this person is. Blank until they say.
-  KINDS = %w[customer personal].freeze
+  KINDS = %w[customer personal test].freeze
   validates :kind, inclusion: { in: KINDS }, allow_nil: true
 
   validates :ig_scoped_user_id, presence: true, uniqueness: true
 
   scope :personal, -> { where(kind: "personal") }
+  scope :test, -> { where(kind: "test") }
   # Looks like a friend of the owner, but the team hasn't said yet.
   scope :maybe_personal, -> { where(kind: nil).where.not(maybe_personal_at: nil) }
   # Everyone else: the people the numbers and leads are about.
@@ -38,6 +39,10 @@ class InstagramContact < ApplicationRecord
     kind == "personal"
   end
 
+  def test?
+    kind == "test"
+  end
+
   def maybe_personal?
     kind.nil? && maybe_personal_at.present?
   end
@@ -48,6 +53,11 @@ class InstagramContact < ApplicationRecord
       update!(kind: "personal", maybe_personal_at: nil)
       instagram_conversations.select(&:handoff_active?).each(&:resolve_handoff!)
     end
+  end
+
+  # Someone on the team trying the bot: it answers them as usual, but they are left out of the numbers.
+  def mark_test!
+    update!(kind: "test", maybe_personal_at: nil)
   end
 
   # The bot answers what they write from now on, not what they wrote while it was quiet.

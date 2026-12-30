@@ -168,7 +168,11 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 **Done and deployed (2026-12-30, commit `7a308a0`):**
 
-- Personal chats: marked by the team or noticed by the bot, which then stays quiet. They aren't counted (README, Personal chats).
+- Personal chats: marked by the team or noticed by the bot, which then stays quiet. They aren't counted (README, Personal and test chats).
+
+**Done, not deployed yet (2026-12-30):**
+
+- A "Test" mark for the team's own chats: answered, but not counted. Needs the migration.
 
 **To decide with the owner:**
 

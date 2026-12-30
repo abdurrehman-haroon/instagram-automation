@@ -2,6 +2,7 @@
 <% content_for :page_title, contact.display_name %>
 <% content_for :page_description, if contact.personal? then "A personal chat. The bot never writes here, and it isn't counted."
   elsif contact.maybe_personal? then "This may be a friend, so the bot only answers questions about items and orders."
+  elsif contact.test? && !@conversation.handoff_active? then "A test chat. The bot answers it, but it isn't counted."
   elsif @conversation.handoff_active? then "You have this chat. The bot stays quiet."
   else "The bot is answering this chat."
   end %>
@@ -15,7 +16,12 @@
       <%= button_to "Take over", take_over_conversation_path(@conversation), method: :patch, class: button_class(:primary) %>
     <% end %>
     <%= button_to "End visit", end_visit_conversation_path(@conversation), method: :post, class: button_class(:danger), form: { data: { turbo_confirm: "Close this visit's lead and start the bot fresh? Items, details and the summary are kept." } } %>
-    <%= button_to "Personal", mark_personal_conversation_path(@conversation), method: :patch, class: button_class(:secondary), title: "A friend or relative: the bot stops writing here" unless contact.maybe_personal? %>
+    <% if contact.test? %>
+      <%= button_to "This is a customer", mark_customer_conversation_path(@conversation), method: :patch, class: button_class(:secondary) %>
+    <% else %>
+      <%= button_to "Personal", mark_personal_conversation_path(@conversation), method: :patch, class: button_class(:secondary), title: "A friend or relative: the bot stops writing here" unless contact.maybe_personal? %>
+      <%= button_to "Test", mark_test_conversation_path(@conversation), method: :patch, class: button_class(:secondary), title: "Your own test: the bot answers, but the chat isn't counted" %>
+    <% end %>
   <% end %>
 <% end %>
 

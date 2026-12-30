@@ -28,11 +28,12 @@ module ApplicationHelper
     "ui-badge ui-badge-#{BADGE_TONES.include?(tone) ? tone : :default}"
   end
 
-  # Who has a chat: the bot, the team, or nobody because it is personal.
+  # Who has a chat: the bot, the team, or nobody because it is personal. Test chats say so.
   def chat_owner_badge(conversation)
     contact = conversation.instagram_contact
     tone, text = if contact.personal? then [ :info, "Personal" ]
     elsif contact.maybe_personal? then [ :warning, "Personal?" ]
+    elsif contact.test? then [ :info, "Test" ]
     elsif conversation.handoff_active? then [ :warning, "With you" ]
     else [ :muted, "Bot" ]
     end

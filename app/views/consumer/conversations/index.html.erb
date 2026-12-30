@@ -1,17 +1,23 @@
 <% content_for :page_title, "Chats" %>
-<% content_for :page_description, params[:personal] == "1" ? "Friends and family. The bot doesn't write to them, and they aren't counted." : "Every customer chat. The bot answers unless you take a chat over." %>
+<% tab = if params[:personal] == "1" then :personal
+  elsif params[:test] == "1" then :test
+  elsif params[:handoff] == "1" then :handoff
+  else :customers
+  end %>
+<% content_for :page_description, { personal: "Friends and family. The bot doesn't write to them, and they aren't counted.",
+  test: "Your own tests. The bot answers them, but they aren't counted." }.fetch(tab, "Every customer chat. The bot answers unless you take a chat over.") %>
 
 <div class="mb-4 flex flex-wrap items-center gap-3">
   <div class="inline-flex rounded-lg bg-white p-1 ring-1 ring-ink-200">
-    <% tab = params[:personal] == "1" ? :personal : (params[:handoff] == "1" ? :handoff : :customers) %>
-    <% [ [ :customers, "Customers", {} ], [ :handoff, "With you", { handoff: 1 } ], [ :personal, "Personal", { personal: 1 } ] ].each do |name, label, filter| %>
+    <% [ [ :customers, "Customers", {} ], [ :handoff, "With you", { handoff: 1 } ], [ :personal, "Personal", { personal: 1 } ], [ :test, "Tests", { test: 1 } ] ].each do |name, label, filter| %>
       <%= link_to label, conversations_path(q: params[:q], **filter), "aria-current": ("true" if tab == name),
-        class: "rounded-md px-3 py-1.5 text-sm font-medium #{tab == name ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" %>
+        class: "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium max-sm:px-2 max-sm:text-xs #{tab == name ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900"}" %>
     <% end %>
   </div>
   <%= form_with url: conversations_path, method: :get, local: true, class: "flex min-w-64 flex-1 gap-2 sm:max-w-sm" do %>
     <%= hidden_field_tag :handoff, params[:handoff] if params[:handoff] == "1" %>
-    <%= hidden_field_tag :personal, 1 if params[:personal] == "1" %>
+    <%= hidden_field_tag :personal, 1 if tab == :personal %>
+    <%= hidden_field_tag :test, 1 if tab == :test %>
     <%= search_field_tag :q, params[:q], placeholder: "Search name, username, phone or city", class: "ui-input" %>
   <% end %>
 </div>
@@ -40,5 +46,5 @@
     </ul>
   </div>
 <% else %>
-  <%= render "shared/ui/empty_state", title: (params[:personal] == "1" ? "No personal chats" : "No chats found") %>
+  <%= render "shared/ui/empty_state", title: { personal: "No personal chats", test: "No test chats" }.fetch(tab, "No chats found") %>
 <% end %>

@@ -64,6 +64,26 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{lead_path(@lead)}']"
   end
 
+  test "a test chat is listed under Tests, and nowhere customers are" do
+    patch mark_test_conversation_path(@conversation)
+    follow_redirect!
+    assert_includes response.body, "A test chat"
+
+    chat = "a[href='#{conversation_path(@conversation)}']"
+    [ conversations_path, conversations_path(personal: 1) ].each do |path|
+      get path
+      assert_select chat, 0, path
+    end
+    get leads_path
+    assert_select "a[href='#{lead_path(@lead)}']", 0
+    get conversations_path(test: 1)
+    assert_select chat, 1
+
+    sign_in_account(admin_user)
+    get admin_instagram_conversation_path(@conversation)
+    assert_select "span.ui-badge", "Test"
+  end
+
   test "a chat shows its newest message at the bottom" do
     create_dm!(@conversation, "customer", "The first message", at: 2.hours.ago)
     create_dm!(@conversation, "human", "The newest message", at: 1.hour.ago)

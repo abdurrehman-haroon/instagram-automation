@@ -1,12 +1,14 @@
 module Consumer
   # Read a chat, take it over from the bot and hand it back, and correct what the AI remembers.
   class ConversationsController < ApplicationController
-    before_action :set_conversation, only: %i[show take_over hand_back end_visit mark_personal mark_customer update_summary]
+    before_action :set_conversation, only: %i[show take_over hand_back end_visit mark_personal mark_test mark_customer update_summary]
 
     def index
       @conversations = InstagramConversation.with_customer.order(last_message_at: :desc)
       @conversations = if params[:personal] == "1"
-        @conversations.where.not(instagram_contact_id: InstagramContact.shoppers.select(:id))
+        @conversations.where(instagram_contact_id: InstagramContact.personal.or(InstagramContact.maybe_personal).select(:id))
+      elsif params[:test] == "1"
+        @conversations.where(instagram_contact_id: InstagramContact.test.select(:id))
       else
         @conversations.from_shoppers
       end
@@ -44,6 +46,11 @@ module Consumer
     def mark_personal
       @conversation.instagram_contact.mark_personal!
       redirect_back_or_to conversation_path(@conversation), notice: "Marked as personal. The bot won't write in this chat, and it isn't counted."
+    end
+
+    def mark_test
+      @conversation.instagram_contact.mark_test!
+      redirect_back_or_to conversation_path(@conversation), notice: "Marked as a test. The bot still answers, and the chat isn't counted."
     end
 
     def mark_customer

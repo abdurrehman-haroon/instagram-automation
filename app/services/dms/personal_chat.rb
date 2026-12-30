@@ -14,7 +14,7 @@ module Dms
 
     def call
       contact = conversation.instagram_contact
-      return false if contact.kind == "customer" || about_shopping? || conversation.leads.exists?
+      return false if contact.kind.present? || about_shopping? || conversation.leads.exists?
       return true if facts["topic"] == "personal"
 
       # The owner has only shared reels here: a reaction or small talk is personal too, but a question may be a customer's.

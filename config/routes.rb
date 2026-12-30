@@ -46,6 +46,7 @@ Rails.application.routes.draw do
       patch :hand_back, on: :member
       post :end_visit, on: :member
       patch :mark_personal, on: :member
+      patch :mark_test, on: :member
       patch :mark_customer, on: :member
       patch :update_summary, on: :member
     end
