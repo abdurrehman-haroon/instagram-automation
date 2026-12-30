@@ -1,7 +1,7 @@
 module Leads
   # How far customers got in the last days, one count per step. A customer counts once, at the furthest they came, so
   # each step also has everyone from the steps after it.
-  # Personal and test chats are left out.
+  # Personal and test chats are left out, and so are customers who only asked about an order they placed before.
   class Funnel
     PERIODS = [ 7, 30, 90 ].freeze
     STEPS = {
@@ -44,6 +44,12 @@ module Leads
       steps.sum(&:quiet)
     end
 
+    # Customers who only wrote about an order they placed before, so they aren't on their way to a new one. Those who also
+    # asked about an item in this period are counted in the steps instead.
+    def existing_customers
+      existing.size
+    end
+
     def percent(count)
       total = reached[:messaged].size
       total.zero? ? 0 : (count * 100.0 / total).round
@@ -73,16 +79,33 @@ module Leads
 
     # The chats, one per customer, that got to this step.
     def customers_at(step)
-      leads = Lead.from_shoppers.where(created_at: since..)
       scope = case step
-      when :messaged then InstagramMessage.from_shoppers.inbound_scope.customer_scope.since(since)
+      when :messaged then return messaged - existing
       when :asked then leads.joins(:customer_items)
-      when :wanted then leads.where(stage: %w[interested contactable ready]).joins(:customer_items)
-      when :number then leads.where(stage: %w[contactable ready])
+      when :wanted then leads.where.not(wanted_at: nil)
+      # The number may have been saved later, by the team or after the lead was closed.
+      when :number then leads.where(stage: %w[contactable ready]).or(leads.where.not(wanted_at: nil).where(instagram_contact_id: with_number))
       when :shown then leads.where.not(order_shown_at: nil).or(leads.where(stage: "ready"))
-      when :confirmed then leads.where.not(order_confirmed_at: nil)
+      # They said yes to the bot, or agreed it with the team, who marked the item ordered.
+      when :confirmed then leads.where.not(order_confirmed_at: nil).or(leads.where(id: CustomerItem.where(status: "ordered").select(:lead_id)))
       end
       scope.distinct.pluck(:instagram_conversation_id)
+    end
+
+    def leads
+      Lead.from_shoppers.where(created_at: since..)
+    end
+
+    def with_number
+      InstagramContact.where.not(phone_number: [ nil, "" ]).select(:id)
+    end
+
+    def messaged
+      @messaged ||= InstagramMessage.from_shoppers.inbound_scope.customer_scope.since(since).distinct.pluck(:instagram_conversation_id)
+    end
+
+    def existing
+      @existing ||= InstagramConversation.where(id: messaged, asked_about_order_at: since..).where.not(id: leads.select(:instagram_conversation_id)).ids
     end
   end
 end

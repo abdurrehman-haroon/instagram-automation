@@ -222,6 +222,21 @@ module Leads
       assert_equal [ "Beanie", "wants", 1 ], [ copy.name, copy.status, copy.number ]
     end
 
+    test "a link alone is wanted for the bot, but the time they said so is saved only once they do" do
+      create_dm!(@conversation, :customer, "https://www.example.co.uk/scarf", payload: { "external_product_links" => [ "https://www.example.co.uk/scarf" ] })
+      lead = turn_items.record!(facts: facts("wants_to_buy" => "yes", "wants_items" => [ 1 ]), phone_given: false)
+      assert_equal "wants", lead.customer_items.sole.status
+      assert_nil lead.wanted_at
+
+      mark_answered
+      create_dm!(@conversation, :customer, "how much is delivery?")
+      assert_nil turn_items.record!(facts: facts, phone_given: false).wanted_at
+
+      mark_answered
+      create_dm!(@conversation, :customer, "ok I want it")
+      assert turn_items.record!(facts: facts("wants_to_buy" => "yes"), phone_given: false).wanted_at
+    end
+
     test "a past item comes back only when the customer's words point to it" do
       lead_with_items("Beanie").close!
       create_dm!(@conversation, :customer, "House 1, Street 2, Model Town")

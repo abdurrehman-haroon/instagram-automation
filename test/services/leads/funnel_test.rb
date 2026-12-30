@@ -5,7 +5,7 @@ module Leads
     test "counts each customer once, at the furthest step they reached, and finds where most stopped" do
       2.times { customer! }
       customer!(stage: "browsing", item: "asked")
-      customer!(stage: "interested", item: "wants")
+      customer!(stage: "interested", item: "wants", wanted_at: Time.current)
       # Confirmed without giving a number, and in two visits.
       twice = customer!(stage: "ready", item: "wants", order_confirmed_at: Time.current)
       twice.open_lead.close!
@@ -47,6 +47,34 @@ module Leads
       customer!.instagram_contact.update!(maybe_personal_at: Time.current)
 
       assert_equal [ 1, 0, 0, 0, 0, 0 ], Funnel.new.steps.map(&:count)
+    end
+
+    test "a link alone isn't wanting it, and a number saved later counts on a closed lead" do
+      customer!(stage: "interested", item: "wants")
+      later = customer!(stage: "interested", item: "wants", wanted_at: Time.current)
+      later.open_lead.close!
+      later.instagram_contact.save_from_team(phone_number: "03000000000")
+
+      assert_equal [ 2, 2, 1, 1, 0, 0 ], Funnel.new.steps.map(&:count)
+    end
+
+    test "an item the team marked ordered is a confirmed order" do
+      customer!(at: 3.days.ago, stage: "interested", item: "ordered", wanted_at: 3.days.ago)
+      funnel = Funnel.new
+
+      assert_equal [ 1, 1, 1, 1, 1, 1 ], funnel.steps.map(&:count)
+      assert_equal 0, funnel.gone_quiet
+    end
+
+    test "customers who only asked about an earlier order are counted apart, unless they want something new" do
+      customer!
+      customer!.update!(asked_about_order_at: Time.current)
+      customer!(stage: "browsing", item: "asked").update!(asked_about_order_at: Time.current)
+      customer!.tap { |chat| chat.update!(asked_about_order_at: Time.current) }.instagram_contact.mark_test!
+
+      funnel = Funnel.new
+      assert_equal [ 2, 1, 0, 0, 0, 0 ], funnel.steps.map(&:count)
+      assert_equal 1, funnel.existing_customers
     end
 
     test "with no customers there is no drop" do

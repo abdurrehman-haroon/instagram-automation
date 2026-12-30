@@ -6,6 +6,9 @@
       <% if funnel.any? %>
         <p class="mt-1 text-sm text-ink-600"><%= funnel.steps.last.count %> of <%= pluralize(funnel.steps.first.count, "customer") %> confirmed an order (<%= funnel.steps.last.percent %>%).</p>
       <% end %>
+      <% if (existing = funnel.existing_customers).positive? %>
+        <p class="mt-1 text-sm text-ink-600">Not in the chart: <%= pluralize(existing, "existing customer") %> who only asked about an order they already placed.</p>
+      <% end %>
     </div>
     <div class="flex gap-1" role="group" aria-label="Period">
       <% Leads::Funnel::PERIODS.each do |days| %>
@@ -64,7 +67,7 @@
               </div>
             </li>
           <% end %>
-          <% [ [ "Confirmed", confirmed.count, "bg-emerald-700", "said yes to their order" ],
+          <% [ [ "Confirmed", confirmed.count, "bg-emerald-700", "said yes, or your team marked it ordered" ],
                [ "Gone quiet", funnel.gone_quiet, "bg-red-700", "no order, and no message for over a day" ] ].each do |label, count, color, note| %>
             <li>
               <p class="flex h-14 items-start justify-center px-2 text-xs font-semibold uppercase leading-tight tracking-wide">
@@ -89,6 +92,6 @@
       </div>
     </div>
   <% else %>
-    <p class="text-sm text-ink-600">No customer messages in the last <%= funnel.days %> days.</p>
+    <p class="text-sm text-ink-600">No new customers in the last <%= funnel.days %> days.</p>
   <% end %>
 </section>

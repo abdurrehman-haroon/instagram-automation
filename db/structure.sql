@@ -593,6 +593,7 @@ CREATE TABLE public.instagram_conversations (
     ask_counts jsonb DEFAULT '{}'::jsonb NOT NULL,
     last_asked character varying,
     inappropriate_quiet boolean DEFAULT false NOT NULL,
+    asked_about_order_at timestamp(6) without time zone,
     CONSTRAINT instagram_conversations_last_asked CHECK (((last_asked)::text = ANY ((ARRAY['product'::character varying, 'more_items'::character varying, 'phone'::character varying, 'city'::character varying, 'address'::character varying, 'confirm'::character varying])::text[]))),
     CONSTRAINT instagram_conversations_stage CHECK (((stage)::text = ANY ((ARRAY['new_or_unclear'::character varying, 'needs_product_reference'::character varying, 'needs_buyer_intent'::character varying, 'needs_phone'::character varying, 'needs_city'::character varying, 'needs_address'::character varying, 'has_product_reference'::character varying, 'ready_for_human'::character varying, 'soft_closed'::character varying])::text[])))
 );
@@ -683,6 +684,7 @@ CREATE TABLE public.leads (
     confirmed_details character varying[] DEFAULT '{}'::character varying[] NOT NULL,
     order_confirmed_at timestamp(6) without time zone,
     order_shown_at timestamp(6) without time zone,
+    wanted_at timestamp(6) without time zone,
     CONSTRAINT leads_stage CHECK (((stage)::text = ANY ((ARRAY['browsing'::character varying, 'interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
 );
 
@@ -1779,6 +1781,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261230220000'),
 ('20261230200000'),
 ('20261230180000'),
 ('20261230160000'),

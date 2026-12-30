@@ -139,12 +139,21 @@ module Leads
       save_sizes!(facts, items, created)
       save_quantities!(facts, items, created)
       lead.customer_items.reset
+      lead.update!(wanted_at: Time.current) if lead.wanted_at.nil? && said_they_want_it?(facts, phone_given)
       lead
     end
 
     private
 
     attr_reader :batch, :conversation, :link_prices
+
+    # A link on its own is treated as wanting the item, so the bot can go on, but it isn't them saying so. The home page
+    # counts only those who said it.
+    def said_they_want_it?(facts, phone_given)
+      return false unless phone_given || facts["wants_to_buy"] == "yes" || facts["wants_items"].present?
+
+      lead.customer_items.any?(&:wants?) && customer_words.gsub(%r{https?://\S+}, "").match?(/\S/)
+    end
 
     # "Add this too", but not "can you add this?" or "don't add it".
     def add_asked?

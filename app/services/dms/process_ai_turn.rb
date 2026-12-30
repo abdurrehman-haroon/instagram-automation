@@ -300,6 +300,7 @@ module Dms
       lead&.raise_stage!(lead_stage)
       before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
       conversation.update!(new_state.slice(*InstagramConversation::CHAT_STATE_COLUMNS))
+      conversation.update!(asked_about_order_at: Time.current) if facts["existing_order"]
       conversation.apply_workflow_status!
       route_to_human!(batch: batch, reason: Dms::PersonRequest::REASON) if facts["wants_human"]
       route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]

@@ -546,6 +546,7 @@ module Dms
 
       conversation.reload
       assert conversation.handoff_active?
+      assert conversation.asked_about_order_at
       assert_equal Dms::OrderStatusReply::REPLIES["roman_urdu"], conversation.instagram_messages.outbound_scope.last.content.split("\n\n").first
       assert_nil conversation.open_lead
       assert_no_enqueued_jobs(only: Instagram::FollowUpJob)
