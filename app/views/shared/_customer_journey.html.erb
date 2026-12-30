@@ -1,4 +1,4 @@
-<%# How far customers got, as a funnel, and where most of them stopped. Local: funnel (Leads::Funnel). %>
+<%# How far customers got, from left to right, and where they stopped. Local: funnel (Leads::Funnel). %>
 <section class="ui-card mb-6" id="journey">
   <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
     <div>
@@ -15,31 +15,79 @@
     </div>
   </div>
   <% if funnel.any? %>
-    <ol class="mx-auto max-w-4xl space-y-0.5">
-      <% funnel.steps.each_with_index do |step, index| %>
-        <% following = funnel.steps[index + 1] || step %>
-        <% top, bottom = [ step, following ].map { |row| [ row.percent, 2 ].max / 2.0 } %>
-        <% most = step == funnel.biggest_drop %>
-        <li class="group grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 sm:grid-cols-[13rem_1fr_5rem] sm:gap-6">
-          <div class="min-w-0 text-sm">
-            <p class="font-medium leading-tight"><%= step.label %></p>
-            <% if step.stopped.positive? %>
-              <p class="mt-0.5 text-xs <%= most ? "font-semibold text-brand-600" : "text-ink-600" %>"><%= step.stopped %> stopped here<%= " (the most)" if most %></p>
-            <% end %>
-          </div>
-          <%# Each step narrows to the width of the next one. %>
-          <svg viewBox="0 0 100 10" preserveAspectRatio="none" class="h-14 w-full" aria-hidden="true">
-            <title><%= step.label %>: <%= pluralize(step.count, "customer") %>, <%= step.percent %>% of everyone who messaged</title>
-            <polygon points="<%= 50 - top %>,0 <%= 50 + top %>,0 <%= 50 + bottom %>,10 <%= 50 - bottom %>,10"
-              class="transition <%= step.count.zero? ? "fill-ink-200" : "fill-brand-400 group-hover:fill-brand-600" %>" />
-          </svg>
-          <div class="text-right tabular-nums">
-            <p class="text-xl font-semibold leading-tight"><%= step.count %></p>
-            <p class="text-xs text-ink-600"><%= step.percent %>%</p>
-          </div>
-        </li>
-      <% end %>
-    </ol>
+    <% *flow, confirmed = funnel.steps %>
+    <% total = funnel.steps.first.count %>
+    <% thicknesses = flow.map { |step| journey_thickness(step.count, total) } %>
+    <div class="-mx-5 overflow-x-auto px-5" tabindex="0" role="region" aria-label="Steps, from left to right">
+      <div class="relative min-w-[46rem]">
+        <svg viewBox="0 0 <%= flow.size * 100 %> <%= JourneyHelper::JOURNEY_HEIGHT %>" preserveAspectRatio="none" aria-hidden="true"
+          class="absolute left-0 top-14 h-44 w-[71.4286%]">
+          <defs>
+            <linearGradient id="journey-colors" gradientUnits="userSpaceOnUse" x1="0" x2="<%= flow.size * 100 %>" y1="0" y2="0">
+              <% flow.each_with_index do |step, index| %>
+                <% [ 20, 80 ].each do |at| %>
+                  <stop offset="<%= (index * 100 + at) / flow.size.to_f %>%" stop-color="<%= JourneyHelper::JOURNEY_COLORS.fetch(step.key) %>" />
+                <% end %>
+              <% end %>
+            </linearGradient>
+          </defs>
+          <path d="<%= journey_band(thicknesses) %>" fill="url(#journey-colors)" />
+        </svg>
+        <ol class="relative grid grid-cols-7 text-center">
+          <% flow.each_with_index do |step, index| %>
+            <li class="<%= "border-r border-ink-200/70" unless index == flow.size - 1 %>">
+              <p class="flex h-14 items-start justify-center px-2 text-xs font-semibold uppercase leading-tight tracking-wide">
+                <span><span class="mr-1 inline-block size-2 rounded-full" style="background: <%= JourneyHelper::JOURNEY_COLORS.fetch(step.key) %>"></span><%= step.label %></span>
+              </p>
+              <div class="flex h-44 flex-col items-center justify-center">
+                <% if thicknesses[index] >= 60 %>
+                  <span class="text-2xl font-bold leading-none text-white"><%= step.count %></span>
+                  <span class="mt-1 text-[0.65rem] font-semibold uppercase tracking-wider text-white"><%= "customer".pluralize(step.count) %></span>
+                <% else %>
+                  <span class="rounded-full bg-white px-3 py-1 text-xl font-bold leading-none shadow-sm ring-1 ring-ink-200"><%= step.count %></span>
+                <% end %>
+              </div>
+              <div class="space-y-1 px-2 pb-1 pt-4 text-xs text-ink-600">
+                <p><strong class="text-ink-900"><%= step.percent %>%</strong> of all</p>
+                <% if step.stopped.positive? %>
+                  <p><strong class="text-ink-900"><%= step.stopped %></strong> stopped here</p>
+                  <p>quiet for <strong class="whitespace-nowrap text-ink-900"><%= short_duration(step.quiet_for) %></strong></p>
+                  <% if step.quiet.positive? %>
+                    <p class="font-semibold text-amber-700"><span aria-hidden="true">▲</span> <%= step.quiet %> over a day</p>
+                  <% end %>
+                  <% if step == funnel.biggest_drop %>
+                    <p class="font-semibold text-brand-600">most stop here</p>
+                  <% end %>
+                <% else %>
+                  <p>nobody stopped</p>
+                <% end %>
+              </div>
+            </li>
+          <% end %>
+          <% [ [ "Confirmed", confirmed.count, "bg-emerald-700", "said yes to their order" ],
+               [ "Gone quiet", funnel.gone_quiet, "bg-red-700", "no order, and no message for over a day" ] ].each do |label, count, color, note| %>
+            <li>
+              <p class="flex h-14 items-start justify-center px-2 text-xs font-semibold uppercase leading-tight tracking-wide">
+                <span><span class="mr-1 inline-block size-2 rounded-full <%= color %>"></span><%= label %></span>
+              </p>
+              <div class="flex h-44 items-center justify-center">
+                <div class="flex w-20 flex-col items-center justify-center rounded-xl <%= count.zero? ? "bg-ink-100 text-ink-600" : "#{color} text-white" %>"
+                  style="height: <%= [ journey_thickness(count, total), 40 ].max %>px">
+                  <span class="text-2xl font-bold leading-none"><%= count %></span>
+                  <% if journey_thickness(count, total) >= 60 %>
+                    <span class="mt-1 text-[0.65rem] font-semibold uppercase tracking-wider"><%= "customer".pluralize(count) %></span>
+                  <% end %>
+                </div>
+              </div>
+              <div class="space-y-1 px-2 pb-1 pt-4 text-xs text-ink-600">
+                <p><strong class="text-ink-900"><%= funnel.percent(count) %>%</strong> of all</p>
+                <p><%= note %></p>
+              </div>
+            </li>
+          <% end %>
+        </ol>
+      </div>
+    </div>
   <% else %>
     <p class="text-sm text-ink-600">No customer messages in the last <%= funnel.days %> days.</p>
   <% end %>

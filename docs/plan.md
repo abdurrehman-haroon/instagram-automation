@@ -163,7 +163,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 **Done, not deployed yet (2026-12-30):**
 
-- "Where customers stop" is drawn as a funnel, with how many stopped at each step.
+- "Where customers stop" is drawn as a flow from left to right, with who stopped at each step and who has gone quiet.
 - A shared reel older than our newest 500 posts is "maybe ours" instead of "another page's" (`Instagram::SharedReels`).
 
 **To decide with the owner:**

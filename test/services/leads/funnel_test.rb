@@ -29,6 +29,17 @@ module Leads
       assert_equal [ 1, 1, 1, 1, 1, 0 ], funnel.steps.map(&:count)
     end
 
+    test "those who stopped and haven't written for a day have gone quiet, but not those who confirmed" do
+      freeze_time
+      [ 1.hour, 30.hours, 50.hours ].each { |ago| customer!(at: ago.ago) }
+      customer!(at: 3.days.ago, stage: "ready", item: "wants", order_confirmed_at: 3.days.ago)
+      funnel = Funnel.new
+
+      assert_equal [ 3, 2, 30.hours ], [ funnel.steps.first.stopped, funnel.steps.first.quiet, funnel.steps.first.quiet_for ]
+      assert_equal 2, funnel.gone_quiet
+      assert_equal 0, funnel.steps.last.quiet
+    end
+
     test "with no customers there is no drop" do
       assert_not Funnel.new.any?
       assert_nil Funnel.new.biggest_drop

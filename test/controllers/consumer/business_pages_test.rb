@@ -28,7 +28,8 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     create_dm!(@conversation, "customer", "I want the scarf")
 
     get root_path(days: 7)
-    assert_select "#journey li svg polygon", 6
+    assert_select "#journey svg path", 1
+    assert_select "#journey li", 7
     assert_includes response.body, "0 of 1 customer confirmed an order"
     assert_select "#journey a[aria-current=true]", "7 days"
     assert_includes response.body, "Saw their order"

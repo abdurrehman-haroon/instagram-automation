@@ -7,9 +7,12 @@ module Leads
       messaged: "Messaged you", asked: "Asked about an item", wanted: "Wanted to buy", number: "Gave their number",
       shown: "Saw their order", confirmed: "Confirmed the order"
     }.freeze
+    # Instagram lets us answer for 24 hours after the customer's last message.
+    QUIET_AFTER = 24.hours
 
-    # stopped: how many came this far and no further.
-    Step = Struct.new(:label, :count, :stopped, :percent, keyword_init: true)
+    # stopped: how many came this far and no further. quiet: how many of those haven't written for a day.
+    # quiet_for: seconds since the last message of the ones who stopped, the middle one.
+    Step = Struct.new(:key, :label, :count, :stopped, :percent, :quiet, :quiet_for, keyword_init: true)
 
     attr_reader :days
 
@@ -18,15 +21,11 @@ module Leads
     end
 
     def steps
-      @steps ||= begin
-        reached = []
-        # From the last step back: someone who confirmed also counts as having given a number, even if they refused it.
-        counts = STEPS.keys.reverse.to_h { |step| [ step, (reached |= customers_at(step)).size ] }
-        STEPS.each_with_index.map do |(step, label), index|
-          count = counts.fetch(step)
-          following = STEPS.keys[index + 1]
-          Step.new(label: label, count: count, stopped: following ? count - counts.fetch(following) : 0, percent: percent(count, counts.fetch(:messaged)))
-        end
+      @steps ||= STEPS.each_with_index.map do |(key, label), index|
+        following = STEPS.keys[index + 1]
+        silences = following ? (reached[key] - reached[following]).map { |id| silence(id) }.sort : []
+        Step.new(key: key, label: label, count: reached[key].size, stopped: silences.size, percent: percent(reached[key].size),
+          quiet: silences.count { |seconds| seconds > QUIET_AFTER }, quiet_for: silences[silences.size / 2])
       end
     end
 
@@ -39,14 +38,36 @@ module Leads
       steps.max_by(&:stopped).then { |step| step if step.stopped.positive? }
     end
 
+    # Everyone who hasn't confirmed an order and hasn't written for a day.
+    def gone_quiet
+      steps.sum(&:quiet)
+    end
+
+    def percent(count)
+      total = reached[:messaged].size
+      total.zero? ? 0 : (count * 100.0 / total).round
+    end
+
     private
 
     def since
       @since ||= days.days.ago
     end
 
-    def percent(count, total)
-      total.zero? ? 0 : (count * 100.0 / total).round
+    # The chats at each step. From the last step back: someone who confirmed also counts as having given a number, even
+    # if they refused it.
+    def reached
+      @reached ||= begin
+        chats = []
+        STEPS.keys.reverse.to_h { |step| [ step, chats |= customers_at(step) ] }
+      end
+    end
+
+    def silence(conversation_id)
+      @last_messages ||= InstagramMessage.inbound_scope.customer_scope.where(instagram_conversation_id: reached[:messaged])
+        .group(:instagram_conversation_id).maximum(Arel.sql("COALESCE(received_at, sent_at, instagram_messages.created_at)"))
+      last = @last_messages[conversation_id]
+      last ? [ Time.current - last, 0 ].max : 0
     end
 
     # The chats, one per customer, that got to this step.
