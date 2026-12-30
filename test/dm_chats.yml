@@ -327,3 +327,15 @@
 - name: two described items with their own quantities
   messages: ["I want 2 lipsticks in red and 1 silk scarf"]
   expect: { items: 2, quantities: '2 \| 1' }
+- name: a described item is saved and its link asked for with the order
+  messages: ["I need 3 Velvet foundations in shade 22N", "03000000000, Lahore, House 1, Street 2, Model Town"]
+  expect: { items: 1, wanted: 1, quantities: '3', sizes: '22N', in_reply: 'UK link.*if you have it' }
+- name: wants to order without saying what
+  messages: ["mujhe order karna hai please"]
+  expect: { items: 0, lead: none }
+- name: our own reel with a price
+  messages: [{ own_reel: "Red leather bag\nSize Medium\nPrice Rs 8,500", text: "price?" }]
+  expect: { items: 1, in_reply: '8,?500' }
+- name: another page's reel
+  messages: [{ reel: "Winter haul! Burberry scarf and more #uk #haul", text: "do you have this?" }]
+  expect: { handoff: false, not_in_reply: 'yes,? we have|in stock', in_reply: 'link|screenshot|which' }

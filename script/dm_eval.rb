@@ -33,6 +33,15 @@ module EvalCaptions
 end
 Instagram::OwnPostDetails.prepend(EvalCaptions)
 
+# A chat's "own_reel" or "reel" is a shared reel's caption, from our page or another one.
+OWN_REELS = []
+module EvalOwnMedia
+  def fetch_media
+    OWN_REELS
+  end
+end
+Instagram::SharedReels.prepend(EvalOwnMedia)
+
 # A chat's "pages" stand in for the product pages behind its links; any other link is treated as blocked.
 PAGES = {}
 module EvalPages
@@ -60,6 +69,13 @@ def customer_message(conversation, turn)
     media_id = "post-#{SecureRandom.hex(4)}"
     CAPTIONS[media_id] = turn["caption"]
     payload["shared_content"] = [ { "content_type" => "post", "media_id" => media_id, "title" => turn["post"] } ]
+  end
+  if (caption = turn["own_reel"] || turn["reel"])
+    code = SecureRandom.hex(4)
+    link = "https://www.instagram.com/reel/#{code}/"
+    OWN_REELS << { "id" => "own-#{code}", "permalink" => link } if turn["own_reel"]
+    Rails.cache.delete("instagram/own_media_codes/#{InstagramAccount.singleton.ig_user_id}")
+    payload["shared_content"] = [ { "content_type" => "reel", "media_id" => "video-#{code}", "title" => caption, "asset_url" => link } ]
   end
   payload["eval_photo"] = turn["photo"] if turn["photo"]
   links = Array(turn["links"] || turn["link"])

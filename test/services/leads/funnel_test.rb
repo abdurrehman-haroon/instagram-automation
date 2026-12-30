@@ -1,0 +1,53 @@
+require "test_helper"
+
+module Leads
+  class FunnelTest < ActiveSupport::TestCase
+    test "counts each customer once, at the furthest step they reached, and finds where most stopped" do
+      2.times { customer! }
+      customer!(stage: "browsing", item: "asked")
+      customer!(stage: "interested", item: "wants")
+      # Confirmed without giving a number, and in two visits.
+      twice = customer!(stage: "ready", item: "wants", order_confirmed_at: Time.current)
+      twice.open_lead.close!
+      lead!(twice, stage: "contactable", item: "wants")
+      customer!(at: 40.days.ago)
+
+      funnel = Funnel.new(days: "30")
+
+      assert_equal [ 5, 3, 2, 1, 1, 1 ], funnel.steps.map(&:count)
+      assert_equal [ 100, 60, 40, 20, 20, 20 ], funnel.steps.map(&:percent)
+      assert_equal [ 0, 2, 1, 1, 0, 0 ], funnel.steps.map(&:lost)
+      assert_equal "Messaged you", funnel.step_before(funnel.biggest_drop).label
+      assert_equal 6, Funnel.new(days: 90).steps.first.count
+    end
+
+    test "an order shown but not confirmed stops at that step, and an unknown period means 30 days" do
+      customer!(stage: "contactable", item: "wants", order_shown_at: Time.current)
+      funnel = Funnel.new(days: "abc")
+
+      assert_equal 30, funnel.days
+      assert_equal [ 1, 1, 1, 1, 1, 0 ], funnel.steps.map(&:count)
+    end
+
+    test "with no customers there is no drop" do
+      assert_not Funnel.new.any?
+      assert_nil Funnel.new.biggest_drop
+    end
+
+    private
+
+    def customer!(at: Time.current, **lead)
+      conversation = create_conversation!
+      create_dm!(conversation, :customer, "hi", at: at)
+      lead!(conversation, **lead) if lead.any?
+      conversation
+    end
+
+    def lead!(conversation, item:, **attributes)
+      lead = conversation.reload.open_lead!
+      lead.update!(attributes)
+      lead.customer_items.create!(instagram_contact: conversation.instagram_contact, instagram_conversation: conversation, number: 1,
+        source: "description", name: "bag", status: item)
+    end
+  end
+end

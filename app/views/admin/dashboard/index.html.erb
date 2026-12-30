@@ -39,6 +39,8 @@
   <%= render "shared/ui/metric_card", label: "Comments", value: @today[:comments], path: admin_instagram_comments_path %>
 </div>
 
+<%= render "shared/customer_journey", funnel: @funnel %>
+
 <div class="mb-6 grid gap-6 lg:grid-cols-3">
   <%= render "shared/ready_leads", leads: @ready_leads %>
   <%= render "shared/team_chats", conversations: @handoffs, latest_messages: @latest_messages %>

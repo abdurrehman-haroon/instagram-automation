@@ -11,19 +11,19 @@ module Dms
     TEXTS = {
       "english" => {
         intro: "Here is your order:", variant: "Size/colour", quantity: "Quantity", address: "Deliver to", phone: "WhatsApp",
-        more: "+ %{count} more", price: "Our team will confirm the price and delivery.", question: "Is everything correct?",
+        more: "+ %{count} more", links: "Please also send the UK link for %{items}, if you have it.", price: "Our team will confirm the price and delivery.", question: "Is everything correct?",
         again: "Is everything in your order correct?", change: "No problem! What would you like to change?",
         link: "Item from %{host}", post: "Item from our post"
       },
       "roman_urdu" => {
         intro: "Aap ka order yeh hai:", variant: "Size/colour", quantity: "Quantity", address: "Delivery address", phone: "WhatsApp",
-        more: "+ %{count} aur", price: "Price aur delivery hamari team confirm karegi.", question: "Kya sab theek hai?",
+        more: "+ %{count} aur", links: "%{items} ka UK link bhi bhej dein, agar aap ke paas hai.", price: "Price aur delivery hamari team confirm karegi.", question: "Kya sab theek hai?",
         again: "Kya aap ke order mein sab theek hai?", change: "Koi baat nahi! Aap kya change karna chahte hain?",
         link: "%{host} wala item", post: "Hamari post wala item"
       },
       "urdu" => {
         intro: "آپ کا آرڈر یہ ہے:", variant: "سائز/رنگ", quantity: "تعداد", address: "ڈیلیوری کا پتہ", phone: "واٹس ایپ",
-        more: "+ %{count} مزید", price: "قیمت اور ڈیلیوری ہماری ٹیم کنفرم کرے گی۔", question: "کیا سب ٹھیک ہے؟",
+        more: "+ %{count} مزید", links: "%{items} کا UK لنک بھی بھیج دیں، اگر آپ کے پاس ہے۔", price: "قیمت اور ڈیلیوری ہماری ٹیم کنفرم کرے گی۔", question: "کیا سب ٹھیک ہے؟",
         again: "کیا آپ کے آرڈر میں سب ٹھیک ہے؟", change: "کوئی بات نہیں! آپ کیا تبدیل کرنا چاہتے ہیں؟",
         link: "%{host} والا آئٹم", post: "ہماری پوسٹ والا آئٹم"
       }
@@ -105,7 +105,13 @@ module Dms
 
     def build(item_texts)
       delivery = [ line(:address, address), line(:phone, details["phone"]) ].compact.join("\n")
-      [ text(:intro), *item_texts, delivery, "#{text(:price)} #{text(:question)}" ].compact_blank.join("\n\n")
+      [ text(:intro), *item_texts, delivery, link_request, "#{text(:price)} #{text(:question)}" ].compact_blank.join("\n\n")
+    end
+
+    # Asked with the order and not before: the item is saved either way, and they can say yes without it.
+    def link_request
+      numbers = items.each_index.select { |index| items[index].needs_link? }.map { |index| "#{index + 1}" }
+      format(text(:links), items: items.one? ? self.class.item_name(items.first, language).truncate(40) : "item #{numbers.join(", ")}") if numbers.any?
     end
 
     def full_lines(item, position)

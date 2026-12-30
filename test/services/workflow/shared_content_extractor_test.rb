@@ -3,6 +3,13 @@ require "test_helper"
 module Workflow
   module Contacts
     class SharedContentExtractorTest < ActiveSupport::TestCase
+      test "a reel comes with its caption, link and ID" do
+        item = SharedContentExtractor.new.call(message_payload: { "attachments" => [ { "type" => "ig_reel",
+          "payload" => { "reel_video_id" => "123", "title" => "New arrivals", "url" => "https://www.instagram.com/reel/AbC/" } } ] }).sole
+
+        assert_equal [ "reel", "123", "New arrivals", "https://www.instagram.com/reel/AbC/" ], item.values_at("content_type", "media_id", "title", "asset_url")
+      end
+
       test "extracts instagram template attachment references" do
         items = SharedContentExtractor.new.call(
           message_payload: {

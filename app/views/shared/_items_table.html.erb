@@ -11,6 +11,7 @@
             <td class="min-w-48">
               <p class="font-medium"><%= item.label.truncate(90) %></p>
               <% if item.url.present? %><%= link_to "Open link ↗", item.url, target: "_blank", rel: "noopener", class: "text-xs font-medium text-brand-600 hover:underline" %><% end %>
+              <% if item.needs_link? %><p class="text-xs font-medium text-brand-600">Link missing</p><% end %>
               <% if item.description.present? %><p class="text-xs text-ink-600">Photo: <%= item.description %></p><% end %>
             </td>
             <td><%= item_status_badge(item.status) %></td>

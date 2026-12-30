@@ -119,7 +119,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 **Goal:** a dashboard view of chats, then product, phone, city and handoff, with the tokens each reply used.
 
-**Now:** each AI reply already records its prompt and cached tokens (`Ai::ReplyComposer`). Nothing shows them yet.
+**Now:** the steps are on both home pages (`Leads::Funnel`, item 23). Each AI reply records its prompt and cached tokens (`Ai::ReplyComposer`), but nothing shows them yet.
 
 ### 5. Multi-tenant: several accounts
 
@@ -154,13 +154,18 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - Every bot DM is signed "– Faradini Assistant 🤖" (`Dms::Sender`), as the owner asked. Public comment replies are not.
 - The quantity of each item is saved and shown in the order, the emails and the dashboards.
 
+**Done, not deployed yet (2026-12-30):**
+
+- A described item is always saved, and its UK link is asked for with the order (`Ai::DescribedItems`, `CustomerItem#needs_link?`). Needs the migration.
+- The bot knows which reel was shared and whether it is ours (`Instagram::SharedReels`).
+- "Where customers stop" on both home pages (`Leads::Funnel`), from item 4.
+
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.
 2. Answers the team types by hand again and again: bank details, delivery charges, UK shops and the postcode to use.
 3. An item the customer only describes in words is saved with the order type "unknown", until its link arrives.
-4. The bot isn't told when a customer sends a reel: `Workflow::Contacts::SharedContentExtractor` reads posts but not reels.
-5. When a customer unsends a message, the app keeps it and its saved files.
+4. When a customer unsends a message, the app keeps it and its saved files.
 
 ---
 

@@ -678,6 +678,7 @@ CREATE TABLE public.leads (
     updated_at timestamp(6) without time zone NOT NULL,
     confirmed_details character varying[] DEFAULT '{}'::character varying[] NOT NULL,
     order_confirmed_at timestamp(6) without time zone,
+    order_shown_at timestamp(6) without time zone,
     CONSTRAINT leads_stage CHECK (((stage)::text = ANY ((ARRAY['browsing'::character varying, 'interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
 );
 
@@ -1774,6 +1775,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261230120000'),
 ('20261229160000'),
 ('20261229140000'),
 ('20261220150000'),

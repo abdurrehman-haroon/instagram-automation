@@ -37,6 +37,10 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 `Instagram::CheckConnectionJob` checks the Meta connection every 6 hours. If it is broken or expires within a week, the team is emailed at most once a day and every dashboard page shows a warning.
 
+### Shared reels
+
+Instagram gives a reel's caption and link, but not whose it is. `Instagram::SharedReels` looks the link up in our own media: our reel counts as our post, with its items and prices. Another page's reel is never said to be in stock; the bot asks which item they want and for its UK link or a screenshot.
+
 ### Sign-off
 
 Every bot DM ends with "– Faradini Assistant 🤖", so customers can tell it from the team, who answer in the same chat. `Dms::Sender` adds it as the message goes out; the saved message and the dashboards don't have it. The bot's first message introduces the assistant instead, and public comment replies have no sign-off.
@@ -55,6 +59,8 @@ Once the bot has everything it needs, it shows the customer the whole order and 
 | Asks something | It is answered, with a short "is everything correct?", at most twice |
 | Removes everything | Nothing is confirmed, and the bot asks what they are looking for |
 | Doesn't answer for 30 minutes | The team is emailed the order, marked as not confirmed (`Instagram::UnconfirmedOrderJob`). The bot stays on, so a later yes still confirms it |
+
+An item the customer only described or sent a picture of is saved straight away, and its UK link is asked for with the order. They can say yes without it: the team then sees "Link missing" on the lead and in the email. When the AI forgets to report a described item, their words are read once more (`Ai::DescribedItems`).
 
 Plain answers ("yes", "theek hai", "no", "remove 2") are read in code, only right after the bot asked, and the AI reads the rest (`order_ok`). Each order check remembers exactly what it showed, so only the order the customer saw can be confirmed. The team and the customer can both change the quantity of an item; it is 1 unless they say otherwise.
 
@@ -164,7 +170,7 @@ The two start pages:
 - **Admin dashboard** (`/admin`): whether replies are sent or saved as drafts, the Instagram connection, the last webhook and failed replies in the last 24 hours; today's new chats, customer messages, bot and team replies and comments; leads ready for the team, chats the team has, open leads by stage, and the latest chats.
 - **Leads** (both sides): an order list. Open leads come first, ready ones at the top, each with the customer's phone and city and the items they want, which can be marked ordered there. Closed leads are under Past.
 - **Chats** (both sides): one per customer, so there is no separate Customers page. A chat shows the customer's details (editable), this visit's items and their past visits; the admin chat also shows their comments and can delete the customer. Old `/customers` links go to the chat.
-- **Business Home** (`/`): leads ready for the team, chats the team has (marked "Needs a reply" when the customer spoke last), today's new chats and messages, and open leads by stage. It warns when replies are saved as drafts.
+- **Business Home** (`/`): leads ready for the team, chats the team has (marked "Needs a reply" when the customer spoke last), today's new chats and messages, and open leads by stage. It warns when replies are saved as drafts. "Where customers stop" (also on the admin dashboard) counts how many customers messaged, asked about an item, wanted it, gave a number, saw their order and confirmed it, over 7, 30 or 90 days (`Leads::Funnel`).
 
 There is one business for now, so one owner login. The first visit creates the first admin (`/setup/new`, once). Admins add the business login on `/admin/users`. Team alert emails link to the business's chat page.
 

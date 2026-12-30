@@ -1,7 +1,8 @@
 module Workflow
   module Contacts
     class SharedContentExtractor
-      SUPPORTED_ATTACHMENT_TYPES = %w[share ig_post template].freeze
+      REEL_TYPES = %w[ig_reel reel].freeze
+      SUPPORTED_ATTACHMENT_TYPES = [ *%w[share ig_post template], *REEL_TYPES ].freeze
 
       def call(message_payload:)
         grouped = {}
@@ -10,13 +11,14 @@ module Workflow
           next unless SUPPORTED_ATTACHMENT_TYPES.include?(attachment["type"].to_s)
 
           payload = attachment["payload"] || {}
-          media_id = payload["ig_post_media_id"].presence || payload["media_id"].presence
+          media_id = payload["ig_post_media_id"].presence || payload["reel_video_id"].presence || payload["media_id"].presence
           # A typed phone number comes as a contact card: a template with no post in it.
           next if media_id.nil? && payload["url"].blank? && payload["title"].blank?
 
           group_key = media_id.presence || "attachment_#{index}"
           item = grouped[group_key] ||= {
-            "content_type" => "post",
+            # Instagram::SharedReels makes it a "post" when it is ours.
+            "content_type" => REEL_TYPES.include?(attachment["type"].to_s) ? "reel" : "post",
             "media_id" => media_id,
             "title" => nil,
             "asset_url" => nil,

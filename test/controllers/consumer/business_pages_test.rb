@@ -24,6 +24,19 @@ class Consumer::BusinessPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "both home pages show where customers stop, for the chosen period" do
+    create_dm!(@conversation, "customer", "I want the scarf")
+
+    get root_path(days: 7)
+    assert_select "#journey li", 6
+    assert_select "#journey a[aria-current=true]", "7 days"
+    assert_includes response.body, "Saw their order"
+
+    sign_in_account(admin_user)
+    get admin_root_path
+    assert_select "#journey a[aria-current=true]", "30 days"
+  end
+
   test "a chat shows its newest message at the bottom" do
     create_dm!(@conversation, "customer", "The first message", at: 2.hours.ago)
     create_dm!(@conversation, "human", "The newest message", at: 1.hour.ago)

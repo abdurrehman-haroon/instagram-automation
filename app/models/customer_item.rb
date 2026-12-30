@@ -28,6 +28,11 @@ class CustomerItem < ApplicationRecord
     status == "wants"
   end
 
+  # The team can't tell which exact item this is until they have its page. A price in rupees is from one of our own posts.
+  def needs_link?
+    source.in?(%w[screenshot description]) && url.blank? && media_id.blank? && order_type != "in_stock" && currency != "PKR"
+  end
+
   def label
     name.presence || url.presence || (media_id && "our post #{media_id}") || "Item #{number}"
   end

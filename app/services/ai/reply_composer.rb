@@ -17,6 +17,11 @@ module Ai
     TEXT
 
     # The last line of a photo's prompt: vision models forget reply_language further up, and mix up the two kinds of Urdu.
+    # A reel of ours is a post by now (Instagram::SharedReels).
+    REEL_OWNERS = {
+      "other" => " from another page, not ours. We don't know if we can get what it shows: ask which item they want and for its UK link or a screenshot",
+      "unknown" => ", and we can't tell if it is ours. Don't say we have it: ask which item they want"
+    }.freeze
     PHOTO_LANGUAGE = {
       "english" => "Write reply_text in English.",
       "urdu" => "Write reply_text in Urdu script, like: جی، ہماری ٹیم یہ دیکھ لے گی۔ Not in English letters.",
@@ -425,7 +430,7 @@ module Ai
       end
       batch.shared_content.to_a.each do |item|
         title = item["title"].to_s.squish.truncate(100).presence
-        lines << "[shared an Instagram #{item["content_type"] || "post"}#{": #{title}" if title}]"
+        lines << "[shared an Instagram #{item["content_type"] || "post"}#{REEL_OWNERS[item["owner"]]}#{": #{title}" if title}]"
       end
       post_details.each { |line| lines << "[our post says: #{line}]" }
       batch.external_product_links.to_a.each do |url|

@@ -3,6 +3,7 @@ module Consumer
   class HomeController < ApplicationController
     def index
       @sending = DmSetting.current.send_replies?
+      @funnel = Leads::Funnel.new(days: params[:days])
       @stage_counts = Lead.open.group(:stage).count
       @ready_leads = Lead.open.where(stage: "ready").includes(:instagram_contact, :customer_items).order(ready_at: :desc).limit(10)
       @handoffs = InstagramConversation.with_customer.handoff_active_scope.recent_first.limit(10)

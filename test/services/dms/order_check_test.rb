@@ -43,6 +43,21 @@ module Dms
       assert_not @conversation.reload.handoff_active?
     end
 
+    test "asks for the links still missing with the order, and a yes confirms it without them" do
+      @bag.update!(source: "description", url: nil)
+      reply = turn("ok and what about payment", reply: "By bank transfer.")
+      assert_includes reply.content, "in your order correct"
+
+      @scarf.update!(source: "screenshot", url: nil, quantity: 2)
+      reply = turn("make it 2 scarves", reply: "Noted.")
+      assert_match(/WhatsApp: \+923000000000\n\nPlease also send the UK link for item 2, 3, if you have it\.\n\nOur team/, reply.content)
+
+      turn_without_ai("yes")
+      assert @lead.reload.order_confirmed_at
+      summary = Handoffs::SummaryBuilder.new(conversation: @conversation.reload).call
+      assert_equal [ nil, true, true ], summary["items"].map { |item| item["needs_link"] }
+    end
+
     test "a plain yes confirms the order without the AI" do
       reply = turn_without_ai("ji sab theek hai")
 
@@ -219,7 +234,7 @@ module Dms
 
     def item!(name, **attributes)
       @lead.customer_items.create!(instagram_contact: @contact, instagram_conversation: @conversation, number: @lead.next_item_number,
-        source: "description", name: name, status: "wants", **attributes)
+        **{ source: "link", url: "https://www.example.co.uk/#{name.parameterize}", name: name, status: "wants" }, **attributes)
     end
 
     def statuses

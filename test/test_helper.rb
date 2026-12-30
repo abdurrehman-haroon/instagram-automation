@@ -17,6 +17,26 @@ module TestPostCaptions
 end
 Instagram::OwnPostDetails.prepend(TestPostCaptions)
 
+# Our own posts and reels, for Instagram::SharedReels.
+module TestOwnMedia
+  MEDIA = []
+
+  def fetch_media
+    MEDIA.first.is_a?(Exception) ? raise(MEDIA.first) : MEDIA
+  end
+end
+Instagram::SharedReels.prepend(TestOwnMedia)
+
+# What the AI reads from a description it forgot to report, in order. Empty means no item.
+module TestDescribedItems
+  AI_ANSWERS = []
+
+  def ask_ai(_text)
+    AI_ANSWERS.shift
+  end
+end
+Ai::DescribedItems.prepend(TestDescribedItems)
+
 # Tests never open real web pages: CustomOrders::LinkPrice reads these, by link. Any other link is blocked.
 module TestProductPages
   PAGES = {}

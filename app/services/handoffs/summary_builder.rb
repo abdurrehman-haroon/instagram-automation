@@ -73,7 +73,7 @@ module Handoffs
         {
           "number" => item.number, "name" => item.label, "status" => item.status, "source" => item.source,
           "order_type" => item.order_type, "price" => item.price_text, "vat" => (format("£%.2f", item.vat) if item.vat),
-          "variant" => item.variant, "quantity" => item.quantity, "url" => item.url, "media_id" => item.media_id, "description" => item.description
+          "variant" => item.variant, "quantity" => item.quantity, "url" => item.url, "needs_link" => (true if item.needs_link?), "media_id" => item.media_id, "description" => item.description
         }.compact
       end
     end

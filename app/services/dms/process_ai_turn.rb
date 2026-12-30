@@ -137,6 +137,7 @@ module Dms
     def write_reply(batch, state, route:, other_page:, order_answer:, stop_if:)
       details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
       business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
+      batch.shared_content = Instagram::SharedReels.new(account: account).call(batch.shared_content)
       post_details = route == :ai ? Instagram::OwnPostDetails.new(account: account).call(batch.shared_content) : []
       link_prices = route == :ai ? CustomOrders::LinkPrice.new.call(batch.external_product_links) : []
       items = Leads::TurnItems.new(conversation: conversation, batch: batch, link_prices: link_prices)
@@ -161,6 +162,8 @@ module Dms
         ).call
       end
       return if reply.nil?
+
+      add_forgotten_items!(reply["facts"], batch, items) if route == :ai
 
       # "Wrong address" about the order they were just shown is not about an older one, whatever the AI says.
       # Dms::OrderStatusReply still catches a clear "where is my order".
@@ -192,6 +195,14 @@ module Dms
         # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
         not_a_lead: (facts["other_page"] && other_page.enabled?) || facts["existing_order"] || facts["topic"].in?(Dms::TopicReply::NOT_A_LEAD)
       )
+    end
+
+    # They want something, but the AI reported no item: their own words are read once more.
+    def add_forgotten_items!(facts, batch, items)
+      return unless facts["wants_to_buy"] == "yes" && facts["new_items"].blank? && !facts["existing_order"]
+      return if items.any? || batch.image_urls.present? || (facts["wants_items"].to_a & items.earlier.keys).any?
+
+      facts["new_items"] = Ai::DescribedItems.new.call(customer_text(batch))
     end
 
     # The AI noticed something a fixed reply covers, in words the code didn't catch: send that fixed reply.
@@ -313,7 +324,9 @@ module Dms
       elsif order_check
         reply_text = without_questions(reply_text)
       end
-      link_request = Dms::UkLinkRequest.new(facts: facts, batch: batch, items: draft.items).call(reply_text: reply_text) unless draft.not_a_lead
+      # The order check asks for the missing links itself.
+      asks_links = order_check == "full" && wanted_items(lead).any?(&:needs_link?)
+      link_request = Dms::UkLinkRequest.new(facts: facts, batch: batch, items: draft.items).call(reply_text: reply_text) unless draft.not_a_lead || asks_links
       disclaimer = FIRST_AI_MESSAGE_DISCLAIMER unless bot_replied_before?
       if order_confirmed
         confirmation = Dms::OrderConfirmedReply.new.call(language: facts["language"], items: lead.customer_items.select(&:wants?))
@@ -345,6 +358,7 @@ module Dms
       end
 
       mark_processed!(batch)
+      lead.update!(order_shown_at: Time.current) if order_check == "full" && lead.order_shown_at.nil?
       if order_pending && !order_confirmed
         book_unconfirmed_order!(lead)
       elsif !draft.not_a_lead

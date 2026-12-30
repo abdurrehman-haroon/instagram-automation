@@ -791,6 +791,38 @@ module Dms
       reply = conversation.instagram_messages.outbound_scope.last.content
       assert_match(/#{Regexp.escape(UkLinkRequest::TEXTS["english"])}.*Here is your order/m, reply)
       assert_not_includes reply, "Could you send"
+      assert conversation.reload.open_lead.order_shown_at
+    end
+
+    test "an item the AI forgot to report is read from the customer's words and saved" do
+      TestDescribedItems::AI_ANSWERS << { "items" => [ { "name" => "Velvet foundation", "size" => "22N", "quantity" => 3 } ] }
+      conversation = create_conversation!
+
+      run_turn(conversation, "I need 3 Velvet foundations in 22N", facts: { "language" => "english", "wants_to_buy" => "yes" }, reply: "Could you send the UK link?")
+
+      item = conversation.reload.open_lead.customer_items.sole
+      assert_equal [ "Velvet foundation", "22N", 3, "wants" ], [ item.name, item.variant, item.quantity, item.status ]
+      assert item.needs_link?
+    ensure
+      TestDescribedItems::AI_ANSWERS.clear
+    end
+
+    test "our own reel is an item in stock with its price, and another page's reel is not an item" do
+      Rails.cache.clear
+      TestOwnMedia::MEDIA.replace([ { "id" => "own-1", "permalink" => "https://www.instagram.com/reel/Ours1/" } ])
+      reel = ->(code, caption) { { "shared_content" => [ { "content_type" => "reel", "media_id" => "video-#{code}", "title" => caption, "asset_url" => "https://www.instagram.com/reel/#{code}/" } ] } }
+
+      ours = create_conversation!
+      run_turn(ours, "price?", payload: reel.call("Ours1", "Red bag\nPrice Rs 8,500"))
+      item = ours.reload.open_lead.customer_items.sole
+      assert_equal [ "Red bag", "our_post", "in_stock", "Rs 8,500" ], [ item.name, item.source, item.order_type, item.price_text ]
+
+      other = InstagramConversation.create!(instagram_contact: InstagramContact.create!(ig_scoped_user_id: "reel-customer"))
+      run_turn(other, "price?", payload: reel.call("Other1", "Red bag\nPrice Rs 8,500"))
+      assert_nil other.reload.open_lead
+    ensure
+      TestOwnMedia::MEDIA.clear
+      Rails.cache.clear
     end
 
     test "a link whose price can't be read asks for a screenshot" do

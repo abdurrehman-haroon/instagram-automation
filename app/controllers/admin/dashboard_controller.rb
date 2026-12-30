@@ -17,6 +17,7 @@ module Admin
         comments: InstagramComment.by_role("customer").where(created_at: today..).count
       }
 
+      @funnel = Leads::Funnel.new(days: params[:days])
       @stage_counts = Lead.open.group(:stage).count
       @ready_leads = Lead.open.where(stage: "ready").includes(:instagram_contact, :customer_items).order(ready_at: :desc).limit(8)
       @handoffs = InstagramConversation.with_customer.handoff_active_scope.recent_first.limit(8)

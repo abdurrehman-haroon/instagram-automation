@@ -32,7 +32,7 @@
               <span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(80) %>
               <% if item.url.present? %><%= link_to "↗", item.url, target: "_blank", rel: "noopener", class: "text-brand-600", title: "Open link" %><% end %>
             </p>
-            <p class="text-xs text-ink-600"><%= [ item.variant, "Quantity: #{item.quantity}", order_type_label(item.order_type) ].compact_blank.join(" · ") %></p>
+            <p class="text-xs text-ink-600"><%= [ item.variant, "Quantity: #{item.quantity}", order_type_label(item.order_type), ("Link missing" if item.needs_link?) ].compact_blank.join(" · ") %></p>
           </div>
           <span class="whitespace-nowrap text-sm font-medium tabular-nums"><%= item.price_text || "No price" %></span>
           <% if item.wants? && lead.open? %>

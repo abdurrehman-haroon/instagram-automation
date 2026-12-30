@@ -15,7 +15,7 @@ module Handoffs
 
       tote, lipstick = summary.fetch("items")
       assert_equal({ "number" => 2, "name" => "Leather Tote", "status" => "wants", "source" => "screenshot", "order_type" => "custom",
-        "price" => "£45.00", "vat" => "£7.50", "quantity" => 1, "description" => "A brown tote" }, tote)
+        "price" => "£45.00", "vat" => "£7.50", "quantity" => 1, "needs_link" => true, "description" => "A brown tote" }, tote)
       assert_equal [ "Matte Lipstick", "https://shop.example.co.uk/lipstick" ], lipstick.values_at("name", "url")
       assert_equal({ "phone" => "+923000000000", "city" => "Karachi" }, summary.fetch("collected_info"))
       assert_equal [ "address" ], summary.fetch("missing_info")

@@ -80,6 +80,7 @@ class InstagramMessage < ApplicationRecord
     shared_item = Array(payload["shared_content"]).first || {}
     return "shared post: #{shared_item['title']}" if shared_item["title"].present?
     return "shared post #{shared_item['media_id']}" if shared_item["media_id"].present?
+    return [ "shared a #{shared_media.label.downcase}", shared_media.caption&.squish&.truncate(200) ].compact.join(": ") if shared_media.label.in?(%w[Reel Post])
     return "sent a photo" if image_urls.any?
     return payload.dig("message", "text") if payload.dig("message", "text").present?
     return "something Instagram only shows in its own app" if payload.dig("message", "is_unsupported")

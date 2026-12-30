@@ -39,6 +39,7 @@
                   <% if item["description"] %>
                     <div style="color:#4d5f7a;font-size:13px;">Photo (described by AI): <%= item["description"] %></div>
                   <% end %>
+                  <% if item["needs_link"] %><div style="margin-top:6px;color:#993556;font-size:13px;">Link missing: ask the customer</div><% end %>
                   <% if item["url"] %>
                     <div style="margin-top:6px;"><%= link_to "Open product link", item["url"], style: "color:#0b1f3f;font-weight:700;font-size:13px;" %></div>
                   <% end %>
