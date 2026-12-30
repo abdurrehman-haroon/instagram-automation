@@ -9,17 +9,17 @@ module Dms
     TEXTS = {
       "english" => {
         amazon: "No problem! Please look for it on Amazon UK: #{AMAZON} and send us the product link.",
-        postcode: "When it asks for a delivery location, enter the postcode %{postcode}.",
+        postcode: "When it asks for a delivery location, enter this postcode (postal code): %{postcode}",
         team: "No problem! Please send a screenshot or the full name of the item, and our team will look for it."
       },
       "roman_urdu" => {
         amazon: "Koi baat nahi! Aap isay Amazon UK par dekh lein: #{AMAZON} aur product ka link bhej dein.",
-        postcode: "Jab wahan delivery location poochi jaye to yeh postcode daal dein: %{postcode}.",
+        postcode: "Jab wahan delivery location poochi jaye to yeh postcode (postal code) daal dein: %{postcode}",
         team: "Koi baat nahi! Item ka screenshot ya poora naam bhej dein, hamari team dhoond legi."
       },
       "urdu" => {
         amazon: "کوئی بات نہیں! آپ اسے Amazon UK پر دیکھ لیں: #{AMAZON} اور پروڈکٹ کا لنک بھیج دیں۔",
-        postcode: "جب وہاں ڈیلیوری لوکیشن پوچھی جائے تو یہ پوسٹ کوڈ ڈال دیں: %{postcode}۔",
+        postcode: "جب وہاں ڈیلیوری لوکیشن پوچھی جائے تو یہ پوسٹ کوڈ (پوسٹل کوڈ) ڈال دیں: %{postcode}",
         team: "کوئی بات نہیں! آئٹم کا اسکرین شاٹ یا پورا نام بھیج دیں، ہماری ٹیم ڈھونڈ لے گی۔"
       }
     }.freeze

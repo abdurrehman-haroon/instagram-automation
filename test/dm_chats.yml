@@ -348,6 +348,9 @@
 - name: not on Amazon either
   messages: ["I want a Dyson Airwrap hair styler", "I can't find a UK link for it", "can't find this on amazon"]
   expect: { handoff: false, in_reply: 'screenshot or the full name', not_in_reply: 'postcode' }
+- name: which postal code to use
+  messages: ["amazon postal code maang raha hai, kya likhun?"]
+  expect: { handoff: false, in_reply: 'SW1A 1AA' }
 - name: which postcode to use
   messages: ["amazon is asking for a postcode, what should I put?"]
   expect: { handoff: false, in_reply: 'SW1A 1AA' }

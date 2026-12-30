@@ -28,9 +28,9 @@ business_content.faq_entries = [
   },
   {
     title: "Can't find the item on a UK website",
-    keywords: [ "can't find", "cannot find", "no link", "amazon", "postcode", "nahi mil raha", "link nahi" ],
+    keywords: [ "can't find", "cannot find", "no link", "amazon", "postcode", "postal code", "nahi mil raha", "link nahi" ],
     # The real postcode is only in .env.production, because this repository is public.
-    answer: "If you can't find the item or its link on other UK websites, look for it on Amazon UK: https://www.amazon.co.uk - when it asks for a delivery location, enter the postcode #{ENV.fetch("AMAZON_UK_POSTCODE", "SW1A 1AA")}, then send us the product link. If it isn't on Amazon UK either, send a screenshot or the full name of the item and the team will look for it."
+    answer: "If you can't find the item or its link on other UK websites, look for it on Amazon UK: https://www.amazon.co.uk - when it asks for a delivery location, enter this postcode (postal code): #{ENV.fetch("AMAZON_UK_POSTCODE", "SW1A 1AA")}, then send us the product link. If it isn't on Amazon UK either, send a screenshot or the full name of the item and the team will look for it."
   },
   {
     title: "How prices are quoted",

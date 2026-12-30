@@ -8,8 +8,8 @@ module Dms
 
     test "sends them to Amazon UK with the postcode from the FAQ, in their language" do
       assert_equal "No problem! Please look for it on Amazon UK: https://www.amazon.co.uk and send us the product link. " \
-        "When it asks for a delivery location, enter the postcode SW1A 1AA.", answer("I can’t find a UK link for it").reply_text("english")
-      assert_includes answer("link nahi mil raha").reply_text("roman_urdu"), "postcode daal dein: SW1A 1AA"
+        "When it asks for a delivery location, enter this postcode (postal code): SW1A 1AA", answer("I can’t find a UK link for it").reply_text("english")
+      assert_includes answer("link nahi mil raha").reply_text("roman_urdu"), "postcode (postal code) daal dein: SW1A 1AA"
       assert_not_includes answer("no link", faqs: []).reply_text("english"), "postcode"
     end
 
