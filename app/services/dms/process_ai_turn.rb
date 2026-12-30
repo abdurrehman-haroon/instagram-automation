@@ -183,6 +183,7 @@ module Dms
           facts["topic"] = "pictures"
         end
       end
+      answer_missing_link!(reply, batch) if route == :ai
       reply = fixed_reply_for_facts(reply, other_page, route: route, has_item: items.any?)
       facts = reply.fetch("facts")
 
@@ -195,6 +196,15 @@ module Dms
         # Fixed replies that are not about buying something new: no lead, buttons or follow-up.
         not_a_lead: (facts["other_page"] && other_page.enabled?) || facts["existing_order"] || facts["topic"].in?(Dms::TopicReply::NOT_A_LEAD)
       )
+    end
+
+    # What the AI learned is kept; only its words are replaced.
+    def answer_missing_link!(reply, batch)
+      missing = Dms::CantFindLink.new(batch: batch, conversation: conversation, faqs: business_content.faq_entries)
+      return unless missing.matches?
+
+      reply["reply_text"] = missing.reply_text(reply["facts"]["language"])
+      reply["facts"]["asked"] = "none"
     end
 
     # They want something, but the AI reported no item: their own words are read once more.

@@ -16,12 +16,12 @@ module Ai
       - If a photo is a screenshot of a product page (from a phone or a computer) or shows a price tag: put the item name in photo_item, the price the customer would pay now in photo_price written like 45.00 without the currency sign, and the currency code in photo_currency (GBP for £, PKR for Rs). Fill all three whenever a price is visible. Otherwise leave them null.
     TEXT
 
-    # The last line of a photo's prompt: vision models forget reply_language further up, and mix up the two kinds of Urdu.
     # A reel of ours is a post by now (Instagram::SharedReels).
     REEL_OWNERS = {
       "other" => " from another page, not ours. We don't know if we can get what it shows: ask which item they want and for its UK link or a screenshot",
       "unknown" => ", and we can't tell if it is ours. Don't say we have it: ask which item they want"
     }.freeze
+    # The last line of a photo's prompt: vision models forget reply_language further up, and mix up the two kinds of Urdu.
     PHOTO_LANGUAGE = {
       "english" => "Write reply_text in English.",
       "urdu" => "Write reply_text in Urdu script, like: جی، ہماری ٹیم یہ دیکھ لے گی۔ Not in English letters.",

@@ -27,6 +27,12 @@ business_content.faq_entries = [
     answer: "We only take UK website links: UK shipping and customs make it cheaper and faster than US, EU or Asian sites. If a link does not open, a screenshot of the item with its price in GBP works too. The team can also look for the UK link of an item."
   },
   {
+    title: "Can't find the item on a UK website",
+    keywords: [ "can't find", "cannot find", "no link", "amazon", "postcode", "nahi mil raha", "link nahi" ],
+    # The real postcode is only in .env.production, because this repository is public.
+    answer: "If you can't find the item or its link on other UK websites, look for it on Amazon UK: https://www.amazon.co.uk - when it asks for a delivery location, enter the postcode #{ENV.fetch("AMAZON_UK_POSTCODE", "SW1A 1AA")}, then send us the product link. If it isn't on Amazon UK either, send a screenshot or the full name of the item and the team will look for it."
+  },
+  {
     title: "How prices are quoted",
     keywords: [ "quote", "pricing", "price breakdown", "customs", "duty", "why so expensive" ],
     answer: "Quotes are based on the UK Faradini pricing index. Prices include the item price, weight, air shipping charges, customs duty, and the product's original and extra international packaging costs. Delivery charges to your local station are added separately."

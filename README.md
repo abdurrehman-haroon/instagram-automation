@@ -37,6 +37,10 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 `Instagram::CheckConnectionJob` checks the Meta connection every 6 hours. If it is broken or expires within a week, the team is emailed at most once a day and every dashboard page shows a warning.
 
+### Can't find the link
+
+A customer who can't find an item's link gets a fixed answer (`Dms::CantFindLink`): look on Amazon UK, and enter our UK postcode when it asks for a location. If it isn't there either, they send a screenshot or the full name and the team looks for it. The postcode is read from the FAQ that mentions Amazon, so it is changed on the Knowledge page.
+
 ### Shared reels
 
 Instagram gives a reel's caption and link, but not whose it is. `Instagram::SharedReels` looks the link up in our own media: our reel counts as our post, with its items and prices. Another page's reel is never said to be in stock; the bot asks which item they want and for its UK link or a screenshot.
@@ -210,6 +214,7 @@ Optional, with defaults:
 - `META_GRAPH_BASE` (`https://graph.facebook.com`), `GRAPH_API_VERSION` (`v27.0`)
 - `GROQ_BASE_URL` (`https://api.groq.com/openai`), `GROQ_MAX_TOKENS` (`800`, includes the model's reasoning), `AI_TEMPERATURE` (`0.2`)
 - `INSTAGRAM_SEND_REPLIES` (`true`)
+- `AMAZON_UK_POSTCODE`: the postcode the business content seed puts in the Amazon FAQ. The seed has a made-up one without it
 - `MAIL_FROM`, `MAIL_FROM_NAME`, `SMTP_PORT` (`587`), `SMTP_AUTHENTICATION` (`plain`)
 - `REDIS_URL`, `SIDEKIQ_CONCURRENCY`, and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 

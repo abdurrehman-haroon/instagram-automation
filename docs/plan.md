@@ -158,12 +158,13 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 
 - A described item is always saved, and its UK link is asked for with the order (`Ai::DescribedItems`, `CustomerItem#needs_link?`). Needs the migration.
 - The bot knows which reel was shared and whether it is ours (`Instagram::SharedReels`).
+- "I can't find the link" gets Amazon UK and our postcode (`Dms::CantFindLink`). The FAQ with the real postcode must be added in production.
 - "Where customers stop" on both home pages (`Leads::Funnel`), from item 4.
 
 **To decide with the owner:**
 
 1. The lead closes when the pause ends, so the bot forgets an order the team is still working on.
-2. Answers the team types by hand again and again: bank details, delivery charges, UK shops and the postcode to use.
+2. Answers the team types by hand again and again: the bank account number and UK shops other than Amazon. Delivery charges and the postcode are done.
 3. An item the customer only describes in words is saved with the order type "unknown", until its link arrives.
 4. When a customer unsends a message, the app keeps it and its saved files.
 
