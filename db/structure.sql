@@ -148,7 +148,9 @@ CREATE TABLE public.customer_items (
     status character varying DEFAULT 'asked'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    quantity integer DEFAULT 1 NOT NULL,
     CONSTRAINT customer_items_order_type CHECK (((order_type)::text = ANY ((ARRAY['custom'::character varying, 'in_stock'::character varying, 'unknown'::character varying])::text[]))),
+    CONSTRAINT customer_items_quantity CHECK ((quantity > 0)),
     CONSTRAINT customer_items_source CHECK (((source)::text = ANY ((ARRAY['link'::character varying, 'our_post'::character varying, 'screenshot'::character varying, 'description'::character varying])::text[]))),
     CONSTRAINT customer_items_status CHECK (((status)::text = ANY ((ARRAY['asked'::character varying, 'wants'::character varying, 'declined'::character varying, 'ordered'::character varying])::text[])))
 );
@@ -675,6 +677,7 @@ CREATE TABLE public.leads (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     confirmed_details character varying[] DEFAULT '{}'::character varying[] NOT NULL,
+    order_confirmed_at timestamp(6) without time zone,
     CONSTRAINT leads_stage CHECK (((stage)::text = ANY ((ARRAY['browsing'::character varying, 'interested'::character varying, 'contactable'::character varying, 'ready'::character varying])::text[])))
 );
 
@@ -1771,6 +1774,7 @@ ALTER TABLE ONLY public.instagram_conversations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261229160000'),
 ('20261229140000'),
 ('20261220150000'),
 ('20261217120000'),

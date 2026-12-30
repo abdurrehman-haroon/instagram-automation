@@ -105,6 +105,7 @@ def failures(expect, conversation, replies)
     when "items" then conversation.customer_items.count
     when "wanted" then conversation.customer_items.where(status: "wants").count
     when "sizes" then conversation.customer_items.order(:number).map(&:variant).join(" | ").match?(/#{wanted}/i) ? wanted : conversation.customer_items.order(:number).map { |item| "#{item.name}: #{item.variant}" }
+    when "quantities" then conversation.customer_items.order(:number).map(&:quantity).join(" | ").match?(/\A#{wanted}\z/) ? wanted : conversation.customer_items.order(:number).map(&:quantity).join(" | ")
     when "language" then conversation.instagram_contact.reload.language || "unknown"
     # Sent to the other page: the last reply was that page's fixed redirect.
     when "kind"

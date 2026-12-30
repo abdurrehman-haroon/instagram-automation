@@ -13,6 +13,7 @@ class CustomerItem < ApplicationRecord
   belongs_to :first_message, class_name: "InstagramMessage", optional: true
 
   validates :number, numericality: { only_integer: true, greater_than: 0 }
+  validates :quantity, numericality: { only_integer: true, greater_than: 0 }
   validates :source, inclusion: { in: SOURCES }
   validates :order_type, inclusion: { in: ORDER_TYPES }
   validates :status, inclusion: { in: STATUSES }

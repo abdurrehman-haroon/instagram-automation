@@ -41,6 +41,9 @@
       <%= render "shared/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
         <%= f.text_field :variant, class: "ui-input" %>
       <% end %>
+      <%= render "shared/ui/field", label: "Quantity", id: "customer_item_quantity" do %>
+        <%= f.number_field :quantity, min: 1, class: "ui-input" %>
+      <% end %>
     </div>
     <%= render "shared/ui/field", label: "Photo description", id: "customer_item_description" do %>
       <%= f.text_area :description, rows: 2, class: "ui-input min-h-24" %>

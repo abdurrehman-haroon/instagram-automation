@@ -77,6 +77,11 @@ class Lead < ApplicationRecord
     "browsing"
   end
 
+  # Everything was collected, and the team has the order, but the customer never said it is right.
+  def awaiting_order_confirmation?
+    stage == "ready" && order_confirmed_at.nil?
+  end
+
   def title
     "Lead ##{id}"
   end

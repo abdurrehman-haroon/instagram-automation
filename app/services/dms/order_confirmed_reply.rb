@@ -14,13 +14,13 @@ module Dms
 
     def call(language:, items:)
       language = language.presence_in(REPLIES.keys) || "english"
-      format(REPLIES.fetch(language), items: items.map { |item| "• #{line(item)}" }.join("\n")).gsub(/\n{2,}/, "\n")
+      format(REPLIES.fetch(language), items: items.map { |item| "• #{line(item, language)}" }.join("\n")).gsub(/\n{2,}/, "\n")
     end
 
     private
 
-    def line(item)
-      [ item.label, ("(#{item.variant})" if item.variant.present?) ].compact.join(" ")
+    def line(item, language)
+      [ ("#{item.quantity} ×" if item.quantity > 1), OrderCheck.item_name(item, language), ("(#{item.variant})" if item.variant.present?) ].compact.join(" ")
     end
   end
 end

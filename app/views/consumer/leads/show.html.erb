@@ -32,7 +32,7 @@
 
   <div class="space-y-6">
     <section class="ui-card">
-      <div class="mb-3 flex gap-2"><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %></div>
+      <div class="mb-3 flex gap-2"><%= lead_stage_badge(@lead.stage) %> <%= lead_state_badge(@lead) %><% if @lead.awaiting_order_confirmation? %> <%= tag.span("Not confirmed by customer", class: badge_class(:warning)) %><% end %></div>
       <dl class="divide-y divide-ink-100">
         <%= render "shared/ui/detail", label: "Ready", value: @lead.ready_at&.to_fs(:short) %>
         <%= render "shared/ui/detail", label: "Emailed to you", value: @lead.emailed_at&.to_fs(:short) %>

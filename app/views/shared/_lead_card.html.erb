@@ -8,6 +8,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <%= link_to contact.display_name, chat_page_path(lead.instagram_conversation), class: "font-semibold hover:text-brand-600" %>
         <%= lead_stage_badge(lead.stage) %>
+        <% if lead.awaiting_order_confirmation? %><%= tag.span("Not confirmed by customer", class: badge_class(:warning)) %><% end %>
         <% unless lead.open? %><%= lead_state_badge(lead) %><% end %>
       </div>
       <p class="mt-1 text-sm text-ink-600">
@@ -31,7 +32,7 @@
               <span class="text-ink-400">#<%= item.number %></span> <%= item.label.truncate(80) %>
               <% if item.url.present? %><%= link_to "↗", item.url, target: "_blank", rel: "noopener", class: "text-brand-600", title: "Open link" %><% end %>
             </p>
-            <p class="text-xs text-ink-600"><%= [ item.variant, order_type_label(item.order_type) ].compact_blank.join(" · ") %></p>
+            <p class="text-xs text-ink-600"><%= [ item.variant, "Quantity: #{item.quantity}", order_type_label(item.order_type) ].compact_blank.join(" · ") %></p>
           </div>
           <span class="whitespace-nowrap text-sm font-medium tabular-nums"><%= item.price_text || "No price" %></span>
           <% if item.wants? && lead.open? %>

@@ -73,7 +73,7 @@ module Handoffs
         {
           "number" => item.number, "name" => item.label, "status" => item.status, "source" => item.source,
           "order_type" => item.order_type, "price" => item.price_text, "vat" => (format("£%.2f", item.vat) if item.vat),
-          "variant" => item.variant, "url" => item.url, "media_id" => item.media_id, "description" => item.description
+          "variant" => item.variant, "quantity" => item.quantity, "url" => item.url, "media_id" => item.media_id, "description" => item.description
         }.compact
       end
     end
@@ -83,6 +83,9 @@ module Handoffs
       return "Customer asked for pictures of an item: send them in the chat." if reason.to_s == Dms::TopicReply::HANDOFF_REASONS["pictures"]
       return "Customer is frustrated with the bot's replies: please reply to them yourself." if reason.to_s == Dms::TopicReply::HANDOFF_REASONS["frustrated"]
       return "Existing customer asking about their order (where it is, when it arrives, or a payment)." if reason.to_s == Dms::OrderStatusReply::REASON
+      if reason.to_s == Instagram::UnconfirmedOrderJob::REASON
+        return "Order details complete, but NOT confirmed by the customer: they didn't answer when the bot asked if the order is correct."
+      end
       return "Interested buyer with required contact details collected for human follow-up." if conversation&.stage == "ready_for_human"
 
       "Customer inquiry needs human follow-up."
@@ -106,14 +109,14 @@ module Handoffs
         "phone" => contact&.phone_number.presence,
         "city" => contact&.city.presence,
         "address" => contact&.address.presence
-      }.compact
+      }.compact.except(*conversation&.refused)
     end
 
     def missing_info
       Lead::DETAILS.keys - collected_info.keys
     end
 
-    # Details they declined to give. Without a number the team replies in Instagram DMs.
+    # Details they declined to give, or a saved one they don't want used. Without a number the team replies in Instagram DMs.
     def refused_info
       Array(conversation&.refused) & missing_info
     end

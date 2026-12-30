@@ -81,9 +81,12 @@ module Dms
       perform_enqueued_jobs(only: EMAIL_JOBS) do
         run_turn(conversation, "House 1, Street 2, Model Town", facts: { "address" => "House 1, Street 2, Model Town", "asked" => "address" })
       end
-      # The turn that completes the order always confirms it, whatever the AI wrote, and asks nothing more.
+      # Everything is known, but the team gets it only once the customer has said the order is right.
+      assert_equal "contactable", conversation.reload.open_lead.stage
+      assert_not conversation.handoff_active?
+      perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "yes") }
       confirmation = conversation.instagram_messages.where(role: "assistant").last.content
-      assert_match(/\ASure!\n\nThank you, your order is confirmed!.*\n• red bag\n.*contact you shortly/m, confirmation)
+      assert_match(/\AThank you, your order is confirmed!.*\n• red bag\n.*contact you shortly/m, confirmation)
 
       perform_enqueued_jobs(only: EMAIL_JOBS) { run_turn(conversation, "thanks", facts: {}) }
 
@@ -106,6 +109,7 @@ module Dms
         run_turn(conversation, "Lahore", facts: { "city" => "Lahore" })
         assert_not conversation.reload.handoff_active?
         run_turn(conversation, "I don't want to give my address", facts: { "refused" => "address" })
+        run_turn(conversation, "yes")
       end
 
       conversation.reload
@@ -295,8 +299,7 @@ module Dms
 
       conversation.reload
       assert_equal "Multan", conversation.instagram_contact.city
-      assert_equal "ready", conversation.open_lead.stage
-      assert conversation.handoff_active?
+      assert_includes conversation.instagram_messages.outbound_scope.last.content, "Deliver to: House 1, Street 2, Multan"
     end
 
     test "passes the chat to the team at the hourly reply limit" do
@@ -401,7 +404,7 @@ module Dms
       assert_includes reply, "Sure! Should we use your details from last time?\nCity: Lahore\nAddress: House 1, Street 2"
     end
 
-    test "keeping the saved city and address but refusing the number makes the lead ready, even if the model misses the yes" do
+    test "keeping the saved city and address but refusing the number completes the order, even if the model misses the yes" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
       run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
@@ -421,8 +424,7 @@ module Dms
 
       lead = conversation.reload.leads.last
       assert_equal %w[city address], lead.confirmed_details
-      assert_equal "ready", lead.stage
-      assert_match(/\AGot it, we'll keep Lahore and your address.\n\nThank you, your order is confirmed!/, conversation.instagram_messages.outbound_scope.order(:id).last.content)
+      assert_match(/\AGot it, we'll keep Lahore and your address.\n\nHere is your order:/, conversation.instagram_messages.outbound_scope.order(:id).last.content)
     end
 
     test "a question in the same reply for the address they just gave is dropped" do
@@ -447,7 +449,7 @@ module Dms
       assert_equal 1, conversation.ask_counts["address"]
     end
 
-    test "a third question about the saved details is dropped, and the lead goes to the team" do
+    test "a third question about the saved details is dropped, and the order is shown" do
       conversation = create_conversation!
       conversation.instagram_contact.update!(phone_number: "+923000000000", city: "Lahore", address: "House 1, Street 2")
       run_turn(conversation, "I want the red bag", facts: { "new_items" => [ { "name" => "red bag" } ], "wants_to_buy" => "yes", "asked" => "confirm" })
@@ -465,10 +467,8 @@ module Dms
         end
       end
 
-      assert_match(/\AYou can pay by bank transfer \(we'll share the details\).\n\nThank you, your order is confirmed!/,
+      assert_match(/\AYou can pay by bank transfer \(we'll share the details\).\n\nHere is your order:/,
         conversation.instagram_messages.outbound_scope.order(:id).last.content)
-      assert_equal "ready", conversation.reload.leads.last.stage
-      assert conversation.handoff_active?
     end
 
     test "asking for the phone books one follow-up, and a refusal books none" do
@@ -779,7 +779,7 @@ module Dms
       assert_includes conversation.instagram_messages.outbound_scope.last.content, UkLinkRequest::TEXTS["english"]
     end
 
-    test "a picture in the turn that completes the order still gets the link request, after the confirmation" do
+    test "a picture in the turn that completes the order still gets the link request, before the order" do
       conversation = create_conversation!
       ready_but_for!(conversation, :city)
       conversation.open_lead.customer_items.sole.update!(name: "Scarf", price: 10, currency: "GBP")
@@ -789,7 +789,7 @@ module Dms
         reply: "Nice! Could you send the UK link?")
 
       reply = conversation.instagram_messages.outbound_scope.last.content
-      assert_match(/order is confirmed.*#{Regexp.escape(UkLinkRequest::TEXTS["english"])}/m, reply)
+      assert_match(/#{Regexp.escape(UkLinkRequest::TEXTS["english"])}.*Here is your order/m, reply)
       assert_not_includes reply, "Could you send"
     end
 
@@ -880,7 +880,8 @@ module Dms
     test "failed send keeps a handoff that the team was already emailed about" do
       conversation = create_conversation!
       ready_but_for!(conversation, nil)
-      inbound = create_message!(conversation: conversation, direction: "inbound", role: "customer", content: "yes please")
+      run_turn(conversation, "hello")
+      inbound = create_message!(conversation: conversation.reload, direction: "inbound", role: "customer", content: "yes please")
 
       assert_raises(MetaGraph::Error) { run_turn_with_failing_send(inbound) }
 

@@ -17,13 +17,16 @@ module Ai
 
     NEW_ITEMS = {
       type: "array",
-      items: { type: "object", properties: { name: TEXT, size: OPTIONAL_TEXT }, required: %w[name size], additionalProperties: false }
+      items: { type: "object", properties: { name: TEXT, size: OPTIONAL_TEXT, quantity: { type: [ "integer", "null" ] } },
+        required: %w[name size quantity], additionalProperties: false }
     }.freeze
     # The name isn't used, but models that write it next to the number fill this in far more reliably.
     ITEM_SIZES = {
       type: "array",
-      items: { type: "object", properties: { item: { type: "integer" }, name: TEXT, size: TEXT }, required: %w[item name size], additionalProperties: false }
+      items: { type: "object", properties: { item: { type: "integer" }, name: TEXT, size: OPTIONAL_TEXT, quantity: { type: [ "integer", "null" ] } }, required: %w[item name size quantity], additionalProperties: false }
     }.freeze
+
+    MAX_QUANTITY = 100
 
     PROPERTIES = {
       reply_text: TEXT,
@@ -32,6 +35,7 @@ module Ai
       sizes: ITEM_SIZES,
       language: { type: "string", enum: LANGUAGES },
       wants_to_buy: { type: "string", enum: WANTS_TO_BUY },
+      order_ok: { type: "boolean" },
       wants_items: ITEM_NUMBERS,
       declined_items: ITEM_NUMBERS,
       refused: { type: "string", enum: REFUSED },
@@ -66,7 +70,7 @@ module Ai
       {
         "language" => language, "new_items" => [], "wants_to_buy" => "unclear", "wants_items" => [], "declined_items" => [], "refused" => "none",
         "asked" => "none", "use_saved_details" => false, "wants_human" => false, "inappropriate" => false, "other_page" => false,
-        "existing_order" => false, "topic" => "shop", "city" => nil, "address" => nil, "sizes" => [], "link_for_item" => nil,
+        "existing_order" => false, "topic" => "shop", "city" => nil, "address" => nil, "sizes" => [], "quantities" => [], "order_ok" => false, "link_for_item" => nil,
         "image_description" => nil, "photo_product" => false, "photo_item" => nil, "photo_price" => nil, "photo_currency" => nil
       }
     end
@@ -97,6 +101,8 @@ module Ai
           "city" => payload["city"].to_s.squish.presence,
           "address" => payload["address"].to_s.squish.truncate(300).presence,
           "sizes" => item_sizes(payload["sizes"]),
+          "quantities" => item_quantities(payload["sizes"]),
+          "order_ok" => payload["order_ok"] == true,
           "link_for_item" => item_numbers(payload["link_for_item"]).first,
           "image_description" => payload["image_description"].to_s.squish.truncate(200).presence,
           "photo_product" => payload["photo_product"] == true,
@@ -117,10 +123,23 @@ module Ai
       end.first(10)
     end
 
+    def self.item_quantities(value)
+      Array(value).grep(Hash).filter_map do |entry|
+        number = item_numbers(entry["item"]).first
+        count = quantity(entry["quantity"])
+        { "item" => number, "quantity" => count } if number && count
+      end.first(10)
+    end
+
+    def self.quantity(value)
+      count = Integer(value, exception: false)
+      count if count&.between?(1, MAX_QUANTITY)
+    end
+
     def self.new_items(value)
       Array(value).grep(Hash).filter_map do |entry|
         name = text(entry["name"])
-        { "name" => name, "size" => text(entry["size"]) } if name
+        { "name" => name, "size" => text(entry["size"]), "quantity" => quantity(entry["quantity"]) } if name
       end.first(5)
     end
 

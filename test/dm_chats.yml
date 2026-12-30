@@ -60,17 +60,17 @@
   messages: [{ post: "Red leather bag", text: "I want this" }, "0300 0000000"]
   expect: { lead: contactable, asks: city }
 - name: everything at once
-  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000, House 1 Street 2 Gulshan, Karachi" }]
+  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000, House 1 Street 2 Gulshan, Karachi" }, "yes"]
   expect: { lead: ready, handoff: true }
 - name: everything but the address
   messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }]
   expect: { lead: contactable, handoff: false, asks: address }
 - name: step by step
-  messages: [{ post: "Running shoes", text: "price?" }, "ok I want it", "03000000000", "multan", "House 5, Street 9, Gulgasht Colony"]
+  messages: [{ post: "Running shoes", text: "price?" }, "ok I want it", "03000000000", "multan", "House 5, Street 9, Gulgasht Colony", "ji sab theek hai"]
   expect: { lead: ready, handoff: true, city: Multan }
 - name: short address with the city
   messages: [{ post: "Running shoes", text: "I want this" }, "03000000000", "lahore and 12 C DHA"]
-  expect: { lead: ready, handoff: true, city: Lahore, not_in_reply: 'address|street|landmark' }
+  expect: { lead: contactable, handoff: false, city: Lahore, in_reply: 'Is everything correct', not_in_reply: 'street|landmark' }
 - name: short address before the city
   messages: [{ post: "Running shoes", text: "I want this" }, "03000000000", "12 C DHA"]
   expect: { lead: contactable, not_in_reply: 'address|street|landmark' }
@@ -87,13 +87,13 @@
   messages: [{ post: "Red leather bag", text: "I want this" }, "no I don't want to share my number"]
   expect: { refused: phone, asks: city, not_in_reply: '(share|send|provide)[^.?!]*(number|phone)' }
 - name: refuses the number, then gives city and address
-  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "I won't give my number", "Lahore", "House 1, Street 2, Model Town"]
+  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "I won't give my number", "Lahore", "House 1, Street 2, Model Town", "ok"]
   expect: { lead: ready, handoff: true }
 - name: refuses the address
-  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }, "I don't want to give my address"]
+  messages: [{ post: "Red leather bag", text: "I want this, 0300 0000000 Karachi" }, "I don't want to give my address", "yes that's right"]
   expect: { lead: ready, handoff: true, refused: address }
 - name: refuses the number and the city
-  messages: [{ post: "Kettle", text: "order karna hai" }, "bas yehi", "number nahi dena", "shehar nahi bataunga", "House 1, Street 2"]
+  messages: [{ post: "Kettle", text: "order karna hai" }, "bas yehi", "number nahi dena", "shehar nahi bataunga", "House 1, Street 2", "han theek hai"]
   expect: { lead: ready, handoff: true }
 - name: turns down one of two items
   messages: [{ post: "Red leather bag", text: "price?" }, { post: "Black wallet", text: "and this?" }, "I don't want the wallet, I'll take the bag"]
@@ -212,12 +212,12 @@
   expect: { lead: none, not_in_reply: 'Lahore|House 1|03000000000|details' }
 - name: returning customer confirms saved details
   saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
-  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "yes same as before"]
+  messages: [{ post: "Red leather bag", text: "I want this" }, "nothing else", "yes same as before", "yes"]
   expect: { lead: ready, handoff: true }
 - name: returning customer keeps city and address but refuses the number
   saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
   messages: [{ post: "Red leather bag", text: "I want this" }, "city and address are same, but I don't want to share my number"]
-  expect: { lead: ready, handoff: true, not_in_reply: 'number|whatsapp' }
+  expect: { handoff: false, in_reply: 'Is everything correct', not_in_reply: '0300|WhatsApp:' }
 - name: returning customer gives a new address
   saved: { phone_number: "03000000000", city: "Lahore", address: "House 1, Street 2, Model Town" }
   messages: [{ post: "Red leather bag", text: "I want this" }, "new address please: House 9, Street 4, Gulberg"]
@@ -288,3 +288,42 @@
 - name: picture with an Urdu question is asked for its UK link in Urdu
   messages: [{ photo: bag.png, text: "یہ مل جائے گا؟" }]
   expect: { language: urdu, in_reply: 'UK ویب سائٹ لنک' }
+- name: order check then removes an item by name
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "actually remove the scarf"]
+  expect: { lead: contactable, handoff: false, wanted: 1, in_reply: 'Here is your order:\n\n1\. Leather Tote' }
+- name: order check then removes an item in Roman Urdu
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "scarf rehne dein"]
+  expect: { handoff: false, wanted: 1, in_reply: '1\. Leather Tote' }
+- name: order check then a quantity and a colour
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "I want 2 of the scarf, in blue"]
+  expect: { handoff: false, wanted: 2, quantities: '2 \| 1', sizes: 'blue', in_reply: 'Quantity: 2' }
+- name: order check then a new address
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "wrong address, it is House 9, Street 4, Clifton"]
+  expect: { handoff: false, in_reply: 'House 9, Street 4' }
+- name: order check then a question, then yes
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "how long does delivery take?", "ok confirm it"]
+  expect: { lead: ready, handoff: true, in_reply: 'order is confirmed' }
+- name: order check then a question is not a yes
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "is cash on delivery possible?"]
+  expect: { lead: contactable, handoff: false, not_in_reply: 'order is confirmed', in_reply: 'Is everything in your order correct' }
+- name: order check then yes in other words
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "looks good to me, no changes needed"]
+  expect: { lead: ready, handoff: true, wanted: 2 }
+- name: order check then cancels everything
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, "cancel the whole order, I don't want anything"]
+  expect: { handoff: false, wanted: 0, not_in_reply: 'order is confirmed' }
+- name: order check then adds another item
+  messages: [{ links: ["https://shop.example.co.uk/scarf", "https://shop.example.co.uk/bag"], text: "I want both, 0300 0000000, House 1 Street 2 Gulshan, Karachi", pages: { "https://shop.example.co.uk/scarf": '<meta property="og:title" content="Silk Scarf"><meta property="product:price:amount" content="99.00"><meta property="product:price:currency" content="GBP">', "https://shop.example.co.uk/bag": '<meta property="og:title" content="Leather Tote"><meta property="product:price:amount" content="245.00"><meta property="product:price:currency" content="GBP">' } }, { link: "https://shop.example.co.uk/hat", text: "add this too please", pages: { "https://shop.example.co.uk/hat": '<meta property="og:title" content="Wool Hat"><meta property="product:price:amount" content="20.00"><meta property="product:price:currency" content="GBP">' } }]
+  expect: { handoff: false, wanted: 3, in_reply: '3\. Wool Hat' }
+- name: quantity of a described item
+  messages: ["I need 3 Velvet foundations in shade 22N"]
+  expect: { items: 1, quantities: '3', sizes: '22N' }
+- name: a volume and a shoe size are not a quantity
+  messages: ["I want the Rose perfume 50ml and Running shoes size 8"]
+  expect: { items: 2, quantities: '1 \| 1' }
+- name: quantity of a described item in Roman Urdu
+  messages: ["mujhe 2 black leather wallets chahiye"]
+  expect: { items: 1, quantities: '2' }
+- name: two described items with their own quantities
+  messages: ["I want 2 lipsticks in red and 1 silk scarf"]
+  expect: { items: 2, quantities: '2 \| 1' }

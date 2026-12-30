@@ -51,7 +51,7 @@ module Admin
     end
 
     def item_params
-      permitted = params.require(:customer_item).permit(:number, :name, :source, :order_type, :status, :url, :media_id, :description, :variant, :price, :currency)
+      permitted = params.require(:customer_item).permit(:number, :name, :source, :order_type, :status, :url, :media_id, :description, :variant, :quantity, :price, :currency)
       %i[url media_id description variant currency price].each { |key| permitted[key] = permitted[key].presence if permitted.key?(key) }
       permitted
     end

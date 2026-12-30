@@ -3,7 +3,7 @@
 <% if items.any? %>
   <div class="-mx-5 overflow-x-auto">
     <table class="ui-table">
-      <thead><tr><th>#</th><th>Item</th><th>Status</th><th>Price</th><th>Type</th><th class="max-sm:hidden">From</th><th>Size or colour</th><% if actions %><th></th><% end %></tr></thead>
+      <thead><tr><th>#</th><th>Item</th><th>Status</th><th>Price</th><th>Type</th><th class="max-sm:hidden">From</th><th>Size or colour</th><th>Qty</th><% if actions %><th></th><% end %></tr></thead>
       <tbody>
         <% items.each do |item| %>
           <tr>
@@ -21,6 +21,7 @@
             <td class="whitespace-nowrap text-ink-600"><%= order_type_label(item.order_type) %></td>
             <td class="text-ink-600 max-sm:hidden"><%= item.source.humanize %></td>
             <td class="text-ink-600"><%= item.variant.presence || "–" %></td>
+            <td class="tabular-nums"><%= item.quantity %></td>
             <% if actions %><td><div class="flex justify-end gap-2"><%= yield item %></div></td><% end %>
           </tr>
         <% end %>

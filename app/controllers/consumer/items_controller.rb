@@ -27,7 +27,7 @@ module Consumer
     end
 
     def item_params
-      permitted = params.require(:customer_item).permit(:name, :status, :variant, :price, :currency)
+      permitted = params.require(:customer_item).permit(:name, :status, :variant, :quantity, :price, :currency)
       %i[variant price currency].each { |key| permitted[key] = permitted[key].presence if permitted.key?(key) }
       permitted
     end

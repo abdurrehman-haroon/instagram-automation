@@ -14,6 +14,9 @@
       <%= render "shared/ui/field", label: "Size or colour", id: "customer_item_variant" do %>
         <%= f.text_field :variant, class: "ui-input" %>
       <% end %>
+      <%= render "shared/ui/field", label: "Quantity", id: "customer_item_quantity" do %>
+        <%= f.number_field :quantity, min: 1, class: "ui-input" %>
+      <% end %>
       <%= render "shared/ui/field", label: "Price", id: "customer_item_price" do %>
         <%= f.number_field :price, step: "0.01", min: 0, class: "ui-input" %>
       <% end %>

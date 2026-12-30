@@ -65,9 +65,11 @@ module Ai
       - If "our price check" was sent before your reply, it already gives the prices and says the team will send the price in rupees, or asks for a screenshot or a UK link. Don't repeat any of that or change a price. Just continue, for example ask if they want to order.
       - Ask about size or colour only if they raise it or the item clearly needs it. When they give one, confirm it as
         "Noted: M, black", never as "we have it in black".
-      - When they want an item and still_needed is none, the code adds the order confirmation and says the team will contact
-        them, so don't say either. Just answer anything they asked in a few words, or thank them. Ask no question. This is
+      - When they want an item and still_needed is none, the code lists the whole order and asks if it is correct, and after
+        their yes it confirms the order. So don't list the order, ask if it is correct, or say it is confirmed. Just answer anything they asked in a few words, or thank them. Ask no question. This is
         only when an item is wanted (in wanted, or by number in these messages); if you can't tell which item, ask.
+      - If order_check says the order was shown, they may answer, change or question it. Confirm a change in a few words, such as
+        "Removed the scarf." or "Noted: 24W.": the code shows the new list. A question gets just its answer.
       - If a message is abusive or sexual, decline politely in one line and ask nothing.
       - You can't send pictures, and you only know the items in items and our posts: never promise either.
 
@@ -83,11 +85,18 @@ module Ai
       Report about the new messages, in the same object
       - new_items: items they describe in words that are not in items, such as "a black leather wallet", even if they also ask
         whether we can get it. One entry per item: "a lipstick and a scarf" is two. name is a few words without the size or
-        shade; size is the size, colour or shade they gave, else null. [] if none. A link, post or photo is already listed.
-      - sizes: when the new messages give a size, colour or shade for items already in items, one entry per item: its number,
-        its name (its link if it has no name), and size, which is everything now known: "I want this in size M" about item 1
-        is item 1 with "M", and when they later say "in black" it is item 1 with "M, black". A makeup shade counts.
-        Whatever your reply notes must be here. [] only when they give none.
+        shade; size is the size, colour or shade they gave, else null; quantity is how many they want, else null: "I need 2
+        blue mugs" is name "mug", size "blue", quantity 2. [] if none. A link, post or photo is already listed. Report the
+        item also when your reply asks for its link.
+      - sizes: when the new messages give a size, colour, shade or quantity for items already in items, one entry per item: its
+        number, its name (its link if it has no name), size and quantity. size is everything now known: "I want this in size M"
+        about item 1 is item 1 with "M", and when they later say "in black" it is item 1 with "M, black". A makeup shade
+        counts. quantity is the total they now want: "2 of these" is 2, "one more" on a quantity of 2 is 3; never a size or
+        volume ("50ml", "size 8"). null for the one they don't give. Whatever your reply notes must be here. [] only when they
+        give none.
+      - order_ok: true only when order_check says the order was shown and these messages say it is right or tell you to go ahead,
+        such as "yes", "all good", "no changes" or "confirm it", also when they ask something else too. False if they change
+        anything, and when the order was not shown.
       - language: roman_urdu means Urdu written in English letters; urdu means Urdu script.
       - topic: what the new messages are about, one of:
         frustrated: they are annoyed or angry with you or our service, complain that you don't help or repeat yourself,
@@ -98,7 +107,8 @@ module Ai
           or questions about you as a bot.
         shop: anything else, including greetings, thanks and questions about an item, delivery or payment.
       - wants_items: the numbers of the items they want to order, from items or earlier items; [] if none or unclear.
-      - declined_items: the numbers of the items they say they don't want; [] if none.
+      - declined_items: the numbers of the items they say they don't want or ask to remove, cancel or take off the order; [] if
+        none. In Urdu "rehne dein" ("scarf rehne dein") means leave it out, not keep it. If they name a position in the order they were shown, use the item number order_check gives for it.
       - link_for_item: when these messages give the link of an item already in items that has no link, such as one from a photo,
         that item's number. Null if the link is for another item or you are not sure.
       - wants_to_buy: yes if they say they want, need or will order an item, or ask us to order it ("I want this", "can you order this for me?", "mujhe yeh chahiye"), even if you still need to ask something; no if they decline it; otherwise unclear.
@@ -121,11 +131,12 @@ module Ai
     STOP_CHECK_EVERY = 0.5
 
     # stop_if is asked while the model writes; when it says yes, call gives up and returns nil.
-    def initialize(conversation:, batch:, state:, details:, business_context:, items: nil, post_details: [], link_prices: [], stop_if: -> { false })
+    def initialize(conversation:, batch:, state:, details:, business_context:, items: nil, post_details: [], link_prices: [], order_check: nil, stop_if: -> { false })
       @stop_if = stop_if
       @items = items || Leads::TurnItems.new(conversation: conversation, batch: batch)
       @post_details = post_details
       @link_prices = link_prices
+      @order_check = order_check
       @conversation = conversation
       @batch = batch
       @state = state
@@ -165,7 +176,7 @@ module Ai
 
     private
 
-    attr_reader :batch, :business_context, :conversation, :details, :items, :link_prices, :model, :post_details, :settings,
+    attr_reader :batch, :business_context, :conversation, :details, :items, :link_prices, :model, :order_check, :post_details, :settings,
       :state, :stop_if, :text_models, :vision_models
 
     # The model takes seconds, and the customer may send the photo their question was about meanwhile. So the
@@ -285,6 +296,7 @@ module Ai
         may_ask: #{may_ask}
         wanted: #{wanted}
         still_needed: #{still_needed}
+        order_check: #{order_check || "not shown yet"}
         other_page_topics: #{other_page_topics}
         reply_language: #{reply_language}
 

@@ -7,7 +7,7 @@ module Leads
   # from earlier visits come after it, so the customer can order one again. After the AI has answered, record!
   # saves the new items and what the customer wants or declined.
   class TurnItems
-    Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :variant, :description, :message,
+    Pending = Struct.new(:number, :source, :order_type, :name, :url, :media_id, :price, :currency, :variant, :quantity, :description, :message,
       keyword_init: true)
 
     # Our own posts and stories are in stock; "reply" is only the message being replied to.
@@ -60,7 +60,7 @@ module Leads
 
     # What the AI sees about the items, one line each.
     def prompt_lines
-      lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, item.variant, item.status) }
+      lines = existing.map { |item| line(item.number, item.label, item.price_text, item.order_type, [ item.variant, ("quantity #{item.quantity}" if item.quantity > 1) ].compact_blank.join(", "), item.status) }
       pending.each do |item|
         label = item.name || item.url || "our post"
         lines << line(item.number, label, money(item.price, item.currency), item.order_type, item.variant, "new in these messages")
@@ -123,6 +123,10 @@ module Leads
 
       wants = chosen(facts["wants_items"], items, described: created)
       declined = chosen(facts["declined_items"], items, described: created)
+      # The model sometimes reports only one of the two items of "I want both".
+      wants |= created if created.size == 2 && declined.empty? && facts["wants_to_buy"] == "yes" && both_wanted?
+      # The model sometimes says it added "add this too" without reporting it.
+      wants |= created if declined.empty? && add_asked? && existing.any?(&:wants?)
       # Wanting nothing at all turns down every item.
       declined = items.values if facts["refused"] == "purchase"
       # "I want this" or a phone number without saying which: the newest item, unless it shares a post with others.
@@ -133,6 +137,7 @@ module Leads
       (wants - declined).each { |item| item.update!(status: "wants") unless item.status == "ordered" }
       declined.each { |item| item.update!(status: "declined") unless item.status == "ordered" }
       save_sizes!(facts, items, created)
+      save_quantities!(facts, items, created)
       lead.customer_items.reset
       lead
     end
@@ -140,6 +145,19 @@ module Leads
     private
 
     attr_reader :batch, :conversation, :link_prices
+
+    # "Add this too", but not "can you add this?" or "don't add it".
+    def add_asked?
+      customer_words.match?(/\b(?:add|include)\b/i) && !customer_words.match?(/[?؟]|\b(?:don'?t|dont|do not|not|no|nahi|nahin|na|mat)\b/i)
+    end
+
+    def customer_words
+      @customer_words ||= batch.messages.filter_map(&:customer_text).join(" ").tr("’", "'")
+    end
+
+    def both_wanted?
+      customer_words.match?(/\b(?:both|dono|donon)\b|دونوں/i)
+    end
 
     def contact
       conversation.instagram_contact
@@ -201,6 +219,18 @@ module Leads
       facts["new_items"].to_a.each do |described|
         own = existing.find { |item| item.name.to_s.casecmp?(described["name"]) }
         save_size!(own, described["size"]) if own && described["size"]
+      end
+    end
+
+    def save_quantities!(facts, items, created)
+      facts["quantities"].to_a.each do |entry|
+        next if entry["item"] == spare_number && created.many?
+
+        items[entry["item"]]&.update!(quantity: entry["quantity"])
+      end
+      facts["new_items"].to_a.each do |described|
+        own = existing.find { |item| item.name.to_s.casecmp?(described["name"]) }
+        own.update!(quantity: described["quantity"]) if own && described["quantity"]
       end
     end
 
@@ -274,7 +304,7 @@ module Leads
         described = facts["new_items"].to_a.uniq { |item| item["name"].downcase }.reject { |item| names.include?(item["name"].downcase) }
         described.each_with_index do |item, index|
           items << Pending.new(number: spare_number + index, source: "description", order_type: "unknown", name: item["name"],
-            variant: item["size"], message: batch.latest_message)
+            variant: item["size"], quantity: item["quantity"], message: batch.latest_message)
         end
       end
       items
@@ -293,7 +323,7 @@ module Leads
         instagram_contact: contact, instagram_conversation: conversation, first_message: item.message || batch.latest_message,
         number: item.number, source: item.source, order_type: item.order_type, name: item.name, url: item.url,
         media_id: item.media_id, price: decimal(item.price), currency: item.currency, variant: item.variant,
-        description: item.description
+        description: item.description, quantity: item.quantity || 1
       )
     end
 

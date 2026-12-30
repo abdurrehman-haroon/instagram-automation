@@ -39,9 +39,22 @@ When the AI provider's rate limit is reached, the reply waits as long as the pro
 
 ### Leads
 
-A conversation is **interested** (knows the product and wants it), **contactable** (gave a phone number) or **ready** (product, phone and city). The team is emailed once for each level.
+A conversation is **interested** (wants a product), **contactable** (gave a phone number) or **ready** (the order is complete and the team can take it). The team is emailed once per lead, when it is ready.
 
-The turn that makes a lead ready always ends with a fixed order confirmation in the customer's language (`Dms::OrderConfirmedReply`): the wanted items, one per line with colour and size, and that the team will contact them for payment and delivery. The AI's own reply is kept only as an answer to what they asked: its questions and its words about the team or confirming are dropped, since the team takes over and nobody would answer them.
+Once the bot has everything it needs, it shows the customer the whole order and asks if it is correct (`Dms::OrderCheck`): each item with its size or colour and quantity, the address and the WhatsApp number. Missing details are left out, and prices are never shown, because the team confirms those. A long order is shortened to fit one Instagram message.
+
+| The customer | What happens |
+|---|---|
+| Says yes, in any wording, or 👍 | The order is confirmed, the lead is ready and the team takes over |
+| Changes, adds or removes something ("remove 2", "not the bag") | It is saved and the new order is shown |
+| Says only "no" | The bot asks what they would like to change. The order is not cancelled |
+| Asks something | It is answered, with a short "is everything correct?", at most twice |
+| Removes everything | Nothing is confirmed, and the bot asks what they are looking for |
+| Doesn't answer for 30 minutes | The team is emailed the order, marked as not confirmed (`Instagram::UnconfirmedOrderJob`). The bot stays on, so a later yes still confirms it |
+
+Plain answers ("yes", "theek hai", "no", "remove 2") are read in code, only right after the bot asked, and the AI reads the rest (`order_ok`). Each order check remembers exactly what it showed, so only the order the customer saw can be confirmed. The team and the customer can both change the quantity of an item; it is 1 unless they say otherwise.
+
+The confirmation is a fixed text in the customer's language (`Dms::OrderConfirmedReply`): the wanted items, one per line, and that the team will contact them for payment and delivery. The AI's own reply is kept only as an answer to what they asked: its questions and its words about the team or confirming are dropped.
 
 Items from the customer's past visits are listed for the AI after this visit's items, numbered. When the customer asks for one again, by name or as "the same one", it is copied into the new lead as wanted (`Leads::TurnItems`). The customer's words must point to it, because the model sometimes picks a past item nobody mentioned. Only a ready lead or a request for a person pauses the bot.
 

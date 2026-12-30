@@ -35,7 +35,7 @@
                   <% if item["price"] %>
                     <div><%= item["price"] %><%= " (incl. #{item["vat"]} UK VAT)" if item["vat"] %></div>
                   <% end %>
-                  <div style="color:#53647f;font-size:12px;"><%= [item["order_type"] == "in_stock" ? "In stock" : (item["order_type"] == "custom" ? "Custom order" : nil), item["source"]&.humanize, item["variant"]].compact.join(" · ") %></div>
+                  <div style="color:#53647f;font-size:12px;"><%= [item["order_type"] == "in_stock" ? "In stock" : (item["order_type"] == "custom" ? "Custom order" : nil), item["source"]&.humanize, item["variant"], "Quantity: #{item["quantity"] || 1}"].compact.join(" · ") %></div>
                   <% if item["description"] %>
                     <div style="color:#4d5f7a;font-size:13px;">Photo (described by AI): <%= item["description"] %></div>
                   <% end %>

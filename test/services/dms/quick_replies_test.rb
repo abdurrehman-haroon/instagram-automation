@@ -69,7 +69,7 @@ module Dms
       assert_equal 1, @conversation.ask_counts["phone"]
     end
 
-    test "tapping a city saves it, then the address is asked for, and with it the lead is ready" do
+    test "tapping a city saves it, then the address is asked for, and with it the order is shown" do
       @conversation.instagram_contact.update!(phone_number: "+923000000000")
       lead = @conversation.open_lead!
       lead.confirm_details!(%w[phone])
@@ -86,9 +86,8 @@ module Dms
       lead.confirm_details!(%w[address])
       reply = tap!(@conversation, DmQuickReply.find_by!(value: "Karachi"))
 
-      assert_equal "ready", lead.reload.stage
-      assert @conversation.reload.handoff_active?
-      assert_nil reply.payload["quick_replies"]
+      assert_includes reply.content, "Here is your order:"
+      assert_empty reply.payload["quick_replies"].to_a
     end
 
     test "a deleted button, or an ask_ai one, goes to the AI as typed text" do
@@ -133,11 +132,10 @@ module Dms
       assert_equal "contactable", lead.stage, "not ready on saved details alone"
       assert_not @conversation.handoff_active?
 
-      tap!(@conversation, DmQuickReply.find_by!(action: "use_saved"))
+      reply = tap!(@conversation, DmQuickReply.find_by!(action: "use_saved"))
 
       assert_equal %w[phone city address], lead.reload.confirmed_details
-      assert_equal "ready", lead.stage
-      assert @conversation.reload.handoff_active?
+      assert_includes reply.content, "Here is your order:"
     end
 
     test "Change them asks for the new details and keeps the saved ones unconfirmed" do

@@ -150,6 +150,8 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - After a picture of a product the bot asks for its UK link (`Dms::UkLinkRequest`), and that link goes on the same item. The screenshot asked for after an unreadable link also fills in that link's item.
 - The eval chats use the production DM settings (`db/seeds/dm_settings.rb`) and can send pictures.
 - Replies to a picture follow the customer's language: the picture model mixed up Urdu script, Roman Urdu and English.
+- The customer is shown the whole order, without prices, and the order is confirmed only after their yes (`Dms::OrderCheck`). They can change or remove items in their own words. With no answer for 30 minutes the team gets the order, marked as not confirmed (`Instagram::UnconfirmedOrderJob`). Needs the migration.
+- The quantity of each item is saved and shown in the order, the emails and the dashboards.
 
 **To decide with the owner:**
 

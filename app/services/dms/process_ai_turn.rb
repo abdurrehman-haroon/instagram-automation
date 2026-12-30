@@ -86,7 +86,8 @@ module Dms
       newer_arrived = -> { may_drop_draft && newer_messages_than?(batch.last_message_id) }
       return Result.new(status: :superseded, last_message_id: batch.last_message_id) if newer_arrived.call
 
-      if batch.only_acknowledgement?
+      order_answer = answer_about_order(batch)
+      if order_answer.nil? && batch.only_acknowledgement?
         mark_processed!(batch)
         return Result.new(status: :noop, last_message_id: batch.last_message_id)
       end
@@ -97,6 +98,8 @@ module Dms
       # even when the AI reply limit is reached.
       route = if Dms::QuickReplyAction.button_for(batch)
         :button
+      elsif order_answer
+        :order_answer
       elsif other_page.matches?
         :other_page
       elsif Dms::PersonRequest.asked?(customer_text(batch))
@@ -114,7 +117,7 @@ module Dms
         return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
       end
 
-      draft = write_reply(batch, state, route: route, other_page: other_page, stop_if: newer_arrived)
+      draft = write_reply(batch, state, route: route, other_page: other_page, order_answer: order_answer, stop_if: newer_arrived)
       return Result.new(status: :superseded, last_message_id: batch.last_message_id) if draft.nil?
 
       delivery_error = nil
@@ -131,7 +134,7 @@ module Dms
     end
 
     # What a turn has worked out before it takes the lock. Returns nil when a newer message stopped the AI.
-    def write_reply(batch, state, route:, other_page:, stop_if:)
+    def write_reply(batch, state, route:, other_page:, order_answer:, stop_if:)
       details = Workflow::Contacts::DetailExtractor.new(inbound_batch: batch).call
       business_notes = Knowledge::BusinessNotes.new(business_content: business_content).call
       post_details = route == :ai ? Instagram::OwnPostDetails.new(account: account).call(batch.shared_content) : []
@@ -142,6 +145,8 @@ module Dms
       when :button
         Dms::QuickReplyAction.new(button: Dms::QuickReplyAction.button_for(batch), state: state, contact: conversation.instagram_contact,
           has_items: items.any?, lead: conversation.open_lead).call
+      when :order_answer
+        order_answer_reply(order_answer, language: Dms::MessageLanguage.guess(customer_text(batch)) || state["language"])
       when :other_page
         other_page.call
       when :person
@@ -152,10 +157,14 @@ module Dms
         Ai::ReplyComposer.new(
           conversation: conversation, batch: batch, state: state, items: items, details: details,
           business_context: business_notes, post_details: post_details,
-          link_prices: CustomOrders::PriceReply.covered(link_prices), stop_if: stop_if
+          link_prices: CustomOrders::PriceReply.covered(link_prices), order_check: order_check_for_ai, stop_if: stop_if
         ).call
       end
       return if reply.nil?
+
+      # "Wrong address" about the order they were just shown is not about an older one, whatever the AI says.
+      # Dms::OrderStatusReply still catches a clear "where is my order".
+      reply["facts"]["existing_order"] = false if route == :ai && order_check_for_ai
 
       fix_language!(reply, batch, state)
       Workflow::FactsCheck.new(facts: reply["facts"] || {}, batch: batch, reply_text: reply["reply_text"]).call
@@ -213,6 +222,7 @@ module Dms
       return Result.new(status: :suppressed) if conversation.handoff_cooldown_active?(business_content: business_content)
 
       contact = conversation.instagram_contact
+      had_order = wanted_items(conversation.open_lead).any?
       phone_given = draft.details["phone_number"].present?
       given = sync_contact_details!(details: draft.details, facts: facts)
       lead = draft.not_a_lead ? conversation.open_lead : draft.items.record!(facts: facts, phone_given: phone_given)
@@ -248,7 +258,16 @@ module Dms
       confirm_rest = confirm_rest?(draft, lead: lead, contact: contact, facts: facts)
       facts["asked"] = "confirm" if confirm_rest
       new_state = Workflow::StateResolver.new(current_state: draft.state, details: draft.details, facts: facts, lead: lead, contact: contact).call
-      lead&.raise_stage!(lead.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state)))
+      lead_stage = lead&.stage_for(contact, phone_given: phone_given, settled: Workflow::StateResolver.settled(new_state))
+      # Everything is known, but the customer hasn't said yet that the order is right. Only then is it ready for the team.
+      order_pending = lead_stage == "ready" && lead.order_confirmed_at.nil?
+      # Only the exact order they were shown can be confirmed.
+      order_confirmed = order_pending && !draft.not_a_lead && facts["order_ok"] == true && shown_order(lead) == order_now(lead)
+      if order_pending && !order_confirmed
+        lead_stage = contact.phone_number.present? ? "contactable" : "interested"
+        new_state["stage"] = "has_product_reference"
+      end
+      lead&.raise_stage!(lead_stage)
       before_turn = conversation.slice(*InstagramConversation::CHAT_STATE_COLUMNS, "status_id", "disposition_id")
       conversation.update!(new_state.slice(*InstagramConversation::CHAT_STATE_COLUMNS))
       conversation.apply_workflow_status!
@@ -256,11 +275,10 @@ module Dms
       route_to_human!(batch: batch, reason: Dms::OrderStatusReply::REASON) if facts["existing_order"]
       topic_handoff = Dms::TopicReply::HANDOFF_REASONS[facts["topic"]]
       route_to_human!(batch: batch, reason: topic_handoff) if topic_handoff
-      # The team is emailed once per lead, when it has everything they need, and the customer is told the order is confirmed.
-      order_confirmed = lead&.stage == "ready" && lead.emailed_at.nil?
+      # The customer said the order is right: the team is emailed, and the customer is told it is confirmed.
       if order_confirmed
         route_to_human!(batch: batch, reason: "ready_for_human_followup")
-        lead.update!(emailed_at: Time.current)
+        lead.update!(emailed_at: lead.emailed_at || Time.current, order_confirmed_at: Time.current)
       end
 
       # They were already answered politely once; another such message gets no reply.
@@ -269,10 +287,14 @@ module Dms
         return Result.new(status: :suppressed, last_message_id: batch.last_message_id)
       end
 
-      reply_text = Workflow::ReplyGuardrails.new(
-        reply_text: draft.reply["reply_text"], approved_text: draft.approved_text, post_price: draft.post_price,
-        withheld: withheld_details(draft, facts: facts, lead: lead, contact: contact, state: new_state)
-      ).call
+      # Blank only when the customer's answer about the order needs no words before the list or the confirmation.
+      reply_text = draft.reply["reply_text"].to_s
+      if reply_text.present?
+        reply_text = Workflow::ReplyGuardrails.new(
+          reply_text: reply_text, approved_text: draft.approved_text, post_price: draft.post_price,
+          withheld: withheld_details(draft, facts: facts, lead: lead, contact: contact, state: new_state)
+        ).call
+      end
       reply_text = without_question_about(reply_text, detail: facts["refused"]) if asked_refused
       reply_text = without_question_about(reply_text, detail: asked_given) if asked_given
       reply_text = without_question_about(reply_text, detail: over_asked) if over_asked
@@ -284,16 +306,24 @@ module Dms
       if price_reply
         reply_text = [ price_reply, without_price_talk(reply_text) ].compact_blank.join("\n\n")
       end
-      # The confirmation drops the AI's own questions, so whether it asks for the link is checked without them.
-      reply_text = answer_only(reply_text) if order_confirmed
+      order_check = (order_check_to_send(draft, lead: lead) if order_pending && !order_confirmed)
+      # The order check and the confirmation replace the AI's own questions, so whether it asks for the link is checked without them.
+      if order_confirmed || order_check == "full"
+        reply_text = answer_only(reply_text)
+      elsif order_check
+        reply_text = without_questions(reply_text)
+      end
       link_request = Dms::UkLinkRequest.new(facts: facts, batch: batch, items: draft.items).call(reply_text: reply_text) unless draft.not_a_lead
-      reply_text = [ reply_text, link_request ].compact_blank.join("\n\n") if link_request && !order_confirmed
+      disclaimer = FIRST_AI_MESSAGE_DISCLAIMER unless bot_replied_before?
       if order_confirmed
         confirmation = Dms::OrderConfirmedReply.new.call(language: facts["language"], items: lead.customer_items.select(&:wants?))
         reply_text = [ reply_text, confirmation, link_request ].compact_blank.join("\n\n")
+      else
+        reply_text = [ reply_text, link_request ].compact_blank.join("\n\n")
+        reply_text = with_order_check(reply_text, kind: order_check, lead: lead, language: facts["language"], after: disclaimer) if order_check
+        reply_text = with_next_item_question(reply_text, language: facts["language"]) if reply_text.blank? || order_emptied?(lead, had_order: had_order, facts: facts)
       end
-      first_ai_reply = !bot_replied_before?
-      reply_text = [ reply_text, FIRST_AI_MESSAGE_DISCLAIMER ].join("\n\n") if first_ai_reply
+      reply_text = [ reply_text, disclaimer ].compact.join("\n\n")
       if repeat_of_last_reply?(reply_text)
         Rails.logger.info("process_ai_turn.repeat_not_sent conversation_id=#{conversation.id}")
         mark_processed!(batch)
@@ -303,8 +333,9 @@ module Dms
       begin
         Dms::Sender.new(account: account, conversation: conversation).call(
           reply_text: reply_text,
-          metadata: (draft.reply["llm_metadata"] || {}).merge("conversation_state" => new_state),
-          quick_replies: draft.not_a_lead ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state, lead: lead, reply_text: reply_text).call,
+          metadata: (draft.reply["llm_metadata"] || {}).merge("conversation_state" => new_state, Dms::OrderCheck::MARK => order_check,
+            "order_shown" => (order_now(lead) if order_check == "full")).compact,
+          quick_replies: draft.not_a_lead || order_check ? [] : Dms::QuickReplyPicker.new(conversation: conversation, batch: batch, state: new_state, lead: lead, reply_text: reply_text).call,
           reply_to_platform_message_id: batch.latest_message.platform_message_id
         )
       rescue MetaGraph::Error
@@ -314,9 +345,121 @@ module Dms
       end
 
       mark_processed!(batch)
-      book_follow_up!(state: new_state, lead: lead) unless draft.not_a_lead
+      if order_pending && !order_confirmed
+        book_unconfirmed_order!(lead)
+      elsif !draft.not_a_lead
+        book_follow_up!(state: new_state, lead: lead)
+      end
       ActiveRecord.after_all_transactions_commit { Instagram::ChatSummaryJob.perform_later(conversation.id) }
       Result.new(status: :processed, last_message_id: batch.last_message_id)
+    end
+
+    # The order as an order check shows it: its items in that order, and a fingerprint of everything in it.
+    def order_now(lead)
+      items = wanted_items(lead)
+      shown = items.map { |item| [ item.id, item.name, item.variant, item.quantity ] } + order_details.values_at(*Lead::DETAILS.keys)
+      { "items" => items.map(&:id), "fingerprint" => Digest::SHA256.hexdigest(shown.to_json) }
+    end
+
+    # A saved number or address they don't want used isn't part of the order.
+    def order_details
+      contact = conversation.instagram_contact
+      { "phone" => contact.phone_number, "city" => contact.city, "address" => contact.address }.except(*conversation.refused).compact_blank
+    end
+
+    def wanted_items(lead)
+      lead ? lead.customer_items.reload.select(&:wants?) : []
+    end
+
+    # The bot's messages of this visit that showed the order or asked again whether it is right, oldest first.
+    def order_checks(lead)
+      replies = conversation.instagram_messages.outbound_scope.assistant_scope.not_failed
+      replies.where("instagram_messages.created_at >= ?", lead.created_at).order(:id).last(20).map { |reply| reply.llm_metadata.to_h }
+        .select { |metadata| metadata[Dms::OrderCheck::MARK].present? }
+    end
+
+    # The order in the last list the customer got. Kept on that message, so a change they haven't seen yet, such as one whose
+    # reply failed to send, is never taken as confirmed.
+    def shown_order(lead)
+      order_checks(lead).filter_map { |metadata| metadata["order_shown"] }.last
+    end
+
+    # A plain yes, no or "remove 2", but only right after the bot asked whether the order is right: a yes to anything else
+    # must not confirm an order. An item to remove comes back as that item.
+    def answer_about_order(batch)
+      lead = conversation.open_lead
+      return if lead.nil? || lead.order_confirmed_at
+
+      last_reply = conversation.instagram_messages.outbound_scope.not_failed.order(:id).last
+      return if last_reply.nil? || last_reply.llm_metadata.to_h[Dms::OrderCheck::MARK].blank?
+
+      answer = Dms::OrderCheck.answer(batch)
+      return answer unless answer.is_a?(Integer)
+
+      # The position in the list they saw, not in the list as it is now: a retried turn must not remove a second item.
+      item_id = shown_order(lead)&.fetch("items")&.at(answer - 1) if answer.positive?
+      lead.customer_items.find_by(id: item_id) if item_id
+    end
+
+    # The same shape as the AI's answer.
+    def order_answer_reply(answer, language:)
+      facts = Ai::OutputValidator.neutral_facts(language)
+      facts["order_ok"] = answer == :yes
+      facts["declined_items"] = [ answer.number ] if answer.is_a?(CustomerItem)
+      text = answer == :no ? Dms::OrderCheck.text(:change, language) : ""
+      { "reply_text" => text, "facts" => facts, "llm_metadata" => { "order_answer" => answer.is_a?(CustomerItem) ? "remove" : answer.to_s } }
+    end
+
+    # The positions the customer sees don't always match the item numbers the AI works with.
+    def order_check_for_ai
+      lead = conversation.open_lead
+      shown = shown_order(lead) if lead && lead.order_confirmed_at.nil?
+      return if shown.nil?
+
+      numbers = lead.customer_items.where(id: shown["items"]).pluck(:id, :number).to_h
+      positions = shown["items"].each_with_index.filter_map { |id, index| "#{index + 1} is item #{numbers[id]}" if numbers[id] }
+      "shown, waiting for their yes. Positions in their list: #{positions.join(", ")}"
+    end
+
+    # The whole order the first time and after every change, then at most twice only the question. Nothing when they were
+    # just asked what to change, or asked about another item: the reply's own question comes first.
+    def order_check_to_send(draft, lead:)
+      return if draft.not_a_lead || conversation.handoff_active? || draft.facts["inappropriate"]
+      return if draft.reply.dig("llm_metadata", "order_answer") == "no"
+
+      return "full" if shown_order(lead) != order_now(lead)
+
+      asked_about = lead.customer_items.any? { |item| item.status == "asked" && draft.batch.message_ids.include?(item.first_message_id) }
+      times_asked = order_checks(lead).count { |metadata| metadata[Dms::OrderCheck::MARK] == "again" }
+      "again" if !asked_about && times_asked < Ai::ReplyComposer::MAX_ASKS
+    end
+
+    def with_order_check(reply_text, kind:, lead:, language:, after:)
+      return [ reply_text, Dms::OrderCheck.text(:again, language) ].compact_blank.join("\n\n") if kind == "again"
+
+      room = Dms::OrderCheck::MAX_BYTES - reply_text.bytesize - after.to_s.bytesize
+      check = Dms::OrderCheck.new(items: wanted_items(lead), details: order_details, language: language).message(room: room)
+      [ reply_text, check ].compact_blank.join("\n\n")
+    end
+
+    # They took the last item off the order, without saying they want nothing.
+    def order_emptied?(lead, had_order:, facts:)
+      had_order && wanted_items(lead).empty? && facts["refused"] != "purchase" && !conversation.handoff_active?
+    end
+
+    def with_next_item_question(reply_text, language:)
+      return reply_text if reply_text.match?(/[?؟]/)
+
+      [ reply_text, LOOKING_FOR_QUESTION.fetch(language.to_s, LOOKING_FOR_QUESTION["english"]) ].compact_blank.join(" ")
+    end
+
+    def book_unconfirmed_order!(lead)
+      return if conversation.handoff_active? || lead.emailed_at
+
+      reply_id = conversation.instagram_messages.outbound_scope.assistant_scope.not_failed.maximum(:id)
+      ActiveRecord.after_all_transactions_commit do
+        Instagram::UnconfirmedOrderJob.set(wait: Instagram::UnconfirmedOrderJob::WAIT).perform_later(lead.id, reply_id)
+      end
     end
 
     # Saved details not confirmed in this visit, which the reply must not use: the model sometimes answers "delivery to
@@ -520,6 +663,10 @@ module Dms
       text.to_s.split(/(?<=[.!?؟۔])\s+/).reject do |sentence|
         sentence.strip.end_with?("?", "؟") || sentence.match?(TEAM_PROMISE) || sentence.match?(CONFIRM_WORDS)
       end.join(" ")
+    end
+
+    def without_questions(text)
+      text.to_s.split(/(?<=[.!?؟۔])\s+/).reject { |sentence| sentence.strip.end_with?("?", "؟") }.join(" ")
     end
 
     def route_to_human!(batch:, reason:)
