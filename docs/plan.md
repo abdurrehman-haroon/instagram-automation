@@ -161,7 +161,7 @@ And: the bot asked for a "complete" address right after getting a short one. Any
 - "I can't find the link" gets Amazon UK and our postcode (`Dms::CantFindLink`).
 - "Where customers stop" on both home pages (`Leads::Funnel`), from item 4.
 
-**Done, not deployed yet (2026-12-30):**
+**Done and deployed (2026-12-30, commit `6ad2447`):**
 
 - "Where customers stop" is drawn as a flow from left to right, with who stopped at each step and who has gone quiet.
 - A shared reel older than our newest 500 posts is "maybe ours" instead of "another page's" (`Instagram::SharedReels`).
